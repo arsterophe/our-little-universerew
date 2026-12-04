@@ -257,8 +257,9 @@ export const CHARACTER_AUTH_RULES = {
   }
 };
 
-// Recognize Syma <-> abil alias equally across character auth lookups
+// Recognize Syma <-> abil and Ruben <-> ash aliases equally across character auth lookups
 CHARACTER_AUTH_RULES.syma = CHARACTER_AUTH_RULES.abil;
+CHARACTER_AUTH_RULES.ash = CHARACTER_AUTH_RULES.ruben;
 
 /**
  * Determine which character an authenticated user belongs to
@@ -273,7 +274,9 @@ export function identifyUserCharacter(user) {
   // 1. Strict check by verified Firebase UID (Primary Source of Truth)
   for (const [key, rules] of Object.entries(CHARACTER_AUTH_RULES)) {
     if (rules.expectedUid && rules.expectedUid === uid) {
-      return key === 'syma' ? 'abil' : key;
+      if (key === 'syma') return 'abil';
+      if (key === 'ash') return 'ruben';
+      return key;
     }
   }
 
@@ -281,10 +284,15 @@ export function identifyUserCharacter(user) {
   if (email === 'syma@ourlittleuniverse.com') {
     return 'abil';
   }
+  if (email === 'ash@ourlittleuniverse.com') {
+    return 'ruben';
+  }
 
   for (const [key, rules] of Object.entries(CHARACTER_AUTH_RULES)) {
     if (rules.expectedEmail && rules.expectedEmail === email) {
-      return key === 'syma' ? 'abil' : key;
+      if (key === 'syma') return 'abil';
+      if (key === 'ash') return 'ruben';
+      return key;
     }
   }
 
@@ -838,30 +846,43 @@ export async function dbRespondToMeeting(eventId, authUser, responseType, note =
     const evt = snap.data();
     const currentResponses = evt.responses || {};
 
+    // Match character alias: if meeting stored 'syma' in responses, target 'syma'; else target 'abil'
+    let targetCharKey = userChar;
+    if (userChar === 'abil' || userChar === 'syma') {
+      if (currentResponses && 'syma' in currentResponses && !('abil' in currentResponses)) {
+        targetCharKey = 'syma';
+      } else {
+        targetCharKey = 'abil';
+      }
+    }
+
     const myResponse = {
       status: responseType,
-      note: note || (responseType === 'accepted' ? 'Menyetujui jadwal meeting ✨' : ''),
+      note: (note ? String(note).trim() : (responseType === 'accepted' ? 'Menyetujui jadwal meeting ✨' : (responseType === 'declined' ? 'Tidak dapat hadir pada jadwal ini.' : 'Mengusulkan waktu alternatif.'))),
       uid: authUser.uid,
-      email: authUser.email || '',
+      email: (authUser.email || '').toLowerCase().trim(),
       respondedAt: new Date().toISOString()
     };
 
     if (responseType === 'proposed_alt') {
-      myResponse.altDate = altDate || evt.date;
-      myResponse.altTime = altTime || evt.time;
-      myResponse.note = note || 'Mengusulkan waktu alternatif.';
+      myResponse.altDate = altDate || evt.date || '';
+      myResponse.altTime = altTime || evt.time || '20:30';
+      if (!note) {
+        myResponse.note = 'Mengusulkan waktu alternatif.';
+      }
     }
 
-    currentResponses[userChar] = myResponse;
+    currentResponses[targetCharKey] = myResponse;
 
-    // Check if all designated participants accepted
+    // Check if all designated participants accepted (accounting for abil/syma alias parity)
     const participantsList = Array.isArray(evt.participants) && evt.participants.length > 0
       ? evt.participants
       : Object.keys(currentResponses);
 
-    const allAccepted = participantsList.length > 0 && participantsList.every(
-      (c) => currentResponses[c] && currentResponses[c].status === 'accepted'
-    );
+    const allAccepted = participantsList.length > 0 && participantsList.every(c => {
+      const resp = currentResponses[c] || (c === 'syma' ? currentResponses['abil'] : (c === 'abil' ? currentResponses['syma'] : null));
+      return resp && resp.status === 'accepted';
+    });
 
     const updatePayload = {
       responses: currentResponses,
@@ -3824,6 +3845,8 @@ export async function dbSendStarMessage({
 
   let targetChar = String(recipientCharacter || '').toLowerCase().trim();
   if (targetChar === 'syma') targetChar = 'abil';
+  if (targetChar === 'ash') targetChar = 'ruben';
+  if (targetChar === 'hot') targetChar = 'royan';
   if (!Object.keys(CANONICAL_CHARACTERS).includes(targetChar)) {
     throw new Error(`Penerima pesan bintang tidak valid. Harus salah satu dari: ${Object.keys(CANONICAL_CHARACTERS).join(', ')}.`);
   }
@@ -3903,7 +3926,9 @@ export async function dbSendStarMessage({
   try {
     const cacheKey = `olu_star_messages_${currentUser.uid}`;
     const cached = JSON.parse(localStorage.getItem(cacheKey) || '[]');
-    cached.unshift(payload);
+    if (!cached.some(s => s.id === payload.id)) {
+      cached.unshift(payload);
+    }
     localStorage.setItem(cacheKey, JSON.stringify(cached.slice(0, 100)));
   } catch (_) { }
 
@@ -4078,6 +4103,30 @@ export const LETTER_PAPER_THEMES = {
     accentColor: '#d97706',
     bgGradient: 'linear-gradient(135deg, rgba(254, 252, 232, 0.95), rgba(254, 240, 138, 0.85))',
     border: 'rgba(217, 119, 6, 0.4)'
+  },
+  lightning: {
+    id: 'lightning',
+    name: 'Kilat Petir (YAWN)',
+    icon: '⚡',
+    accentColor: '#38bdf8',
+    bgGradient: 'linear-gradient(135deg, rgba(224, 242, 254, 0.95), rgba(238, 242, 255, 0.95))',
+    border: 'rgba(56, 189, 248, 0.5)'
+  },
+  lotus: {
+    id: 'lotus',
+    name: 'Teratai Hening (US AGAIN)',
+    icon: '🪷',
+    accentColor: '#e879f9',
+    bgGradient: 'linear-gradient(135deg, rgba(250, 245, 255, 0.96), rgba(253, 242, 248, 0.96))',
+    border: 'rgba(232, 121, 249, 0.45)'
+  },
+  dragon: {
+    id: 'dragon',
+    name: 'Api Naga Perak (ASH)',
+    icon: '🐉',
+    accentColor: '#a855f7',
+    bgGradient: 'linear-gradient(135deg, rgba(243, 232, 255, 0.96), rgba(226, 232, 240, 0.96))',
+    border: 'rgba(168, 85, 247, 0.5)'
   }
 };
 
@@ -4170,7 +4219,9 @@ export async function dbSendLetter({
   try {
     const cacheKey = `olu_letters_${currentUser.uid}`;
     const cached = JSON.parse(localStorage.getItem(cacheKey) || '[]');
-    cached.unshift(payload);
+    if (!cached.some(l => l.id === payload.id)) {
+      cached.unshift(payload);
+    }
     localStorage.setItem(cacheKey, JSON.stringify(cached.slice(0, 100)));
   } catch (_) { }
 

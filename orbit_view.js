@@ -283,6 +283,7 @@ export function initOrbitView(options = {}) {
       'view-yawn-world',
       'view-ash-world',
       'view-usagain-world',
+      'view-usagain-gazebo',
       'view-hot-world'
     ];
 
@@ -914,7 +915,7 @@ export function initOrbitView(options = {}) {
         : Object.keys(evt.responses).map(normalizeCharacterKey);
 
       participantsList.forEach(charKey => {
-        const resp = evt.responses[charKey] || (charKey === 'abil' && evt.responses['syma']) || { status: 'pending' };
+        const resp = evt.responses[charKey] || (charKey === 'abil' && evt.responses['syma']) || (charKey === 'syma' && evt.responses['abil']) || { status: 'pending' };
         const charName = getCharacterShortName(charKey);
         const charAvatar = getCharacterAvatar(charKey);
         const isHost = normalizeCharacterKey(evt.proposer) === charKey;
@@ -1237,7 +1238,7 @@ export function initOrbitView(options = {}) {
 
       // Determine current user's response
       const responses = meeting.responses || {};
-      const myResp = responses[currentViewer] || (currentViewer === 'abil' && responses['syma']) || { status: 'pending' };
+      const myResp = responses[currentViewer] || (currentViewer === 'abil' && responses['syma']) || (currentViewer === 'syma' && responses['abil']) || { status: 'pending' };
 
       // Build participants pill list based on meeting.participants
       const participantsList = Array.isArray(meeting.participants) && meeting.participants.length > 0
@@ -1246,7 +1247,7 @@ export function initOrbitView(options = {}) {
 
       let responsesHtml = '';
       participantsList.forEach(charKey => {
-        const r = responses[charKey] || (charKey === 'abil' && responses['syma']) || { status: 'pending' };
+        const r = responses[charKey] || (charKey === 'abil' && responses['syma']) || (charKey === 'syma' && responses['abil']) || { status: 'pending' };
         const shortName = getCharacterShortName(charKey);
         const avatar = getCharacterAvatar(charKey);
         const isParticipantHost = normalizeCharacterKey(meeting.proposer) === charKey;
@@ -1352,7 +1353,7 @@ export function initOrbitView(options = {}) {
       card.querySelectorAll('.btn-resp-acc').forEach(btn => {
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
-          handleAcceptMeeting(meeting.id);
+          handleAcceptMeeting(meeting.id, btn);
         });
       });
 

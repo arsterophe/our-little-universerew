@@ -1,0 +1,720 @@
+/**
+ * CIVIL ENGINEERING LAB — RUBEN (ASH / THE DRAGON'S DEN)
+ * 2D Interactive Laboratory & Construction Mini-Games Stylesheet
+ * Palette matches The Dragon's Den: Royal Purple (#7c3aed), Midnight Obsidian (#090314),
+ * Dragon Ember (#f97316), Antique Gold (#fbbf24), Blueprint Cyan (#38bdf8).
+ * =============================================================================
+ */
+
+.view-ash-engineering-lab {
+  position: fixed;
+  inset: 0;
+  z-index: 108;
+  background: radial-gradient(circle at 50% 25%, #1e1136 0%, #070311 100%);
+  display: none;
+  flex-direction: column;
+  overflow: hidden;
+  user-select: none;
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  color: #f8fafc;
+}
+
+.view-ash-engineering-lab.active {
+  display: flex !important;
+}
+
+.ash-lab-viewport {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.ash-lab-stage {
+  position: relative;
+  width: 100%;
+  max-width: 177.78vh;
+  height: 100%;
+  max-height: 56.25vw;
+  background:
+    radial-gradient(circle at 50% 18%, rgba(124, 58, 237, 0.25) 0%, transparent 55%),
+    radial-gradient(circle at 18% 80%, rgba(249, 115, 22, 0.14) 0%, transparent 45%),
+    linear-gradient(180deg, #120826 0%, #090414 100%);
+  border: 1px solid rgba(168, 85, 247, 0.35);
+  box-shadow: 0 0 50px rgba(124, 58, 237, 0.35);
+  overflow: hidden;
+  outline: none;
+}
+
+/* Architectural Wall + Blueprint Floor */
+.ash-lab-wall-band {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 31%;
+  background:
+    linear-gradient(180deg, rgba(24, 12, 48, 0.96) 0%, rgba(15, 7, 32, 0.92) 85%, rgba(192, 132, 252, 0.3) 100%);
+  border-bottom: 2px solid rgba(168, 85, 247, 0.45);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.ash-lab-floor-grid {
+  position: absolute;
+  top: 31%;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: #0b0518;
+  background-image:
+    linear-gradient(rgba(56, 189, 248, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(56, 189, 248, 0.08) 1px, transparent 1px),
+    radial-gradient(ellipse at 50% 50%, rgba(124, 58, 237, 0.14) 0%, transparent 72%);
+  background-size: 36px 36px, 36px 36px, 100% 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* HUD Top Bar */
+.ash-lab-hud {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  right: 14px;
+  z-index: 40;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.ash-lab-hud-left,
+.ash-lab-hud-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.btn-ash-lab-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(15, 8, 30, 0.88);
+  border: 1px solid rgba(216, 180, 254, 0.55);
+  color: #f3e8ff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  transition: all 0.2s ease;
+}
+
+.btn-ash-lab-back:hover {
+  background: rgba(124, 58, 237, 0.55);
+  border-color: #ffffff;
+  color: #ffffff;
+}
+
+.ash-lab-title-pill {
+  background: rgba(15, 8, 30, 0.84);
+  border: 1px solid rgba(168, 85, 247, 0.45);
+  border-radius: 14px;
+  padding: 6px 14px;
+  backdrop-filter: blur(10px);
+}
+
+.ash-lab-title-pill h2 {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: 0.03em;
+}
+
+.ash-lab-title-pill p {
+  margin: 2px 0 0;
+  font-size: 0.68rem;
+  color: #c4b5fd;
+}
+
+.ash-lab-stat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: rgba(15, 8, 30, 0.88);
+  border: 1px solid rgba(251, 191, 36, 0.5);
+  color: #fde68a;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+}
+
+.ash-lab-stat-pill.projects-pill {
+  border-color: rgba(56, 189, 248, 0.5);
+  color: #bae6fd;
+}
+
+/* 2D Physical Workstations & Decorative Props */
+.ash-lab-furniture-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+}
+
+.ash-lab-prop {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 14px;
+  background: linear-gradient(145deg, rgba(32, 16, 62, 0.92), rgba(14, 7, 29, 0.95));
+  border: 1.5px solid rgba(168, 85, 247, 0.48);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.6), inset 0 0 14px rgba(124, 58, 237, 0.22);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px;
+}
+
+.ash-lab-prop.prop-blueprint {
+  left: 20.5%; top: 40%; width: 19%; height: 16%;
+  border-color: rgba(56, 189, 248, 0.55);
+  background: linear-gradient(145deg, rgba(16, 30, 58, 0.92), rgba(14, 7, 29, 0.95));
+}
+
+.ash-lab-prop.prop-bridge {
+  left: 50%; top: 39.5%; width: 20%; height: 15%;
+  border-color: rgba(249, 115, 22, 0.55);
+}
+
+.ash-lab-prop.prop-structure {
+  left: 79.5%; top: 40.5%; width: 19%; height: 17%;
+  border-color: rgba(192, 132, 252, 0.58);
+}
+
+.ash-lab-prop.prop-material {
+  left: 24.5%; top: 72%; width: 21%; height: 16%;
+  border-color: rgba(52, 211, 153, 0.5);
+}
+
+.ash-lab-prop.prop-archive {
+  left: 76%; top: 72%; width: 22%; height: 16%;
+  border-color: rgba(251, 191, 36, 0.52);
+}
+
+.ash-lab-prop.prop-board {
+  left: 50%; top: 21%; width: 22%; height: 11%;
+  border-color: rgba(251, 191, 36, 0.65);
+  background: linear-gradient(145deg, rgba(44, 22, 74, 0.94), rgba(19, 9, 36, 0.96));
+}
+
+.ash-lab-prop.prop-theodolite {
+  left: 50%; top: 78.5%; width: 8%; height: 9%;
+  border-style: dashed;
+  border-color: rgba(148, 163, 184, 0.55);
+}
+
+.ash-lab-prop-visual {
+  font-size: 1.55rem;
+  line-height: 1;
+}
+
+.ash-lab-prop-tag {
+  font-size: 0.64rem;
+  font-weight: 700;
+  color: #e2e8f0;
+  text-align: center;
+  opacity: 0.9;
+}
+
+/* Interactive Hotspot Beacons */
+.ash-lab-hotspots {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  pointer-events: none;
+}
+
+.ash-lab-hotspot-item {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  transition: transform 0.2s ease;
+}
+
+.ash-lab-hotspot-item:hover {
+  transform: translate(-50%, -56%) scale(1.06);
+}
+
+.ash-lab-beacon {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: rgba(15, 7, 30, 0.9);
+  border: 2px solid #c084fc;
+  box-shadow: 0 0 16px rgba(168, 85, 247, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+}
+
+.ash-lab-hotspot-item.is-completed .ash-lab-beacon {
+  border-color: #fbbf24;
+  box-shadow: 0 0 18px rgba(251, 191, 36, 0.75);
+}
+
+.ash-lab-beacon-label {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(10, 4, 22, 0.9);
+  border: 1px solid rgba(216, 180, 254, 0.4);
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: #f3e8ff;
+  white-space: nowrap;
+}
+
+/* 2D Player Avatar */
+.ash-lab-player {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 25;
+  pointer-events: none;
+  transition: transform 0.08s linear;
+}
+
+.ash-lab-player-inner {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.ash-lab-avatar-img {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2.5px solid #c084fc;
+  box-shadow: 0 0 18px rgba(168, 85, 247, 0.75), 0 6px 12px rgba(0, 0, 0, 0.7);
+}
+
+.ash-lab-player.is-walking .ash-lab-avatar-img {
+  animation: ashLabWalk 0.35s ease-in-out infinite alternate;
+}
+
+.ash-lab-player.facing-left .ash-lab-avatar-img {
+  transform: scaleX(-1);
+}
+
+@keyframes ashLabWalk {
+  from { transform: translateY(0); }
+  to { transform: translateY(-4px); }
+}
+
+.ash-lab-avatar-badge {
+  position: absolute;
+  bottom: -4px;
+  right: -6px;
+  font-size: 0.9rem;
+  background: #140826;
+  border: 1px solid #f97316;
+  border-radius: 50%;
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ash-lab-prompt {
+  position: absolute;
+  bottom: 58px;
+  left: 50%;
+  transform: translateX(-50%) translateY(6px);
+  background: rgba(12, 6, 26, 0.95);
+  border: 1px solid #fbbf24;
+  color: #fde68a;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: all 0.18s ease;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.65);
+}
+
+.ash-lab-prompt.active {
+  opacity: 1;
+  pointer-events: auto;
+  cursor: pointer;
+  transform: translateX(-50%) translateY(0);
+}
+
+.ash-lab-controls-hint {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(10, 4, 22, 0.78);
+  border: 1px solid rgba(168, 85, 247, 0.3);
+  font-size: 0.68rem;
+  color: #cbd5e1;
+  pointer-events: none;
+}
+
+/* Mobile Touch Controls */
+.ash-lab-touch-controls {
+  position: absolute;
+  bottom: 18px;
+  left: 16px;
+  z-index: 45;
+  display: none;
+}
+
+.ash-lab-touch-action {
+  position: absolute;
+  bottom: 24px;
+  right: 18px;
+  z-index: 45;
+  display: none;
+}
+
+/* Mini-Game Workstation Modal */
+.ash-lab-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(5, 2, 12, 0.84);
+  backdrop-filter: blur(12px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.ash-lab-modal-backdrop.active {
+  display: flex !important;
+}
+
+.ash-lab-modal-card {
+  width: 100%;
+  max-width: 820px;
+  max-height: 90vh;
+  background: linear-gradient(150deg, rgba(28, 13, 52, 0.98), rgba(10, 5, 22, 0.99));
+  border: 1.5px solid rgba(192, 132, 252, 0.55);
+  border-radius: 20px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.88), 0 0 34px rgba(124, 58, 237, 0.4);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.ash-lab-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 18px;
+  border-bottom: 1px solid rgba(192, 132, 252, 0.25);
+  background: rgba(18, 8, 36, 0.85);
+}
+
+.ash-lab-modal-header h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  color: #ffffff;
+}
+
+.ash-lab-modal-body {
+  padding: 18px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  color: #e2e8f0;
+  font-size: 0.86rem;
+}
+
+.ash-lab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(216, 180, 254, 0.45);
+  background: rgba(34, 16, 66, 0.9);
+  color: #f3e8ff;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  font-family: inherit;
+}
+
+.ash-lab-btn:hover {
+  border-color: #ffffff;
+  background: rgba(124, 58, 237, 0.55);
+}
+
+.ash-lab-btn.primary {
+  background: linear-gradient(135deg, #7c3aed 0%, #c026d3 100%);
+  border-color: rgba(245, 208, 254, 0.8);
+  color: #ffffff;
+}
+
+.ash-lab-btn.ember {
+  background: linear-gradient(135deg, #ea580c 0%, #9333ea 100%);
+  border-color: rgba(254, 215, 170, 0.8);
+  color: #ffffff;
+}
+
+.ash-lab-btn.active {
+  border-color: #fbbf24;
+  background: rgba(124, 58, 237, 0.65);
+  box-shadow: 0 0 12px rgba(251, 191, 36, 0.35);
+}
+
+.ash-lab-tabs-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ash-lab-card-box {
+  background: rgba(15, 7, 32, 0.82);
+  border: 1px solid rgba(168, 85, 247, 0.32);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+
+.ash-lab-controls-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(168, 85, 247, 0.2);
+}
+
+/* Blueprint Grid */
+.ash-bp-grid {
+  display: grid;
+  gap: 8px;
+  background: rgba(8, 24, 48, 0.65);
+  border: 1.5px solid rgba(56, 189, 248, 0.45);
+  border-radius: 12px;
+  padding: 12px;
+}
+
+.ash-bp-cell {
+  min-height: 62px;
+  border-radius: 8px;
+  border: 1px dashed rgba(56, 189, 248, 0.38);
+  background: rgba(15, 23, 42, 0.72);
+  color: #94a3b8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  cursor: pointer;
+  padding: 6px 4px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  transition: all 0.16s ease;
+}
+
+.ash-bp-cell:hover {
+  border-color: #38bdf8;
+  background: rgba(30, 58, 138, 0.35);
+}
+
+.ash-bp-cell.filled {
+  border-style: solid;
+  border-color: rgba(216, 180, 254, 0.75);
+  background: rgba(76, 29, 149, 0.45);
+  color: #ffffff;
+}
+
+/* Bridge Span Slots */
+.ash-bridge-deck-visual {
+  display: grid;
+  gap: 8px;
+  padding: 14px 10px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.85) 0%, rgba(12, 74, 110, 0.32) 70%, rgba(2, 6, 23, 0.95) 100%);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+}
+
+.ash-bridge-slot {
+  min-height: 82px;
+  border-radius: 10px;
+  border: 1.5px dashed rgba(216, 180, 254, 0.45);
+  background: rgba(15, 7, 30, 0.76);
+  color: #cbd5e1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px;
+  cursor: pointer;
+  text-align: center;
+  font-size: 0.7rem;
+}
+
+.ash-bridge-slot.filled {
+  border-style: solid;
+  border-color: #c084fc;
+}
+
+.ash-bridge-slot.sim-ok {
+  border-color: #34d399;
+  background: rgba(6, 95, 70, 0.42);
+}
+
+.ash-bridge-slot.sim-warn,
+.ash-bridge-slot.sim-fail {
+  border-color: #f87171;
+  background: rgba(127, 29, 29, 0.48);
+}
+
+/* Structural & Material Meters */
+.ash-meter-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ash-meter-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.76rem;
+  color: #e2e8f0;
+}
+
+.ash-meter-bar {
+  height: 9px;
+  border-radius: 999px;
+  background: rgba(30, 41, 59, 0.9);
+  overflow: hidden;
+}
+
+.ash-meter-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #8b5cf6, #38bdf8);
+  transition: width 0.35s ease;
+}
+
+.ash-status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.ash-status-pill.stabil {
+  background: rgba(16, 185, 129, 0.22);
+  border: 1px solid #34d399;
+  color: #6ee7b7;
+}
+
+.ash-status-pill.perlu_perbaikan {
+  background: rgba(245, 158, 11, 0.22);
+  border: 1px solid #fbbf24;
+  color: #fde68a;
+}
+
+.ash-status-pill.tidak_sesuai {
+  background: rgba(239, 68, 68, 0.22);
+  border: 1px solid #f87171;
+  color: #fecaca;
+}
+
+/* Responsive Mobile (390x844) */
+@media (max-width: 900px), (pointer: coarse) {
+  .ash-lab-touch-controls {
+    display: block;
+  }
+  .ash-lab-touch-action {
+    display: block;
+  }
+  .ash-lab-controls-hint {
+    display: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .ash-lab-stage {
+    max-width: none;
+    max-height: none;
+    height: 100%;
+    border-radius: 0;
+  }
+  .ash-lab-hud {
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .ash-lab-title-pill p {
+    display: none;
+  }
+  .ash-lab-title-pill h2 {
+    font-size: 0.78rem;
+  }
+  .ash-lab-prop-tag {
+    display: none;
+  }
+  .ash-lab-beacon {
+    width: 32px;
+    height: 32px;
+    font-size: 1rem;
+  }
+  .ash-lab-beacon-label {
+    font-size: 0.58rem;
+    padding: 2px 6px;
+  }
+  .ash-lab-modal-card {
+    max-height: 92vh;
+    border-radius: 16px;
+  }
+  .ash-lab-modal-body {
+    padding: 12px;
+  }
+  .ash-bp-cell {
+    min-height: 50px;
+    font-size: 0.62rem;
+  }
+}

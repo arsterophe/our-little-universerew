@@ -7,18 +7,35 @@
  */
 
 import {
-  dbSubscribeStarMessages
+  dbSubscribeStarMessages,
+  dbSubscribeLetters,
+  dbFetchLetters,
+  CANONICAL_CHARACTERS
 } from './firebase.js';
 
 import {
   initUsAgainBehindView,
+  openBehindLotus,
   closeBehindLotus,
   stopUsAgainBehindVideo
 } from './usagain_behind_view.js';
 
-export function initUsAgainWorld({ onShowToast, onTriggerSparkle, onOpenResidence, onNavigateStarMessages, onNavigateMoments } = {}) {
+export function initUsAgainWorld(options = {}) {
+  const {
+    onShowToast,
+    onTriggerSparkle,
+    onOpenResidence,
+    onOpenGazebo,
+    onNavigateStarMessages,
+    onNavigateMoments,
+    onNavigateKotakPos,
+    onOpenKotakPos,
+    onNavigateOrbit,
+    onNavigatePhotobooth
+  } = options;
   const ELA_CANONICAL_UID = 'plxSNowjCkOMfUQMAwnZzQPR9Xr1';
   let activeUser = null;
+  let usagainMailboxUnsub = null;
 
   // DOM Elements
   const worldSection = document.getElementById('view-usagain-world');
@@ -83,7 +100,7 @@ export function initUsAgainWorld({ onShowToast, onTriggerSparkle, onOpenResidenc
 
       osc.start();
       osc.stop(ctx.currentTime + duration);
-    } catch (_) {}
+    } catch (_) { }
   }
 
   function startMusicLoop() {
@@ -311,7 +328,7 @@ export function initUsAgainWorld({ onShowToast, onTriggerSparkle, onOpenResidenc
       if (bioInput) bioInput.value = savedBio;
       if (hobbyInput) hobbyInput.value = savedHobby;
       if (meditationCornerInput) meditationCornerInput.value = savedMed;
-    } catch (_) {}
+    } catch (_) { }
 
     if (form) {
       form.addEventListener('submit', (e) => {
@@ -322,7 +339,7 @@ export function initUsAgainWorld({ onShowToast, onTriggerSparkle, onOpenResidenc
           if (meditationCornerInput) localStorage.setItem(getScopedKey('meditation_corner'), meditationCornerInput.value.trim());
           if (onShowToast) onShowToast('🌸 Pengaturan Rumah Ela berhasil disimpan!');
           closeUsAgainModal('usagain-residence-modal');
-        } catch (_) {}
+        } catch (_) { }
       });
     }
   }
@@ -360,7 +377,7 @@ export function initUsAgainWorld({ onShowToast, onTriggerSparkle, onOpenResidenc
             </div>
           `).join('');
         }
-      } catch (_) {}
+      } catch (_) { }
     }
 
     renderCollection();
@@ -382,7 +399,7 @@ export function initUsAgainWorld({ onShowToast, onTriggerSparkle, onOpenResidenc
               current.unshift({ ...caught, time: timeStr });
               localStorage.setItem(getScopedKey('fish_collection'), JSON.stringify(current.slice(0, 15)));
               renderCollection();
-            } catch (_) {}
+            } catch (_) { }
 
             if (onShowToast) onShowToast(`🎣 Berhasil menangkap ${caught.name}!`);
             if (onTriggerSparkle) onTriggerSparkle(window.innerWidth / 2, window.innerHeight / 2);
@@ -445,7 +462,7 @@ export function initUsAgainWorld({ onShowToast, onTriggerSparkle, onOpenResidenc
       try {
         const count = parseInt(localStorage.getItem(getScopedKey('rose_count')) || '3', 10);
         if (bouquetCounter) bouquetCounter.textContent = count;
-      } catch (_) {}
+      } catch (_) { }
     }
     updateCount();
 
@@ -465,7 +482,7 @@ export function initUsAgainWorld({ onShowToast, onTriggerSparkle, onOpenResidenc
           updateCount();
           if (gardenStatus) gardenStatus.textContent = '🌹 Memetik satu tangkai mawar merah muda untuk dirangkai menjadi buket!';
           if (onShowToast) onShowToast('🌹 Mawar berhasil ditambahkan ke koleksi buket!');
-        } catch (_) {}
+        } catch (_) { }
       });
     }
   }
@@ -507,7 +524,7 @@ export function initUsAgainWorld({ onShowToast, onTriggerSparkle, onOpenResidenc
             renderMovies();
           });
         });
-      } catch (_) {}
+      } catch (_) { }
     }
 
     renderMovies();
@@ -523,7 +540,7 @@ export function initUsAgainWorld({ onShowToast, onTriggerSparkle, onOpenResidenc
           movieInput.value = '';
           renderMovies();
           if (onShowToast) onShowToast(`🎬 Film "${val}" ditambahkan ke watchlist bioskop pribadi!`);
-        } catch (_) {}
+        } catch (_) { }
       });
     }
   }
@@ -553,7 +570,7 @@ export function initUsAgainWorld({ onShowToast, onTriggerSparkle, onOpenResidenc
             <span class="text-[10px] px-2 py-0.5 rounded bg-purple-500/20 border border-purple-400/30 text-purple-200">${b.status}</span>
           </div>
         `).join('');
-      } catch (_) {}
+      } catch (_) { }
     }
 
     renderBooks();
@@ -569,7 +586,7 @@ export function initUsAgainWorld({ onShowToast, onTriggerSparkle, onOpenResidenc
           bookInput.value = '';
           renderBooks();
           if (onShowToast) onShowToast(`📖 Buku "${val}" berhasil ditambahkan ke perpustakaan teratai!`);
-        } catch (_) {}
+        } catch (_) { }
       });
     }
   }
@@ -610,7 +627,7 @@ export function initUsAgainWorld({ onShowToast, onTriggerSparkle, onOpenResidenc
       existing.unshift(entry);
       localStorage.setItem(STORAGE_KEY_ASTRONOMY, JSON.stringify(existing.slice(0, 30)));
       if (onShowToast) onShowToast(`✨ Pengamatan tercatat: ${c.name} telah disimpan ke Jurnal Astronomi!`);
-    } catch (_) {}
+    } catch (_) { }
   }
 
   function updateUsAgainObservatoryBadge(unreadCount) {
@@ -635,7 +652,7 @@ export function initUsAgainWorld({ onShowToast, onTriggerSparkle, onOpenResidenc
 
   function subscribeUsAgainStarMessagesUnread(targetUid = ELA_CANONICAL_UID) {
     if (typeof usagainStarMessagesUnsub === 'function') {
-      try { usagainStarMessagesUnsub(); } catch (_) {}
+      try { usagainStarMessagesUnsub(); } catch (_) { }
       usagainStarMessagesUnsub = null;
     }
     try {
@@ -650,15 +667,24 @@ export function initUsAgainWorld({ onShowToast, onTriggerSparkle, onOpenResidenc
           const incoming = (cached || []).filter(s => s.recipientUid === targetUid || s.recipientCharacter === 'ela');
           const unread = incoming.filter(s => !s.read).length;
           updateUsAgainObservatoryBadge(unread);
-        } catch (_) {}
+        } catch (_) { }
       });
     } catch (e) {
       console.warn('Error subscribing to US AGAIN star messages:', e);
     }
   }
 
-  async function openSharedStarMessages() {
+  async function openSharedStarMessages(e) {
+    if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+    if (onTriggerSparkle) {
+      const x = e?.clientX || window.innerWidth / 2;
+      const y = e?.clientY || window.innerHeight / 3;
+      onTriggerSparkle(x, y);
+    }
+    playNote(523.25, 'sine', 0.6, 0.08); // C5 crystalline chime
     closeUsAgainModal('usagain-observatory-modal');
+    closeUsAgainWorld();
+
     if (typeof onNavigateStarMessages === 'function') {
       onNavigateStarMessages('us_again');
     } else if (typeof window.ensureStarMessagesController === 'function') {
@@ -678,7 +704,8 @@ export function initUsAgainWorld({ onShowToast, onTriggerSparkle, onOpenResidenc
 
     const btnCycle = document.getElementById('btn-usagain-cycle-constellation');
     if (btnCycle) {
-      btnCycle.addEventListener('click', () => {
+      btnCycle.addEventListener('click', (e) => {
+        if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
         currentConstellationIdx = (currentConstellationIdx + 1) % CONSTELLATIONS.length;
         updateConstellationUI();
         playNote(440.0, 'sine', 0.8, 0.05);
@@ -687,7 +714,8 @@ export function initUsAgainWorld({ onShowToast, onTriggerSparkle, onOpenResidenc
 
     const btnLog = document.getElementById('btn-usagain-log-constellation');
     if (btnLog) {
-      btnLog.addEventListener('click', () => {
+      btnLog.addEventListener('click', (e) => {
+        if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
         logAstronomyObservation();
         playNote(523.25, 'triangle', 1.0, 0.06);
       });
@@ -695,14 +723,106 @@ export function initUsAgainWorld({ onShowToast, onTriggerSparkle, onOpenResidenc
 
     const btnOpenStar = document.getElementById('btn-usagain-open-starmessages');
     if (btnOpenStar) {
-      btnOpenStar.addEventListener('click', () => {
-        openSharedStarMessages();
+      btnOpenStar.addEventListener('click', (e) => {
+        openSharedStarMessages(e);
       });
     }
   }
 
   // 8. Private Mailbox — Kotak Pos
+  function updateMailboxUnreadBadge(unreadCount) {
+    const badge = document.getElementById('usagain-mailbox-unread-badge');
+    const modalCount = document.getElementById('usagain-mailbox-modal-unread-count');
+    const btnLoc = document.getElementById('btn-loc-usagain-mailbox');
+
+    if (badge) {
+      if (unreadCount > 0) {
+        badge.style.display = 'flex';
+        badge.textContent = unreadCount > 99 ? '99+' : String(unreadCount);
+      } else {
+        badge.style.display = 'none';
+      }
+    }
+    if (modalCount) {
+      modalCount.textContent = String(unreadCount || 0);
+    }
+    if (btnLoc) {
+      btnLoc.classList.toggle('has-unread', unreadCount > 0);
+    }
+  }
+
+  function subscribeMailboxUnread(uid) {
+    if (typeof usagainMailboxUnsub === 'function') {
+      try { usagainMailboxUnsub(); } catch (_) { }
+      usagainMailboxUnsub = null;
+    }
+    const targetUid = uid || activeUser?.uid || ELA_CANONICAL_UID;
+    try {
+      usagainMailboxUnsub = dbSubscribeLetters({ uid: targetUid }, (letters) => {
+        const unread = (letters || []).filter(l => l.recipientUid === targetUid && !l.read && !l.deletedByRecipient).length;
+        updateMailboxUnreadBadge(unread);
+      }, (err) => {
+        console.warn('Notice subscribing Ela mailbox unread:', err);
+        dbFetchLetters({ uid: targetUid }).then(letters => {
+          const unread = (letters || []).filter(l => l.recipientUid === targetUid && !l.read && !l.deletedByRecipient).length;
+          updateMailboxUnreadBadge(unread);
+        }).catch(() => { });
+      });
+    } catch (e) {
+      console.warn('Notice setting up Ela mailbox unread listener:', e);
+    }
+  }
+
+  function openElaMailbox(e, initialTab = 'inbox') {
+    if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+    playNote(523.25, 0.4, 'sine', 0.12);
+    if (onTriggerSparkle) {
+      const x = e?.clientX || window.innerWidth / 2;
+      const y = e?.clientY || window.innerHeight / 3;
+      onTriggerSparkle(x, y);
+    }
+    closeUsAgainModal('usagain-mailbox-modal');
+    if (worldSection) {
+      worldSection.classList.remove('active');
+      worldSection.setAttribute('aria-hidden', 'true');
+    }
+
+    if (typeof onNavigateKotakPos === 'function') {
+      onNavigateKotakPos('us_again', 'ela', initialTab || 'inbox');
+    } else if (typeof onOpenKotakPos === 'function') {
+      onOpenKotakPos(initialTab || 'inbox');
+    } else if (typeof window.kotakPosController?.openKotakPos === 'function') {
+      window.kotakPosController.openKotakPos('us_again', 'ela', initialTab || 'inbox');
+    } else if (typeof window.ensureKotakPosController === 'function') {
+      window.ensureKotakPosController().then(ctrl => {
+        if (ctrl && typeof ctrl.openKotakPos === 'function') {
+          ctrl.openKotakPos('us_again', 'ela', initialTab || 'inbox');
+        }
+      });
+    } else {
+      const viewMailbox = document.getElementById('view-kotak-pos');
+      if (viewMailbox) {
+        viewMailbox.classList.add('active');
+        viewMailbox.setAttribute('aria-hidden', 'false');
+      }
+    }
+  }
+
   function setupMailbox() {
+    const btnOpenMailbox = document.getElementById('btn-usagain-open-mailbox');
+    if (btnOpenMailbox) {
+      btnOpenMailbox.addEventListener('click', (e) => {
+        openElaMailbox(e, 'inbox');
+      });
+    }
+
+    const btnNavMailbox = document.getElementById('btn-usagain-nav-mailbox');
+    if (btnNavMailbox) {
+      btnNavMailbox.addEventListener('click', (e) => {
+        openElaMailbox(e, 'inbox');
+      });
+    }
+
     const form = document.getElementById('form-usagain-mailbox');
     const inputMsg = document.getElementById('usagain-mailbox-message');
     const listEl = document.getElementById('usagain-mailbox-list');
@@ -712,19 +832,19 @@ export function initUsAgainWorld({ onShowToast, onTriggerSparkle, onOpenResidenc
       try {
         const letters = JSON.parse(localStorage.getItem(getScopedKey('mailbox_letters')) || '[]');
         if (letters.length === 0) {
-          listEl.innerHTML = '<p class="text-xs text-pink-200/60 italic">Belum ada surat masuk di kotak pos mawar ini.</p>';
+          listEl.innerHTML = '<p class="text-xs text-pink-200/60 italic">Belum ada catatan doa pribadi tersimpan.</p>';
         } else {
           listEl.innerHTML = letters.map(item => `
             <div class="usagain-card-box">
               <div class="flex items-center justify-between mb-1">
-                <span class="text-xs font-bold text-pink-300">✉️ Dari: ${item.sender || 'Teman Sejati'}</span>
+                <span class="text-xs font-bold text-pink-300">✉️ Dari: ${item.sender || 'Ela'}</span>
                 <span class="text-[10px] text-pink-200/60">${item.date}</span>
               </div>
               <p class="text-xs text-white/90 leading-relaxed">${item.body}</p>
             </div>
           `).join('');
         }
-      } catch (_) {}
+      } catch (_) { }
     }
 
     renderLetters();
@@ -745,8 +865,8 @@ export function initUsAgainWorld({ onShowToast, onTriggerSparkle, onOpenResidenc
           localStorage.setItem(getScopedKey('mailbox_letters'), JSON.stringify(letters.slice(0, 15)));
           if (inputMsg) inputMsg.value = '';
           renderLetters();
-          if (onShowToast) onShowToast('✉️ Surat tersimpan aman di Kotak Pos Mawar!');
-        } catch (_) {}
+          if (onShowToast) onShowToast('✉️ Catatan doa tersimpan aman di Kotak Pos Suaka!');
+        } catch (_) { }
       });
     }
   }
@@ -762,13 +882,12 @@ export function initUsAgainWorld({ onShowToast, onTriggerSparkle, onOpenResidenc
     if (btnPrev) btnPrev.addEventListener('click', () => changeTrack(-1));
     if (btnNext) btnNext.addEventListener('click', () => changeTrack(1));
 
-    // Hotspot Buttons
+    // Hotspot Buttons (Meditation Gazebo launches the full interactive Gazebo view when wired)
     const hotspots = [
       { btnId: 'btn-loc-usagain-observatory', modalId: 'usagain-observatory-modal' },
       { btnId: 'btn-loc-usagain-residence', modalId: 'usagain-residence-modal' },
       { btnId: 'btn-loc-usagain-cinema', modalId: 'usagain-cinema-modal' },
       { btnId: 'btn-loc-usagain-library', modalId: 'usagain-library-modal' },
-      { btnId: 'btn-loc-usagain-gazebo', modalId: 'usagain-gazebo-modal' },
       { btnId: 'btn-loc-usagain-mailbox', modalId: 'usagain-mailbox-modal' },
       { btnId: 'btn-loc-usagain-garden', modalId: 'usagain-garden-modal' },
       { btnId: 'btn-loc-usagain-pond', modalId: 'usagain-pond-modal' }
@@ -780,6 +899,17 @@ export function initUsAgainWorld({ onShowToast, onTriggerSparkle, onOpenResidenc
         btn.addEventListener('click', () => openUsAgainModal(modalId));
       }
     });
+
+    const btnGazeboLoc = document.getElementById('btn-loc-usagain-gazebo');
+    if (btnGazeboLoc) {
+      btnGazeboLoc.addEventListener('click', () => {
+        if (typeof onOpenGazebo === 'function') {
+          onOpenGazebo();
+        } else {
+          openUsAgainModal('usagain-gazebo-modal');
+        }
+      });
+    }
 
     // Close Modal Buttons
     const closeButtons = [
@@ -845,6 +975,15 @@ export function initUsAgainWorld({ onShowToast, onTriggerSparkle, onOpenResidenc
       });
     }
 
+    // Top Behind the Lotus Navigation Pill -> Open BEHIND THE LOTUS
+    const btnBehindLotus = document.getElementById('btn-usagain-behind');
+    if (btnBehindLotus) {
+      btnBehindLotus.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openBehindLotus({ onShowToast, onTriggerSparkle });
+      });
+    }
+
     // Moments Navigation Helpers for Ela (US AGAIN)
     function openMomentsForEla() {
       if (typeof onNavigateMoments === 'function') {
@@ -872,28 +1011,45 @@ export function initUsAgainWorld({ onShowToast, onTriggerSparkle, onOpenResidenc
     // Top Photobooth Navigation Pill
     function openPhotoboothForEla() {
       closeUsAgainWorld();
-      if (typeof options.onNavigatePhotobooth === 'function') {
-        options.onNavigatePhotobooth('view-usagain-world', 'ela');
+      if (typeof onNavigatePhotobooth === 'function') {
+        onNavigatePhotobooth('view-usagain-world', 'ela');
       } else if (window.photoboothController && typeof window.photoboothController.openPhotobooth === 'function') {
         window.photoboothController.openPhotobooth('view-usagain-world', 'ela');
       }
     }
 
-    
+
     const btnNavOrbit = document.getElementById('btn-usagain-nav-orbit');
     if (btnNavOrbit) {
       btnNavOrbit.addEventListener('click', () => {
+        closeUsAgainModal('usagain-residence-modal');
         closeUsAgainWorld();
-        if (typeof options.onNavigateOrbit === 'function') {
-          options.onNavigateOrbit('view-usagain-world', 'ela');
+        if (typeof onNavigateOrbit === 'function') {
+          onNavigateOrbit('view-usagain-world', 'ela');
         } else if (window.orbitController && typeof window.orbitController.openOrbit === 'function') {
           window.orbitController.openOrbit('view-usagain-world', 'ela');
         } else {
-          document.querySelectorAll('.view-section').forEach(v => v.classList.remove('active'));
-          document.getElementById('view-orbit')?.classList.add('active');
+          document.querySelectorAll('.view-section').forEach(v => {
+            v.classList.remove('active');
+            v.setAttribute('aria-hidden', 'true');
+          });
+          const orbitEl = document.getElementById('view-orbit');
+          if (orbitEl) {
+            orbitEl.classList.add('active');
+            orbitEl.setAttribute('aria-hidden', 'false');
+          }
         }
       });
     }
+
+    // Top Navigation Observatory Pill -> Open Star Observatory directly
+    const btnNavObservatory = document.getElementById('btn-usagain-nav-observatory');
+    if (btnNavObservatory) {
+      btnNavObservatory.addEventListener('click', (e) => {
+        openSharedStarMessages(e);
+      });
+    }
+
     const btnNavPhotobooth = document.getElementById('btn-usagain-nav-photobooth');
     if (btnNavPhotobooth) {
       btnNavPhotobooth.addEventListener('click', openPhotoboothForEla);
@@ -962,6 +1118,9 @@ export function initUsAgainWorld({ onShowToast, onTriggerSparkle, onOpenResidenc
     // Subscribe to Star Messages unread notifications for Ela
     subscribeUsAgainStarMessagesUnread(user?.uid || ELA_CANONICAL_UID);
 
+    // Subscribe to Mailbox unread letters for Ela
+    subscribeMailboxUnread(user?.uid || ELA_CANONICAL_UID);
+
     if (onTriggerSparkle) {
       onTriggerSparkle(window.innerWidth / 2, window.innerHeight / 2);
     }
@@ -973,8 +1132,12 @@ export function initUsAgainWorld({ onShowToast, onTriggerSparkle, onOpenResidenc
   function closeUsAgainWorld() {
     closeBehindLotus();
     if (typeof usagainStarMessagesUnsub === 'function') {
-      try { usagainStarMessagesUnsub(); } catch (_) {}
+      try { usagainStarMessagesUnsub(); } catch (_) { }
       usagainStarMessagesUnsub = null;
+    }
+    if (typeof usagainMailboxUnsub === 'function') {
+      try { usagainMailboxUnsub(); } catch (_) { }
+      usagainMailboxUnsub = null;
     }
 
     if (worldSection) {
@@ -1006,6 +1169,12 @@ export function initUsAgainWorld({ onShowToast, onTriggerSparkle, onOpenResidenc
     updateUsAgainObservatoryBadge,
     subscribeUsAgainStarMessagesUnread,
     openSharedStarMessages,
+    openObservatory: openSharedStarMessages,
+    openTelescope: openSharedStarMessages,
+    openElaMailbox,
+    openMailbox: openElaMailbox,
+    updateMailboxUnreadBadge,
+    subscribeMailboxUnread,
     usagainBehindController: usagainBehindCtrl,
     openBehindLotus: () => usagainBehindCtrl?.openBehindLotus(),
     closeBehindLotus: () => usagainBehindCtrl?.closeBehindLotus()

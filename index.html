@@ -37,6 +37,7 @@
   <link rel="stylesheet" href="/yawn_gazebo.css">
   <link rel="stylesheet" href="/yawn_cinema.css">
   <link rel="stylesheet" href="/usagain.css">
+  <link rel="stylesheet" href="/usagain_gazebo.css">
   <link rel="stylesheet" href="/ash.css">
   <link rel="stylesheet" href="/hot.css">
   <link rel="stylesheet" href="/everdream_house.css">
@@ -48,6 +49,7 @@
   <link rel="stylesheet" href="/azure_palace.css">
   <link rel="stylesheet" href="/silent_lotus.css">
   <link rel="stylesheet" href="/dragon_den.css">
+  <link rel="stylesheet" href="/ash_engineering.css">
   <link rel="stylesheet" href="/songs_we_share.css">
   <link rel="stylesheet" href="/pinwheel_haven.css">
   <link rel="stylesheet" href="/moonpetal_manor.css">
@@ -5002,7 +5004,8 @@
                 <span class="pill-icon">🧭</span>
                 <span>Explore Universe</span>
               </button>
-              <button type="button" class="pinwheel-nav-pill-btn" id="btn-pinwheel-nav-orbit" aria-label="Our Little Orbit">
+              <button type="button" class="pinwheel-nav-pill-btn" id="btn-pinwheel-nav-orbit"
+                aria-label="Our Little Orbit">
                 <span class="pill-icon">📅</span>
                 <span>Orbit</span>
               </button>
@@ -8512,8 +8515,6 @@
       </section>
 
       <!-- ============================================== -->
-
-      <!-- ============================================== -->
       <!-- VIEW: YAWN GAZEBO — AKHIRA ⚡ (UNIVERSE YAWN) -->
       <!-- ============================================== -->
       <section class="view-section view-yawn-gazebo" id="view-yawn-gazebo"
@@ -9202,6 +9203,7 @@
               aria-label="Dragon Observatory">
               <span class="ash-loc-icon">🔭</span>
               <span>Dragon Observatory</span>
+              <span class="ash-observatory-badge" id="ash-observatory-unread-badge" style="display:none;">0</span>
             </button>
 
             <!-- D. Moon Gazebo (Left Lower Island Canopy) -->
@@ -9223,6 +9225,7 @@
               aria-label="Dragon Mailbox">
               <span class="ash-loc-icon">💌</span>
               <span>Dragon Mailbox</span>
+              <span class="ash-mailbox-badge" id="ash-mailbox-unread-badge" style="display:none;">0</span>
             </button>
 
             <!-- G. Gaming Zone (Right Lower Island PC Setup) -->
@@ -9310,12 +9313,10 @@
             </div>
             <p style="color:#cbd5e1; font-size:0.86rem; line-height:1.5;">
               Kastil gotik megah yang bertengger di atas pulau melayang. Ruang pribadi Ruben dengan pilar kristal
-              violet, perpustakaan, dan perapian hangat.
-            </p>
-            <button type="button" class="ash-primary-btn" id="btn-ash-enter-dragon-den"
-              style="width: 100%; margin-bottom: 1.25rem; background: linear-gradient(135deg, #7c3aed, #475569); border: none; padding: 0.85rem 1.25rem; border-radius: 9999px; color: #fff; font-weight: 700; font-size: 0.95rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 0.5rem; box-shadow: 0 4px 15px rgba(124,58,237,0.35);">
-              🐉 Masuk ke THE DRAGON'S DEN (Simulasi 2D)
-            </button>
+              <button type="button" class="ash-primary-btn" id="btn-ash-enter-dragon-den"
+                style="width: 100%; margin-bottom: 1.25rem; background: linear-gradient(135deg, #7c3aed, #475569); border: none; padding: 0.85rem 1.25rem; border-radius: 9999px; color: #fff; font-weight: 700; font-size: 0.95rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 0.5rem; box-shadow: 0 4px 15px rgba(124,58,237,0.35);">
+                🐉 Masuk ke THE DRAGON'S DEN (Simulasi 2D)
+              </button>
             <div style="display:flex; flex-direction:column; gap:12px;">
               <div class="ash-field-group">
                 <label class="ash-field-label" for="ash-profile-bio">Biografi / Filosofi Pribadi:</label>
@@ -9387,6 +9388,11 @@
                 </div>
               </div>
             </div>
+            <div style="margin-top:12px;">
+              <button type="button" class="ash-action-btn" id="btn-ash-open-engineering-lab" style="width:100%;">
+                📐 Masuk ke Laboratorium Teknik Sipil 2D &amp; Simulasi Konstruksi
+              </button>
+            </div>
           </div>
         </div>
 
@@ -9420,6 +9426,25 @@
                 style="background:rgba(20,9,38,0.8); border:1px solid rgba(216,180,254,0.5);">Arahkan Teleskop
                 🔄</button>
               <button type="button" class="ash-action-btn" id="btn-ash-log-constellation">Catat Pengamatan ✍️</button>
+            </div>
+            <div
+              style="margin-top:4px; background:linear-gradient(135deg, rgba(124, 58, 237, 0.25), rgba(18, 9, 36, 0.88)); border:1px solid rgba(192, 132, 252, 0.45); border-radius:14px; padding:12px 14px; display:flex; flex-direction:column; gap:10px;">
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                <span style="font-size:0.86rem; font-weight:700; color:#e9d5ff;">🌟 Star Messages (Pesan Bintang
+                  Sahabat)</span>
+                <span id="ash-observatory-modal-unread-count"
+                  style="display:none; background:rgba(168, 85, 247, 0.3); color:#f3e8ff; border:1px solid rgba(216, 180, 254, 0.5); font-size:0.72rem; font-weight:700; padding:2px 10px; border-radius:9999px; white-space:nowrap;">0
+                  baru</span>
+              </div>
+              <p style="margin:0; font-size:0.76rem; color:#d8b4fe; line-height:1.45;">
+                Jelajahi langit kosmik, baca pesan bintang, dan kirimkan pesan rahasia ke Nyanya, Lala, Lele, Syma,
+                Akhira, Ela, &amp; Royan.
+              </p>
+              <button type="button" class="ash-action-btn" id="btn-ash-open-starmessages"
+                style="width:100%; display:flex; align-items:center; justify-content:center; gap:8px; padding:10px 16px; border-radius:12px;">
+                <span>🔭✨</span>
+                <span>Buka Star Messages ASH</span>
+              </button>
             </div>
           </div>
         </div>
@@ -9503,6 +9528,25 @@
               <button type="button" class="ash-modal-close-btn" aria-label="Tutup">✕</button>
             </div>
             <div style="display:flex; flex-direction:column; gap:10px;">
+              <div
+                style="background:linear-gradient(135deg, rgba(124, 58, 237, 0.25), rgba(30, 14, 56, 0.85)); border:1px solid rgba(192, 132, 252, 0.45); border-radius:14px; padding:12px 14px; display:flex; flex-direction:column; gap:10px;">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                  <div>
+                    <h4 style="margin:0; font-size:0.9rem; color:#ffffff;">🕊️ Kotak Pos Lintas Universe (8 Karakter)
+                    </h4>
+                    <p style="margin:3px 0 0 0; font-size:0.74rem; color:#d8b4fe;">Kirim &amp; terima surat resmi
+                      Firestore dengan Nyanya, Lala, Lele, Syma, Akhira, Ela, &amp; Royan.</p>
+                  </div>
+                  <span id="ash-mailbox-modal-unread-count"
+                    style="display:none; background:#a855f7; color:#ffffff; font-size:0.72rem; font-weight:700; padding:3px 9px; border-radius:999px; white-space:nowrap;">0
+                    baru</span>
+                </div>
+                <button type="button" class="ash-action-btn" id="btn-ash-open-kotak-pos"
+                  style="width:100%; display:flex; align-items:center; justify-content:center; gap:8px; padding:10px 16px; border-radius:12px;">
+                  <span>💌✨</span>
+                  <span>Buka Kotak Pos ASH (8 Karakter)</span>
+                </button>
+              </div>
               <div id="ash-mailbox-letters-list"></div>
               <div style="display:flex; flex-direction:column; gap:6px; margin-top:6px;">
                 <label for="ash-input-letter-body" style="font-size:0.78rem; color:#d8b4fe;">Tulis Surat Baru ke Alam
@@ -10436,6 +10480,118 @@
       </section>
 
       <!-- ============================================== -->
+      <!-- VIEW: CIVIL ENGINEERING LAB — RUBEN (ASH 📐)   -->
+      <!-- ============================================== -->
+      <section class="view-section view-ash-engineering-lab" id="view-ash-engineering-lab"
+        aria-label="Civil Engineering Lab — Ruben ASH" aria-hidden="true">
+
+        <div class="ash-lab-viewport">
+          <div class="ash-lab-stage" id="ash-lab-stage" tabindex="0" role="region"
+            aria-label="Civil Engineering Lab 2D Stage">
+
+            <!-- Room Wall & Blueprint Floor Grid -->
+            <div class="ash-lab-wall-band" aria-hidden="true"></div>
+            <div class="ash-lab-floor-grid" aria-hidden="true"></div>
+
+            <!-- Top HUD -->
+            <header class="ash-lab-hud">
+              <div class="ash-lab-hud-left">
+                <button type="button" class="btn-ash-lab-back" id="btn-ash-lab-back"
+                  aria-label="Kembali ke Dragon's Den">
+                  <span>←</span>
+                  <span>Kembali ke Dragon's Den</span>
+                </button>
+                <div class="ash-lab-title-pill">
+                  <h2>📐 Civil Engineering Lab</h2>
+                  <p>ASH · The Dragon's Den Studio</p>
+                </div>
+              </div>
+              <div class="ash-lab-hud-right">
+                <button type="button" class="ash-lab-stat-pill" id="ash-lab-xp-badge" title="Lihat Papan Pencapaian & XP">⚡ 0 XP</button>
+                <button type="button" class="ash-lab-stat-pill projects-pill" id="ash-lab-projects-badge" title="Buka Project Archive">📁 0/12 Proyek</button>
+              </div>
+            </header>
+
+            <!-- 2D Lab Workstations & Props (with collision bounds) -->
+            <div class="ash-lab-furniture-layer" aria-hidden="true">
+              <div class="ash-lab-prop prop-board">
+                <span class="ash-lab-prop-visual">🏆📊</span>
+                <span class="ash-lab-prop-tag">Papan Pencapaian Proyek</span>
+              </div>
+              <div class="ash-lab-prop prop-blueprint">
+                <span class="ash-lab-prop-visual">📐🗒️</span>
+                <span class="ash-lab-prop-tag">Meja Gambar Arsitektur</span>
+              </div>
+              <div class="ash-lab-prop prop-bridge">
+                <span class="ash-lab-prop-visual">🌉🪵</span>
+                <span class="ash-lab-prop-tag">Meja Konstruksi Miniatur</span>
+              </div>
+              <div class="ash-lab-prop prop-structure">
+                <span class="ash-lab-prop-visual">🏛️⚙️</span>
+                <span class="ash-lab-prop-tag">Area Pengujian Struktur</span>
+              </div>
+              <div class="ash-lab-prop prop-material">
+                <span class="ash-lab-prop-visual">🧪🧱</span>
+                <span class="ash-lab-prop-tag">Meja Pengujian Material</span>
+              </div>
+              <div class="ash-lab-prop prop-archive">
+                <span class="ash-lab-prop-visual">🗂️📜</span>
+                <span class="ash-lab-prop-tag">Rak Blueprint &amp; Arsip</span>
+              </div>
+              <div class="ash-lab-prop prop-theodolite">
+                <span class="ash-lab-prop-visual">🧭</span>
+                <span class="ash-lab-prop-tag">Alat Ukur</span>
+              </div>
+            </div>
+
+            <!-- Interactive Workstation Hotspots -->
+            <div class="ash-lab-hotspots" id="ash-lab-hotspots"></div>
+
+            <!-- 2D Controllable Ruben Avatar -->
+            <div class="ash-lab-player" id="ash-lab-player" style="left: 50%; top: 56%;">
+              <div class="ash-lab-player-inner">
+                <img src="/assets/avatar_ruben_hd.jpg" alt="Avatar Ruben" class="ash-lab-avatar-img">
+                <div class="ash-lab-avatar-badge" aria-hidden="true">🐉</div>
+                <div class="ash-lab-prompt" id="ash-lab-prompt">
+                  <span id="ash-lab-prompt-text">✦ [E] Buka Workstation</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Desktop Controls Hint -->
+            <div class="ash-lab-controls-hint">
+              Gunakan WASD / Panah untuk berjalan • Dekati meja &amp; tekan E (atau klik ikon) untuk membuka simulasi
+            </div>
+
+            <!-- Touch Controls (Mobile) -->
+            <div class="ash-lab-touch-controls">
+              <div class="dragon-den-dpad">
+                <button type="button" class="dragon-den-dpad-btn dragon-den-dpad-up" id="ash-lab-dpad-up" aria-label="Atas">▲</button>
+                <button type="button" class="dragon-den-dpad-btn dragon-den-dpad-down" id="ash-lab-dpad-down" aria-label="Bawah">▼</button>
+                <button type="button" class="dragon-den-dpad-btn dragon-den-dpad-left" id="ash-lab-dpad-left" aria-label="Kiri">◀</button>
+                <button type="button" class="dragon-den-dpad-btn dragon-den-dpad-right" id="ash-lab-dpad-right" aria-label="Kanan">▶</button>
+              </div>
+            </div>
+            <div class="ash-lab-touch-action">
+              <button type="button" class="dragon-den-action-btn" id="ash-lab-touch-action" aria-label="Buka Workstation">✦</button>
+            </div>
+
+            <!-- Workstation Mini-Game Modal -->
+            <div class="ash-lab-modal-backdrop" id="ash-lab-modal-backdrop" role="dialog" aria-modal="true" aria-hidden="true">
+              <div class="ash-lab-modal-card">
+                <div class="ash-lab-modal-header">
+                  <h3 id="ash-lab-modal-title">Civil Engineering Workstation</h3>
+                  <button type="button" class="btn-dragon-den-modal-close" id="btn-ash-lab-modal-close" aria-label="Tutup">✕</button>
+                </div>
+                <div class="ash-lab-modal-body" id="ash-lab-modal-body"></div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================== -->
       <!-- VIEW: THE PINWHEEL HAVEN — SYMA'S RESIDENCE   -->
       <!-- ============================================== -->
       <section class="view-section view-pinwheel-haven" id="view-pinwheel-haven"
@@ -10716,7 +10872,7 @@
 
           <!-- Top Header Navigation Bar -->
           <header class="usagain-top-header">
-            <!-- Left: Ela Profile Pill Header -->
+            <!-- Left: Ela Profile Card -->
             <div class="usagain-profile-header">
               <div class="usagain-avatar-frame">
                 <img src="/assets/avatar_ela_hd.jpg" alt="Foto Profil Ela" class="usagain-avatar-img">
@@ -10724,49 +10880,35 @@
               <div class="usagain-header-text">
                 <div class="usagain-world-title-wrap">
                   <span class="usagain-world-title">THE SILENT LOTUS</span>
-                  <span style="font-size:0.8rem; color:#f472b6;">✧</span>
+                  <span class="usagain-title-sparkle" aria-hidden="true">✧</span>
                 </div>
                 <span class="usagain-world-subtitle">A Sanctuary of Stillness</span>
               </div>
             </div>
 
-            <!-- Center: Navigation Pills -->
-            <div class="usagain-top-center-nav">
+            <!-- Right: Exactly 3 Main Navigation Menus (Explore, Story, Behind the Lotus) -->
+            <nav class="usagain-top-center-nav" aria-label="Navigasi Utama The Silent Lotus">
               <button type="button" class="usagain-nav-pill-btn" id="btn-usagain-nav-explore"
                 aria-label="Jelajahi Universe Lainnya">
-                <span>🧭</span>
-                <span>Explore Universe</span>
-              </button>
-              <button type="button" class="usagain-nav-pill-btn" id="btn-usagain-nav-orbit" aria-label="Our Little Orbit">
-                <span>📅</span>
-                <span>Orbit</span>
+                <span class="usagain-nav-icon">🧭</span>
+                <span class="usagain-nav-label">Explore</span>
               </button>
               <button type="button" class="usagain-nav-pill-btn" id="btn-usagain-nav-story"
                 aria-label="Buka Cerita Universe">
-                <span>📖</span>
-                <span>Story</span>
+                <span class="usagain-nav-icon">📖</span>
+                <span class="usagain-nav-label">Story</span>
               </button>
-              <button type="button" class="usagain-nav-pill-btn" id="btn-usagain-nav-moments"
-                aria-label="Buka Our Little Moments">
-                <span>📸</span>
-                <span>Moments</span>
-              </button>
-            </div>
-
-            <!-- Right: Settings & Control -->
-            <div class="usagain-top-right-nav">
-              <!-- Behind the Lotus Narrative Button -->
-              <button type="button" class="usagain-behind-pill" id="btn-usagain-behind"
-                title="Buka Manuskrip Suci: BEHIND THE LOTUS">
+              <button type="button" class="usagain-nav-pill-btn usagain-behind-pill" id="btn-usagain-behind"
+                aria-label="Buka BEHIND THE LOTUS" title="Buka Manuskrip: BEHIND THE LOTUS">
                 <span class="usagain-behind-icon" aria-hidden="true">🪷</span>
                 <span class="usagain-behind-label">
-                  <span class="usagain-behind-main">BEHIND THE LOTUS</span>
-                  <span class="usagain-behind-sub">Some people become a place of peace.</span>
+                  <span class="usagain-behind-main">Behind the Lotus</span>
+                  <span class="usagain-behind-sub" style="display:none;" aria-hidden="true">Some people become a place
+                    of
+                    peace.</span>
                 </span>
               </button>
-              <button type="button" class="usagain-circle-btn" id="btn-usagain-settings"
-                aria-label="Pengaturan Universe" title="Pengaturan Suaka">⚙</button>
-            </div>
+            </nav>
           </header>
 
           <!-- 8 Interactive Location Hotspots -->
@@ -10818,6 +10960,7 @@
               <div class="usagain-loc-pulse" aria-hidden="true"></div>
               <span class="usagain-loc-icon">✉️</span>
               <span class="usagain-loc-label">Private Mailbox</span>
+              <span class="usagain-mailbox-badge" id="usagain-mailbox-unread-badge" style="display:none;">0</span>
             </button>
 
             <!-- 7. Rose Garden — Taman Mawar (Bottom-Left Foreground Roses) -->
@@ -10912,6 +11055,10 @@
                 style="width: 100%; margin-bottom: 1.25rem; background: linear-gradient(135deg, #a855f7, #ec4899); border: none; padding: 0.85rem 1.25rem; border-radius: 9999px; color: #fff; font-weight: 700; font-size: 0.95rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 0.5rem; box-shadow: 0 4px 15px rgba(168,85,247,0.35);">
                 🌸 Masuk ke THE SILENT LOTUS HOUSE (Simulasi 2D)
               </button>
+              <button type="button" class="usagain-secondary-action-btn" id="btn-usagain-nav-orbit"
+                style="width: 100%; margin-bottom: 1.25rem; background: rgba(58, 20, 88, 0.65); border: 1px solid rgba(244, 114, 182, 0.4); padding: 0.8rem 1.25rem; border-radius: 9999px; color: #fce7f3; font-weight: 700; font-size: 0.92rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 0.5rem; transition: all 0.25s ease; box-shadow: 0 4px 15px rgba(0,0,0,0.3);">
+                🪐 Jadwal Pertemuan Bersama (Our Little Orbit)
+              </button>
               <form id="form-usagain-residence">
                 <div class="usagain-form-group">
                   <label class="usagain-form-label">Filosofi Diri &amp; Catatan Pribadi:</label>
@@ -10946,7 +11093,7 @@
               <div class="usagain-modal-header-left">
                 <span class="usagain-modal-icon-badge">🔭</span>
                 <div>
-                  <span class="usagain-modal-tag">OBSERVATORIUM BINTANG</span>
+                  <span class="usagain-modal-tag">OBSERVATORIUM BINTANG • TELESKOP</span>
                   <h3 class="usagain-modal-title">Star Observatory — Telescope</h3>
                 </div>
               </div>
@@ -10954,23 +11101,60 @@
                 aria-label="Tutup">✕</button>
             </div>
             <div class="usagain-modal-body">
-              <p style="margin-bottom:1rem; color:#fbcfe8;">Kubah teleskop kuno berbingkai kuningan di atas tebing air
-                terjun. Amati rasi bintang teratai di langit kosmik.</p>
-              <div class="usagain-form-group">
-                <label class="usagain-form-label">Pilih Rasi Bintang Langit Malam:</label>
-                <select class="usagain-select" id="usagain-constellation-select">
-                  <option value="lotus">🪷 Rasi Bintang Teratai Abadi (Eternal Lotus)</option>
-                  <option value="crane">🪶 Rasi Burung Bangau Perak (Silver Crane)</option>
-                  <option value="archer">🏹 Rasi Pemanah Rembulan (Moon Archer)</option>
-                </select>
+              <p style="margin-bottom:1rem; color:#fbcfe8; line-height:1.5;">Kubah teleskop kuno berbingkai kuningan di
+                atas tebing air
+                terjun. Arahkan teleskop untuk mengamati rasi bintang kosmik dan temukan pesan bintang sahabat yang
+                melintasi angkasa The Silent Lotus.</p>
+
+              <!-- Interactive Constellation Box -->
+              <div class="usagain-constellation-box"
+                style="background:radial-gradient(circle at center, rgba(45, 18, 70, 0.85) 0%, rgba(18, 7, 30, 0.95) 100%); border:1px solid rgba(244, 114, 182, 0.35); border-radius:14px; padding:16px; text-align:center; display:flex; flex-direction:column; align-items:center; gap:8px; margin-bottom:1rem;">
+                <span id="usagain-constellation-symbol"
+                  style="font-size:3rem; filter:drop-shadow(0 0 16px rgba(244, 114, 182, 0.8));">🪷</span>
+                <h4 id="usagain-constellation-name"
+                  style="margin:0; font-size:1.05rem; font-weight:700; color:#ffffff;">
+                  Eternal Lotus (Rasi Teratai Abadi)</h4>
+                <p id="usagain-constellation-desc" style="margin:0; font-size:0.8rem; color:#fce7f3; line-height:1.6;">
+                  Gugusan 7 bintang lavender utara yang melambangkan kemurnian jiwa dan ketenangan batin.</p>
+                <div style="display:flex; justify-content:center; gap:10px; margin-top:6px; width:100%;">
+                  <button type="button" class="usagain-btn-secondary" id="btn-usagain-cycle-constellation"
+                    style="padding:7px 16px; border-radius:999px; background:rgba(244, 114, 182, 0.15); border:1px solid rgba(244, 114, 182, 0.4); color:#fce7f3; font-size:0.8rem; font-weight:600; cursor:pointer; transition:all 0.2s ease;">
+                    Ganti Rasi 🔄
+                  </button>
+                  <button type="button" class="usagain-btn-secondary" id="btn-usagain-log-constellation"
+                    style="padding:7px 16px; border-radius:999px; background:rgba(244, 114, 182, 0.15); border:1px solid rgba(244, 114, 182, 0.4); color:#fce7f3; font-size:0.8rem; font-weight:600; cursor:pointer; transition:all 0.2s ease;">
+                    Catat Pengamatan ✍️
+                  </button>
+                </div>
               </div>
-              <div class="usagain-card-box">
-                <h4 style="font-size:0.85rem; font-weight:700; color:#fff; margin-bottom:0.35rem;">Catatan Astronomi:
-                </h4>
-                <p id="usagain-constellation-desc" style="font-size:0.8rem; color:#fce7f3; line-height:1.6;">Rasi
-                  Bintang Teratai Abadi (Eternal Lotus): Terdiri dari 7 bintang lavender yang mekar di langit utara,
-                  melambangkan kemurnian jiwa dan ketenangan batin.</p>
+
+              <!-- Star Messages Launch Section -->
+              <div class="usagain-starmessages-box"
+                style="margin-top:14px; padding:14px 16px; border-radius:14px; background:rgba(24, 10, 38, 0.7); border:1px solid rgba(244, 114, 182, 0.3); box-shadow:0 4px 18px rgba(0, 0, 0, 0.25);">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                  <span style="font-size:0.86rem; font-weight:700; color:#f472b6;">Pesan Bintang Sahabat (Star
+                    Messages)</span>
+                  <span class="usagain-starmessages-unread-tag" id="usagain-observatory-modal-unread-count"
+                    style="font-size:0.72rem; padding:2px 10px; border-radius:9999px; background:rgba(244, 114, 182, 0.2); color:#fbcfe8; border:1px solid rgba(244, 114, 182, 0.45); font-weight:600;">0
+                    Pesan Belum Dibaca</span>
+                </div>
+                <p style="margin:0 0 12px; font-size:0.8rem; color:#fce7f3; line-height:1.5;">
+                  Kirim dan baca pesan kosmik rahasia bersama Nyanya, Lala, Lele, Syma, Akhira, Ruben, dan Royan
+                  melintasi
+                  angkasa The Silent Lotus.
+                </p>
+                <button type="button" class="usagain-btn-primary" id="btn-usagain-open-starmessages"
+                  style="width:100%; justify-content:center; padding:11px 18px; font-weight:700; font-size:0.92rem; background:linear-gradient(135deg, #ec4899, #a855f7); color:#fff; border:none; border-radius:999px; box-shadow:0 4px 16px rgba(236, 72, 153, 0.45); cursor:pointer; display:flex; align-items:center; gap:8px; transition:all 0.25s ease;">
+                  🔭 Masuk ke Star Observatory (Star Messages) ✨
+                </button>
               </div>
+
+              <!-- Hidden constellation select for backward compatibility -->
+              <select class="usagain-select" id="usagain-constellation-select" style="display:none;" aria-hidden="true">
+                <option value="lotus">🪷 Rasi Bintang Teratai Abadi (Eternal Lotus)</option>
+                <option value="crane">🪶 Rasi Burung Bangau Perak (Silver Crane)</option>
+                <option value="archer">🏹 Rasi Pemanah Rembulan (Moon Archer)</option>
+              </select>
             </div>
           </div>
         </div>
@@ -11092,6 +11276,24 @@
             <div class="usagain-modal-body">
               <p style="margin-bottom:1rem; color:#fbcfe8;">Kotak surat merah muda antik di tangga batu taman. Tempat
                 meninggalkan surat batin dan pesan penuh kehangatan.</p>
+              <!-- Shared Mailbox Launcher Card -->
+              <div class="usagain-mailbox-launcher-box"
+                style="background:linear-gradient(135deg, rgba(46, 16, 101, 0.75), rgba(76, 29, 149, 0.55)); border:1px solid rgba(244, 114, 182, 0.4); border-radius:16px; padding:1.25rem; margin-bottom:1.25rem; text-align:center; box-shadow:0 8px 24px rgba(236, 72, 153, 0.15);">
+                <div
+                  style="display:flex; align-items:center; justify-content:center; gap:0.6rem; margin-bottom:0.75rem;">
+                  <span style="font-size:1.6rem;">💌</span>
+                  <div style="text-align:left;">
+                    <div style="font-weight:700; color:#fbcfe8; font-size:0.95rem;">Kotak Pos Digital Bersama</div>
+                    <div style="font-size:0.78rem; color:#e9d5ff;">Status: <span id="usagain-mailbox-modal-unread-count"
+                        style="font-weight:700; color:#f472b6;">0</span> surat baru untuk Ela</div>
+                  </div>
+                </div>
+                <button type="button" class="usagain-btn-primary" id="btn-usagain-open-mailbox"
+                  style="width:100%; justify-content:center; padding:12px 20px; font-size:0.92rem; border-radius:12px; background:linear-gradient(135deg, #ec4899, #a855f7); box-shadow:0 4px 16px rgba(236, 72, 153, 0.45);">
+                  <span>✉️✨</span>
+                  <span>Buka Kotak Pos US AGAIN (8 Karakter)</span>
+                </button>
+              </div>
               <form id="form-usagain-mailbox" style="margin-bottom:1.25rem;">
                 <div class="usagain-form-group">
                   <label class="usagain-form-label">Tulis Surat Baru untuk Suaka:</label>
@@ -11210,6 +11412,13 @@
                 </div>
               </div>
             </div>
+          </div>
+          <div style="margin-top: 1.25rem; display: flex; gap: 0.75rem;">
+            <button type="button" class="usagain-btn-primary" id="btn-usagain-open-moments"
+              style="flex: 1; justify-content: center; padding: 10px 16px; font-size: 0.88rem; border-radius: 999px; background: linear-gradient(135deg, #ec4899, #a855f7); color: #fff; border: none; cursor: pointer; display: flex; align-items: center; gap: 6px;">
+              <span>📸</span>
+              <span>Our Little Moments</span>
+            </button>
           </div>
         </div>
 
@@ -11844,6 +12053,174 @@
                 <span aria-hidden="true">→</span>
               </button>
             </footer>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ============================================== -->
+      <!-- VIEW: US AGAIN GAZEBO — ELA 🪷 (THE SILENT LOTUS) -->
+      <!-- ============================================== -->
+      <section class="view-section view-usagain-gazebo" id="view-usagain-gazebo"
+        aria-label="Gazebo Ela — US AGAIN The Silent Lotus Meditation Gazebo" aria-hidden="true">
+
+        <!-- Background Artwork & Dynamic Lighting Layer -->
+        <div class="egazebo-scene-layer"></div>
+        <div class="egazebo-lighting-overlay light-lotus-pink" id="egazebo-lighting-overlay" aria-hidden="true"></div>
+
+        <!-- Drifting Lotus Petals & Lavender Sparkles -->
+        <div class="egazebo-petals-layer" aria-hidden="true">
+          <div class="eg-petal" style="left: 10%; animation-delay: 0s;">🪷</div>
+          <div class="eg-petal" style="left: 25%; animation-delay: 3s; font-size: 0.9rem;">🌸</div>
+          <div class="eg-petal" style="left: 45%; animation-delay: 5.5s;">✨</div>
+          <div class="eg-petal" style="left: 65%; animation-delay: 1.5s; font-size: 1.2rem;">🪻</div>
+          <div class="eg-petal" style="left: 82%; animation-delay: 4.2s;">💜</div>
+          <div class="eg-petal" style="left: 92%; animation-delay: 6s;">🪷</div>
+        </div>
+
+        <!-- 1. TOP BAR HUD -->
+        <header class="egazebo-top-bar">
+          <div class="egazebo-brand-group">
+            <button type="button" class="btn-egazebo-back" id="btn-egazebo-back"
+              aria-label="Kembali ke Universe US AGAIN">
+              <span>←</span>
+              <span>Kembali</span>
+            </button>
+            <div class="egazebo-title-group">
+              <span class="egazebo-lotus-icon" aria-hidden="true">🪷</span>
+              <div class="egazebo-title-texts">
+                <h1>US AGAIN</h1>
+                <p>Ela's Universe — The Silent Lotus Gazebo</p>
+              </div>
+            </div>
+            <span class="eg-visitor-badge" id="egazebo-visitor-badge" title="Identitas Pengunjung Gazebo">🪷 Suaka
+              Ela</span>
+            <p class="egazebo-top-quote" id="egazebo-top-quote">
+              "Di dalam keheningan, jiwa mekar seperti teratai di bawah rembulan. Izinkan dirimu beristirahat dan
+              menemukan damai di suaka ini." — Ela 🪷
+            </p>
+          </div>
+
+          <!-- Ambient Music Player Pill -->
+          <div class="egazebo-music-pill">
+            <div class="egazebo-music-title-wrap">
+              <span class="egazebo-music-icon" id="egazebo-music-icon">🎵</span>
+              <span id="egazebo-track-title">Lotus in the Moonlight</span>
+            </div>
+            <button type="button" class="btn-egazebo-music-toggle" id="btn-egazebo-music-toggle"
+              aria-label="Putar / Jeda Musik">
+              ▶
+            </button>
+            <div class="egazebo-music-vol-group">
+              <button type="button" class="btn-egazebo-music-mute" id="btn-egazebo-music-mute"
+                aria-label="Mute / Unmute Musik">
+                🔊
+              </button>
+              <input type="range" class="egazebo-vol-slider" id="slider-egazebo-music-vol" min="0" max="100" value="70"
+                aria-label="Volume Musik">
+            </div>
+          </div>
+        </header>
+
+        <!-- 2. FOUR CENTRAL ACTIVITY CARDS -->
+        <main class="egazebo-center-stage">
+          <div class="egazebo-cards-grid">
+            <!-- Card 1: Tea Time -->
+            <div class="egazebo-card" id="egazebo-card-tea" role="button" tabindex="0" aria-label="Buka Tea Time">
+              <div class="card-icon-halo">🫖</div>
+              <h3>Tea Time</h3>
+              <p>Nikmati seduhan teh kelopak teratai suci &amp; camilan manis wisteria ♡</p>
+            </div>
+
+            <!-- Card 2: Moonlit Cinema -->
+            <div class="egazebo-card" id="egazebo-card-cinema" role="button" tabindex="0"
+              aria-label="Buka Moonlit Cinema &amp; Koleksi Cerita">
+              <div class="card-icon-halo">🎬</div>
+              <h3>Moonlit Cinema</h3>
+              <p>Layar proyeksi rembulan, alunan hening, dan kisah hangat semesta ♡</p>
+            </div>
+
+            <!-- Card 3: Jurnal Renungan -->
+            <div class="egazebo-card" id="egazebo-card-journal" role="button" tabindex="0"
+              aria-label="Buka Jurnal Renungan">
+              <div class="card-icon-halo">📜</div>
+              <h3>Jurnal Renungan</h3>
+              <p>Tulis renungan batin, rasa syukur, dan impian di bawah naungan teratai ♡</p>
+            </div>
+
+            <!-- Card 4: Quiet Moment -->
+            <div class="egazebo-card" id="egazebo-card-quiet" role="button" tabindex="0" aria-label="Buka Quiet Moment">
+              <div class="card-icon-halo">🔮</div>
+              <h3>Quiet Moment</h3>
+              <p>Resapi ketenangan batin, lonceng meditasi zen, dan alunan koto suci ♡</p>
+            </div>
+          </div>
+        </main>
+
+        <!-- Hotspot Interactions on Stage -->
+        <div class="eg-hotspot-cat" id="hotspot-eg-cat" role="button" tabindex="0"
+          title="Elus Kucing Hitam &amp; Boneka Kelinci di Sofa 🐾" aria-label="Elus Kucing Hitam &amp; Boneka Kelinci">
+        </div>
+        <div class="eg-hotspot-gamepad" id="hotspot-eg-gamepad" role="button" tabindex="0"
+          title="Sentuh Controller Game &amp; Headset Ungu 🎮" aria-label="Main Game"></div>
+        <div class="eg-hotspot-table" id="hotspot-eg-table" role="button" tabindex="0"
+          title="Cicipi Boba Taro &amp; Popcorn Karamel 🍿" aria-label="Camilan Manis"></div>
+        <div class="eg-hotspot-lanterns" id="hotspot-eg-lanterns" role="button" tabindex="0"
+          title="Ganti Suasana Lentera &amp; Lilin Aromaterapi 🕯️" aria-label="Ganti Lentera"></div>
+        <div class="eg-hotspot-screen" id="hotspot-eg-screen" role="button" tabindex="0"
+          title="Nyalakan Layar Bioskop Rembulan 🎬" aria-label="Layar Bioskop"></div>
+
+        <!-- 3. BOTTOM ACTION DOCK (POJOK KIRI BAWAH) -->
+        <footer class="egazebo-bottom-bar">
+          <div class="egazebo-quick-actions" id="egazebo-quick-actions">
+            <!-- 🫖 Quick Action: Tea Time -->
+            <button type="button" class="btn-egazebo-circle-action" id="btn-egazebo-quick-tea"
+              data-tooltip="Tea Time — Seduh Teh Teratai &amp; Camilan"
+              title="Tea Time — Seduh Teh Teratai &amp; Camilan" aria-label="Buka Tea Time">
+              <span class="circle-action-icon">🫖</span>
+            </button>
+
+            <!-- 🎬 Quick Action: Cinema & Music -->
+            <button type="button" class="btn-egazebo-circle-action" id="btn-egazebo-quick-cinema"
+              data-tooltip="Moonlit Cinema — Bioskop &amp; Musik Rembulan"
+              title="Moonlit Cinema — Bioskop &amp; Musik Rembulan" aria-label="Buka Moonlit Cinema">
+              <span class="circle-action-icon">🎬</span>
+            </button>
+
+            <!-- 🎵 Quick Action: Songs We Share -->
+            <button type="button" class="btn-egazebo-circle-action" id="btn-egazebo-songs-we-share"
+              data-tooltip="Songs We Share — Rekomendasi Lagu Bersama" title="Songs We Share — Rekomendasi Lagu Bersama"
+              aria-label="Buka Songs We Share">
+              <span class="circle-action-icon">🎵</span>
+            </button>
+            <!-- 📅 Quick Action: Our Little Orbit Calendar -->
+            <button type="button" class="btn-egazebo-circle-action" id="btn-egazebo-quick-orbit"
+              data-tooltip="Our Little Orbit — Kalender &amp; Jadwal Bersama"
+              title="Our Little Orbit — Kalender &amp; Jadwal Bersama" aria-label="Buka Kalender Our Little Orbit">
+              <span class="circle-action-icon">📅</span>
+            </button>
+          </div>
+        </footer>
+
+        <!-- 4. GAZEBO MODAL DIALOG CONTAINER -->
+        <div class="egazebo-modal-backdrop" id="egazebo-modal-backdrop" role="dialog" aria-modal="true"
+          aria-hidden="true">
+          <div class="egazebo-modal-dialog">
+            <div class="egazebo-modal-header">
+              <div class="egazebo-modal-header-meta">
+                <span class="egazebo-modal-header-icon" id="egazebo-modal-header-icon">🫖</span>
+                <div>
+                  <h2 id="egazebo-modal-header-title">Aktivitas Gazebo</h2>
+                  <p id="egazebo-modal-header-sub">Suasana hening suaka The Silent Lotus</p>
+                </div>
+              </div>
+              <button type="button" class="btn-egazebo-modal-close" id="btn-egazebo-modal-close"
+                aria-label="Tutup Dialog">✕</button>
+            </div>
+
+            <div class="egazebo-modal-body" id="egazebo-modal-body">
+              <!-- Dynamically rendered by usagain_gazebo_view.js -->
+            </div>
           </div>
         </div>
 
@@ -13333,7 +13710,8 @@
             <div class="manager-toolbar">
               <div class="collections-pills-wrap">
                 <button type="button" class="collection-pill manager-status-filter active"
-                  data-status-filter="all">Semua Status</button>
+                  data-status-filter="all">Semua
+                  Status</button>
                 <button type="button" class="collection-pill manager-status-filter" data-status-filter="published">🟢
                   Published</button>
                 <button type="button" class="collection-pill manager-status-filter" data-status-filter="draft">🔒
@@ -13927,6 +14305,14 @@
                     <span>⚡</span>
                     <span>Kilat Petir (YAWN)</span>
                   </button>
+                  <button type="button" class="paper-theme-pill" data-paper="dragon">
+                    <span>🐉</span>
+                    <span>Api Naga Perak (ASH)</span>
+                  </button>
+                  <button type="button" class="paper-theme-pill" data-paper="lotus">
+                    <span>🪷</span>
+                    <span>Teratai Hening (US AGAIN)</span>
+                  </button>
                 </div>
               </div>
 
@@ -14264,15 +14650,20 @@
               <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
                 <label class="input-label" style="margin-bottom:0;">Pilih Sahabat yang Diundang</label>
                 <div style="display: flex; gap: 0.5rem;">
-                  <button type="button" id="btn-select-all-participants" class="btn-text-action" style="font-size:0.75rem; color:#93c5fd; background:none; border:none; cursor:pointer;">Pilih Semua</button>
-                  <button type="button" id="btn-clear-all-participants" class="btn-text-action" style="font-size:0.75rem; color:#f87171; background:none; border:none; cursor:pointer;">Kosongkan</button>
+                  <button type="button" id="btn-select-all-participants" class="btn-text-action"
+                    style="font-size:0.75rem; color:#93c5fd; background:none; border:none; cursor:pointer;">Pilih
+                    Semua</button>
+                  <button type="button" id="btn-clear-all-participants" class="btn-text-action"
+                    style="font-size:0.75rem; color:#f87171; background:none; border:none; cursor:pointer;">Kosongkan</button>
                 </div>
               </div>
               <div class="orbit-participants-select-grid" id="orbit-participants-select-grid">
                 <!-- Dynamically rendered by renderParticipantSelector() -->
               </div>
-              <div class="participant-selection-counter" style="display:flex; justify-content:flex-end; margin-top:0.35rem; font-size:0.75rem; color:#cbd5e1;">
-                <span>Terpilih: <strong id="selected-participants-count" style="color:#60a5fa;">0</strong> sahabat</span>
+              <div class="participant-selection-counter"
+                style="display:flex; justify-content:flex-end; margin-top:0.35rem; font-size:0.75rem; color:#cbd5e1;">
+                <span>Terpilih: <strong id="selected-participants-count" style="color:#60a5fa;">0</strong>
+                  sahabat</span>
               </div>
             </div>
 
@@ -14938,7 +15329,8 @@
               <button type="button" class="editor-tool-btn" data-cmd="formatBlock" data-val="p"
                 title="Paragraf Normal">P</button>
               <button type="button" class="editor-tool-btn" data-cmd="formatBlock" data-val="blockquote"
-                title="Kutipan">“ ”</button>
+                title="Kutipan">“
+                ”</button>
               <span class="toolbar-sep"></span>
               <button type="button" class="editor-tool-btn" data-cmd="justifyLeft" title="Rata Kiri">⫷</button>
               <button type="button" class="editor-tool-btn" data-cmd="justifyCenter" title="Rata Tengah">≡</button>
@@ -15188,7 +15580,8 @@
 
                   <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
                     <span id="pb-participant-count-indicator"
-                      style="font-size:0.8rem; font-weight:600; color:#86efac;">1 / 1 peserta dipilih (Lengkap ✨)</span>
+                      style="font-size:0.8rem; font-weight:600; color:#86efac;">1
+                      / 1 peserta dipilih (Lengkap ✨)</span>
                     <button type="button" class="pb-btn-mini" id="btn-pb-reset-participants"
                       style="padding:0.25rem 0.5rem; font-size:0.72rem;">🔄 Reset</button>
                   </div>
@@ -15333,7 +15726,8 @@
                         Sahabat</button>
                       <input type="file" id="pb-partner-upload-input" accept="image/*" style="display: none;" />
                       <button type="button" class="pb-btn-mini danger" id="btn-pb-clear-partner"
-                        style="display: none;">✕ Hapus Foto</button>
+                        style="display: none;">✕
+                        Hapus Foto</button>
                     </div>
                   </div>
                 </div>

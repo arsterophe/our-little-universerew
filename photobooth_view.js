@@ -2207,15 +2207,15 @@ export async function savePhotoStripToCloud() {
       visibility
     });
 
-    // Mirror to client-side momentsStore for instant personal gallery display
+    // Mirror to client-side momentsStore for instant persistent personal gallery display
     try {
-      const localObjectURL = URL.createObjectURL(blob);
+      const persistentDataUrl = await canvas.toDataURL('image/png');
       addMoment({
         id: res.stripId,
         author: selectedCharKey,
         storagePath: res.storagePath,
-        mediaUrl: localObjectURL,
-        photoUrl: localObjectURL,
+        mediaUrl: persistentDataUrl,
+        photoUrl: persistentDataUrl,
         mediaType: 'image',
         mimeType: 'image/png',
         caption: selectedCaption || 'Photobooth Strip',
@@ -3282,23 +3282,69 @@ export function initPhotoboothView(options = {}) {
       try {
         const authorMeta = PB_CHARACTERS[selectedCharKey] || PB_CHARACTERS.akhira;
         const authorDisplay = `${authorMeta.name} ${authorMeta.symbol}`;
+        let savedDataUrl = null;
+        let savedTitle = `Photo Strip ${authorDisplay} (${selectedParticipants.length} Sahabat)`;
+        const stripId = `pb-mem-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+
         if (studioManager) {
           const titleInput = document.getElementById('pb-custom-text-input');
-          const customTitle = (titleInput && titleInput.value.trim()) || `Kenangan Studio ${authorDisplay} (${selectedParticipants.length} Sahabat)`;
-          await studioManager.saveToGallery(customTitle);
+          savedTitle = (titleInput && titleInput.value.trim()) || `Kenangan Studio ${authorDisplay} (${selectedParticipants.length} Sahabat)`;
+          const savedRec = await studioManager.saveToGallery(savedTitle);
+          savedDataUrl = savedRec?.imageDataUrl || null;
         } else {
           const stripCanvas = document.getElementById('pb-strip-canvas');
-          const dataUrl = stripCanvas ? stripCanvas.toDataURL('image/png') : null;
+          savedDataUrl = stripCanvas ? stripCanvas.toDataURL('image/png') : null;
           await savePhotoboothMemory({
-            id: `pb-mem-${Date.now()}`,
-            title: `Photo Strip ${authorDisplay} (${selectedParticipants.length} Sahabat)`,
+            id: stripId,
+            title: savedTitle,
             author: selectedCharKey,
             participants: [...selectedParticipants],
-            imageDataUrl: dataUrl,
+            imageDataUrl: savedDataUrl,
             createdAt: Date.now()
           });
         }
-        showPhotoboothToast('🌟 Foto kenangan berhasil disimpan ke Galeri Kenangan IndexedDB!');
+
+        // Also sync saved Photobooth work into main Moments & Character Gallery
+        if (savedDataUrl) {
+          let syncedCloudRes = null;
+          if (auth && auth.currentUser) {
+            try {
+              syncedCloudRes = await dbSavePhotoboothStrip(auth.currentUser, {
+                base64: savedDataUrl,
+                frameId: selectedFrameId || 'studio',
+                caption: savedTitle,
+                stickerSet: selectedStickerSet,
+                panelCount: targetPanelCount,
+                roomCode: currentRoomCode,
+                visibility: 'friends',
+                momentId: stripId
+              });
+            } catch (cloudSyncErr) {
+              console.warn('Cloud sync dari Studio Photobooth notice:', cloudSyncErr);
+            }
+          }
+          try {
+            addMoment({
+              id: syncedCloudRes?.stripId || stripId,
+              author: selectedCharKey,
+              storagePath: syncedCloudRes?.storagePath || '',
+              mediaUrl: savedDataUrl,
+              photoUrl: savedDataUrl,
+              mediaType: 'image',
+              mimeType: 'image/png',
+              caption: savedTitle,
+              isStory: false,
+              visibility: 'friends',
+              isArchived: true,
+              location: `Photo Booth • Universe ${authorMeta.universe}`,
+              publishedAt: Date.now()
+            });
+          } catch (momentSyncErr) {
+            console.warn('Moments sync notice:', momentSyncErr);
+          }
+        }
+
+        showPhotoboothToast('🌟 Foto kenangan tersimpan di Galeri Studio & Our Little Moments!');
         renderMemoryGalleryList();
       } catch (err) {
         showPhotoboothToast(`⚠️ Gagal menyimpan ke galeri: ${err.message}`);

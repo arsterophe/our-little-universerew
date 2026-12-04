@@ -21,7 +21,7 @@ import {
   playTeaBrewingSizzle
 } from './silent_lotus_state.js';
 
-export function initSilentLotusView({ onShowToast, onTriggerSparkle, onNavigateBack } = {}) {
+export function initSilentLotusView({ onShowToast, onTriggerSparkle, onNavigateBack, onNavigateKotakPos } = {}) {
   // DOM Elements
   const lotusView = document.getElementById('view-silent-lotus');
   const stageEl = document.getElementById('silent-lotus-stage');
@@ -866,9 +866,34 @@ export function initSilentLotusView({ onShowToast, onTriggerSparkle, onNavigateB
         </div>
       `;
     });
+    lettersHtml += `
+      <div style="margin-top:14px; padding:12px; background:rgba(30,10,48,0.7); border:1px solid rgba(244,114,182,0.4); border-radius:12px; text-align:center;">
+        <p style="margin:0 0 10px; font-size:0.8rem; color:#fbcfe8;">
+          Terkoneksi langsung dengan sistem Kotak Pos Digital bersama 8 karakter Our Little Universe.
+        </p>
+        <button type="button" id="btn-lotus-open-shared-mailbox" style="width:100%; padding:10px 16px; border-radius:10px; background:linear-gradient(135deg, #ec4899, #a855f7); color:#fff; font-weight:700; border:none; cursor:pointer; font-size:0.88rem; box-shadow:0 4px 14px rgba(236,72,153,0.4);">
+          ✉️✨ Buka Kotak Pos Digital (Kirim & Baca Surat 8 Karakter)
+        </button>
+      </div>
+    `;
     lettersHtml += '</div>';
 
     openModal('💌 Rak Surat Sahabat Our Little Universe', lettersHtml);
+
+    setTimeout(() => {
+      const btnShared = document.getElementById('btn-lotus-open-shared-mailbox');
+      if (btnShared) {
+        btnShared.addEventListener('click', () => {
+          closeModal();
+          closeSilentLotusHouse();
+          if (typeof onNavigateKotakPos === 'function') {
+            onNavigateKotakPos('us_again', 'ela');
+          } else if (typeof window.kotakPosController?.openKotakPos === 'function') {
+            window.kotakPosController.openKotakPos('us_again', 'ela');
+          }
+        });
+      }
+    }, 50);
   }
 
   function renderScrapbookModal() {

@@ -30,6 +30,9 @@ import {
   addMoment,
   subscribeMoments,
   reloadMomentsFromStorage,
+  refreshMomentsFromCloud,
+  initMomentsFirebaseSync,
+  normalizeMomentsCharKey,
   getPersonalGallery,
   updateStoryTimestamp,
   clearAllMomentsStore
@@ -157,10 +160,17 @@ export function initMomentsView({ onShowToast, onTriggerSparkle } = {}) {
   }
 
   // --- Open / Close Moments View ---
-  function openMoments(fromViewId, explicitCharKey) {
-    if (explicitCharKey && (CHARACTERS_MOMENTS[explicitCharKey] || explicitCharKey === 'syma')) {
-      const canonChar = explicitCharKey === 'syma' ? 'abil' : explicitCharKey;
-      setActiveUserCharacter(canonChar);
+  function openMoments(fromViewId, explicitCharKey, initialFilter = null) {
+    initMomentsFirebaseSync();
+    const normExplicit = explicitCharKey ? normalizeMomentsCharKey(explicitCharKey) : null;
+    if (normExplicit && CHARACTERS_MOMENTS[normExplicit]) {
+      setActiveUserCharacter(normExplicit);
+    }
+
+    if (initialFilter) {
+      setActiveFilter(initialFilter);
+    } else if (fromViewId === 'view-ash-world') {
+      setActiveFilter('ruben');
     }
 
     if (fromViewId) {
@@ -187,14 +197,16 @@ export function initMomentsView({ onShowToast, onTriggerSparkle } = {}) {
       }
     });
 
-    const activeChar = getActiveUserCharacter() || (window.activeCharacterKey === 'syma' ? 'abil' : window.activeCharacterKey) || 'nyanya';
+    const activeChar = getActiveUserCharacter() || normalizeMomentsCharKey(window.activeCharacterKey) || 'nyanya';
     if (viewMoments) {
       viewMoments.className = `view-section view-moments theme-${activeChar} active`;
       viewMoments.setAttribute('aria-hidden', 'false');
     }
 
-    reloadMomentsFromStorage().then(() => {
+    refreshMomentsFromCloud().then(() => {
       renderAll();
+    }).catch(() => {
+      reloadMomentsFromStorage().then(() => renderAll());
     });
     renderAll();
 
@@ -725,7 +737,7 @@ export function initMomentsView({ onShowToast, onTriggerSparkle } = {}) {
         emptyMsg = 'Belum ada Story yang disematkan ke Arsip Kita atau Story yang melewati masa tayang 24 jam.';
       } else if (CHARACTERS_MOMENTS[currentFilter]) {
         const charInfo = CHARACTERS_MOMENTS[currentFilter];
-        const isOwner = (currentViewer === currentFilter) || (currentViewer in ['abil', 'syma'] && (currentFilter === 'abil' || currentFilter === 'syma'));
+        const isOwner = normalizeMomentsCharKey(currentViewer) === normalizeMomentsCharKey(currentFilter);
         if (isOwner) {
           emptyTitle = `Gallery Pribadi ${charInfo.name} ${charInfo.symbol} Masih Kosong`;
           emptyMsg = `Setiap Story yang kamu unggah akan otomatis tersimpan permanen di Gallery ${charInfo.name}.`;

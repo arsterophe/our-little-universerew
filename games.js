@@ -152,6 +152,38 @@ export const KNOW_ME_QUESTIONS = {
       correctIndex: 0,
       explanation: 'Lele adalah tipe sahabat yang tulus mengekspresikan kasih sayangnya melalui karya seni dan surat penuh makna.'
     }
+  ],
+  ruben: [
+    {
+      question: 'Apa nama kastil megah tempat tinggal Ruben di Universe ASH?',
+      options: ["The Dragon's Den", 'Azure Tide Palace', 'Moonpetal Manor', 'Bloom Cottage'],
+      correctIndex: 0,
+      explanation: "The Dragon's Den adalah benteng kastil gotik milik Ruben di puncak pegunungan ASH."
+    },
+    {
+      question: 'Ruang kerja kreatif apakah yang dimiliki Ruben di Universe ASH?',
+      options: ['Civil Engineering Lab', 'Fairy Fashion Atelier', 'Private Cinema', 'Flower Studio'],
+      correctIndex: 0,
+      explanation: 'Ruben memiliki Civil Engineering Lab dengan blueprint jembatan melayang dan kalkulasi struktur kastil.'
+    },
+    {
+      question: 'Simbol makhluk mitologi apa yang melekat pada identitas Ruben?',
+      options: ['Naga Perak / Dragon (🐉)', 'Kupu-kupu Teratai (🪷)', 'Kelinci Bintang (⭐)', 'Rubah Api (🦊)'],
+      correctIndex: 0,
+      explanation: 'Ruben dikenal sebagai The Eternal Dragon Guardian dengan simbol naga 🐉.'
+    },
+    {
+      question: 'Teleskop di Dragon Observatory milik Ruben digunakan untuk mengamati rasi bintang apa?',
+      options: ['Draco Constellation', 'Orion Belt', 'Gemini Twin', 'Scorpius Tail'],
+      correctIndex: 0,
+      explanation: 'Draco Constellation melingkari langit utara The Dragon\'s Den di Universe ASH.'
+    },
+    {
+      question: 'Di mana Ruben biasa bersantai memandangi bulan raksasa di pulau barat ASH?',
+      options: ['Moon Gazebo', 'Ashen Kitchen', 'Gaming Zone', 'Shadow Pond'],
+      correctIndex: 0,
+      explanation: 'Moon Gazebo beratap tirai sutra adalah tempat Ruben menikmati panorama bulan raksasa dengan tenang.'
+    }
   ]
 };
 
@@ -327,7 +359,7 @@ export function setActiveUserCharacter(charKey) {
     notifyGameListeners();
     return;
   }
-  if (['nyanya', 'lala', 'lele'].includes(charKey)) {
+  if (['nyanya', 'lala', 'lele', 'ruben'].includes(charKey)) {
     activeUserCharacter = charKey;
     notifyGameListeners();
   }
@@ -471,7 +503,7 @@ export async function toggleBestieMission(missionId, charKey = activeUserCharact
       await dbSaveGameSession({
         id: `mission-${charKey}-${new Date().toISOString().slice(0, 10)}`,
         gameId: 'bestie_mission',
-        participants: ['nyanya', 'lala', 'lele'],
+        participants: charKey === 'ruben' ? ['nyanya', 'lala', 'lele', 'ruben'] : ['nyanya', 'lala', 'lele'],
         status: 'active',
         createdBy: charKey,
         progress: bestieMissionProgress[charKey]
@@ -503,7 +535,7 @@ export async function saveGameResult({
     playerUid: auth?.currentUser?.uid || 'local-guest',
     playerChar: current,
     playerName: current.toUpperCase(),
-    playerAvatar: `/assets/avatar_${current}_hd.png`,
+    playerAvatar: `/assets/avatar_${current}_hd.${current === 'ruben' ? 'jpg' : 'png'}`,
     score,
     maxScore,
     percentage,

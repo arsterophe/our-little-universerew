@@ -15,6 +15,7 @@ import {
   DRAGON_DEN_ATMOSPHERES,
   loadDragonDenState,
   saveDragonDenState,
+  hydrateDragonDenState,
   playDragonPianoNote,
   playVioletHearthCrackling,
   playCastleChimeZen,
@@ -323,6 +324,11 @@ export function initDragonDenView({ onShowToast, onTriggerSparkle, onNavigateBac
     const task = currentState.tasks.find(t => t.id === taskId);
     if (task && !task.done) {
       task.done = true;
+      const taskXp = (currentState.tasks || []).reduce((s, t) => s + (t.done ? (t.xp || 0) : 0), 0);
+      const labXp = Number(currentState.engineeringLab?.totalXp || 0);
+      if (!currentState.stats) currentState.stats = {};
+      currentState.stats.engineeringXp = labXp;
+      currentState.stats.totalXp = taskXp + labXp;
       toast(`🐉 Tugas Selesai: ${task.label} (+${task.xp} XP)`);
       saveCurrentState();
     }
@@ -999,7 +1005,18 @@ export function initDragonDenView({ onShowToast, onTriggerSparkle, onNavigateBac
     // Top Tools: Daily Tasks
     if (btnToolTasks) {
       btnToolTasks.addEventListener('click', () => {
-        let tasksHtml = '<div style="display:flex; flex-direction:column; gap:8px;">';
+        currentState = loadDragonDenState(activeCharacter);
+        const taskXp = (currentState.tasks || []).reduce((s, t) => s + (t.done ? (t.xp || 0) : 0), 0);
+        const labXp = Number(currentState.engineeringLab?.totalXp || 0);
+        const completedLabCount = Object.keys(currentState.engineeringLab?.completedProjects || {}).length;
+        const achCount = (currentState.engineeringLab?.achievements || []).length;
+        let tasksHtml = `
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; background:rgba(124,58,237,0.22); padding:10px 14px; border-radius:10px; border:1px solid rgba(192,132,252,0.45); margin-bottom:10px;">
+            <span style="font-size:0.85rem; color:#fde68a; font-weight:700;">⚡ Total XP Dragon's Den: ${taskXp + labXp} XP</span>
+            <span style="font-size:0.78rem; color:#bae6fd;">📐 Lab Sipil: ${completedLabCount} proyek · 🏆 ${achCount} pencapaian (${labXp} XP)</span>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:8px;">
+        `;
         currentState.tasks.forEach(t => {
           tasksHtml += `
             <div style="display:flex; align-items:center; justify-content:space-between; background:rgba(30,17,54,0.4); padding:10px 14px; border-radius:10px; border:1px solid rgba(124,58,237,0.35);">
@@ -1099,6 +1116,9 @@ export function initDragonDenView({ onShowToast, onTriggerSparkle, onNavigateBac
         activeCharacter = 'ruben';
       }
       loadState();
+      hydrateDragonDenState(activeCharacter).then((s) => {
+        if (s) currentState = s;
+      }).catch(() => {});
 
       // Deactivate other views so house displays fullscreen
       document.querySelectorAll('.view-section').forEach(el => {

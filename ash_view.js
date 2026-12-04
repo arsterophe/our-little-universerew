@@ -25,10 +25,39 @@ import {
   closeBehindAsh,
   stopAshBehindVideo
 } from './ash_behind_view.js';
+import {
+  auth,
+  getVerifiedCharacterKey,
+  dbSubscribeLetters,
+  dbFetchLetters,
+  dbSubscribeStarMessages,
+  dbFetchStarMessages
+} from './firebase.js';
+import {
+  getPersonalGallery,
+  addMoment,
+  toggleLikeMoment,
+  toggleArchiveMoment,
+  deleteMomentItem,
+  validateStoryMediaInput,
+  subscribeMoments,
+  reloadMomentsFromStorage,
+  refreshMomentsFromCloud,
+  setActiveUserCharacter as setActiveMomentsChar,
+  normalizeMomentsCharKey,
+  formatRelativeTime
+} from './moments.js';
 
 export function initAshWorld(options = {}) {
-  const { onShowToast, onTriggerSparkle, onOpenResidence } = options;
+  const { onShowToast, onTriggerSparkle, onOpenResidence, onOpenEngineeringLab, onNavigateKotakPos, onNavigateStarMessages, onNavigateMoments } = options;
   let activeUser = null;
+  let unsubAshMailboxUnread = null;
+  let unsubAshStarMessagesUnread = null;
+  let unsubAshMoments = null;
+  let ashGalleryLoading = false;
+  let ashGalleryError = '';
+  let ashDetailMomentId = null;
+  let ashGalleryPendingMedia = null;
 
   const RUBEN_UID = '9PMychPZ4rZ4PBCtZB9GiASttc52';
   const KEY_PROFILE = `olu_ruben_profile_${RUBEN_UID}`;
@@ -321,6 +350,7 @@ export function initAshWorld(options = {}) {
       m.classList.remove('active');
       m.setAttribute('aria-hidden', 'true');
     });
+    ashDetailMomentId = null;
   }
 
   function openAshModal(modalId) {
@@ -437,9 +467,204 @@ export function initAshWorld(options = {}) {
     }
   }
 
+  function updateAshObservatoryBadge(unreadCount = 0) {
+    const hotspotBtn = document.getElementById('btn-loc-ash-observatory');
+    const hotspotBadge = document.getElementById('ash-observatory-unread-badge');
+    const modalTag = document.getElementById('ash-observatory-modal-unread-count');
+
+    if (hotspotBadge) {
+      if (unreadCount > 0) {
+        hotspotBadge.textContent = unreadCount > 99 ? '99+' : String(unreadCount);
+        hotspotBadge.style.display = 'inline-flex';
+        hotspotBtn?.classList.add('has-unread');
+      } else {
+        hotspotBadge.style.display = 'none';
+        hotspotBtn?.classList.remove('has-unread');
+      }
+    }
+
+    if (modalTag) {
+      if (unreadCount > 0) {
+        modalTag.textContent = `${unreadCount} pesan baru`;
+        modalTag.style.display = 'inline-flex';
+      } else {
+        modalTag.style.display = 'none';
+      }
+    }
+  }
+
+  function subscribeAshStarMessagesUnread() {
+    if (unsubAshStarMessagesUnread) {
+      try { unsubAshStarMessagesUnread(); } catch (_) {}
+      unsubAshStarMessagesUnread = null;
+    }
+
+    const currentUser = auth?.currentUser || activeUser;
+    if (!currentUser || !currentUser.uid) {
+      updateAshObservatoryBadge(0);
+      return;
+    }
+
+    const countUnread = (stars = []) => (stars || []).filter(
+      s => (s.recipientUid === currentUser.uid || (!s.recipientUid && (s.recipientCharacter === 'ruben' || s.recipientCharacter === 'ash'))) && !s.read
+    ).length;
+
+    try {
+      const cached = JSON.parse(localStorage.getItem(`olu_star_messages_${currentUser.uid}`) || '[]');
+      updateAshObservatoryBadge(countUnread(cached));
+    } catch (_) {}
+
+    if (typeof dbSubscribeStarMessages === 'function') {
+      unsubAshStarMessagesUnread = dbSubscribeStarMessages(
+        currentUser,
+        (stars) => updateAshObservatoryBadge(countUnread(stars)),
+        () => {
+          if (typeof dbFetchStarMessages === 'function') {
+            dbFetchStarMessages(currentUser)
+              .then(stars => updateAshObservatoryBadge(countUnread(stars)))
+              .catch(() => {});
+          }
+        }
+      );
+    }
+  }
+
+  async function openAshStarMessages(e) {
+    if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+    playTone(523.25, 0.5, 'sine', 0.08);
+    if (onTriggerSparkle) {
+      const x = e?.clientX || window.innerWidth / 2;
+      const y = e?.clientY || window.innerHeight / 3;
+      onTriggerSparkle(x, y);
+    }
+
+    closeAllAshModals();
+    closeAshWorld();
+
+    const currentAuthUser = auth?.currentUser || activeUser;
+    const verifiedChar = currentAuthUser ? getVerifiedCharacterKey(currentAuthUser) : null;
+    const targetChar = verifiedChar || 'ruben';
+
+    if (typeof onNavigateStarMessages === 'function') {
+      await onNavigateStarMessages('ash');
+    } else if (window.starMessagesController && typeof window.starMessagesController.openStarMessages === 'function') {
+      window.starMessagesController.openStarMessages('ash', targetChar);
+    } else if (typeof window.ensureStarMessagesController === 'function') {
+      const ctrl = await window.ensureStarMessagesController();
+      if (ctrl && typeof ctrl.openStarMessages === 'function') {
+        ctrl.openStarMessages('ash', targetChar);
+      }
+    } else {
+      const viewStar = document.getElementById('view-star-messages');
+      if (viewStar) {
+        viewStar.classList.add('active');
+        viewStar.setAttribute('aria-hidden', 'false');
+      }
+    }
+  }
+
   /* ==========================================================================
-     6. DRAGON MAILBOX (UID-Scoped Letters)
+     6. DRAGON MAILBOX (Kotak Pos Firestore + UID-Scoped Local Notes)
      ========================================================================== */
+  function updateAshMailboxUnreadBadge(unreadCount = 0) {
+    const hotspotBtn = document.getElementById('btn-loc-ash-mailbox');
+    const hotspotBadge = document.getElementById('ash-mailbox-unread-badge');
+    const modalBadge = document.getElementById('ash-mailbox-modal-unread-count');
+
+    if (hotspotBadge) {
+      if (unreadCount > 0) {
+        hotspotBadge.textContent = unreadCount > 99 ? '99+' : String(unreadCount);
+        hotspotBadge.style.display = 'inline-flex';
+        hotspotBtn?.classList.add('has-unread');
+      } else {
+        hotspotBadge.style.display = 'none';
+        hotspotBtn?.classList.remove('has-unread');
+      }
+    }
+
+    if (modalBadge) {
+      if (unreadCount > 0) {
+        modalBadge.textContent = `${unreadCount} surat baru`;
+        modalBadge.style.display = 'inline-flex';
+      } else {
+        modalBadge.style.display = 'none';
+      }
+    }
+  }
+
+  function subscribeAshMailboxUnread() {
+    if (unsubAshMailboxUnread) {
+      try { unsubAshMailboxUnread(); } catch (_) {}
+      unsubAshMailboxUnread = null;
+    }
+
+    const currentUser = activeUser || auth?.currentUser;
+    if (!currentUser || !currentUser.uid) {
+      updateAshMailboxUnreadBadge(0);
+      return;
+    }
+
+    const computeUnread = (letters = []) => {
+      return (letters || []).filter(
+        l => l.recipientUid === currentUser.uid && !l.deletedByRecipient && !l.read
+      ).length;
+    };
+
+    try {
+      const cached = JSON.parse(localStorage.getItem(`olu_letters_${currentUser.uid}`) || '[]');
+      updateAshMailboxUnreadBadge(computeUnread(cached));
+    } catch (_) {}
+
+    if (typeof dbSubscribeLetters === 'function') {
+      unsubAshMailboxUnread = dbSubscribeLetters(
+        currentUser,
+        (letters) => updateAshMailboxUnreadBadge(computeUnread(letters)),
+        () => {
+          if (typeof dbFetchLetters === 'function') {
+            dbFetchLetters(currentUser)
+              .then(letters => updateAshMailboxUnreadBadge(computeUnread(letters)))
+              .catch(() => {});
+          }
+        }
+      );
+    }
+  }
+
+  function openAshMailbox(e, initialTab = 'inbox') {
+    if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+    playTone(523.25, 0.4, 'sine', 0.12);
+    if (onTriggerSparkle) {
+      const x = e?.clientX || window.innerWidth / 2;
+      const y = e?.clientY || window.innerHeight / 3;
+      onTriggerSparkle(x, y);
+    }
+
+    closeAllAshModals();
+    closeAshWorld();
+
+    const currentAuthUser = auth?.currentUser || activeUser;
+    const verifiedChar = currentAuthUser ? getVerifiedCharacterKey(currentAuthUser) : null;
+    const targetChar = verifiedChar || 'ruben';
+
+    if (typeof onNavigateKotakPos === 'function') {
+      onNavigateKotakPos('ash', targetChar, initialTab || 'inbox');
+    } else if (typeof window.kotakPosController?.openKotakPos === 'function') {
+      window.kotakPosController.openKotakPos('ash', targetChar, initialTab || 'inbox');
+    } else if (typeof window.ensureKotakPosController === 'function') {
+      window.ensureKotakPosController().then(ctrl => {
+        if (ctrl && typeof ctrl.openKotakPos === 'function') {
+          ctrl.openKotakPos('ash', targetChar, initialTab || 'inbox');
+        }
+      });
+    } else {
+      const viewMailbox = document.getElementById('view-kotak-pos');
+      if (viewMailbox) {
+        viewMailbox.classList.add('active');
+        viewMailbox.setAttribute('aria-hidden', 'false');
+      }
+    }
+  }
+
   function renderMailboxLetters() {
     const listEl = document.getElementById('ash-mailbox-letters-list');
     if (!listEl) return;
@@ -492,6 +717,490 @@ export function initAshWorld(options = {}) {
   }
 
   /* ==========================================================================
+     6B. RUBEN GALLERY <-> MOMENTS INTEGRATION
+     ========================================================================== */
+  function resolveAshGalleryAccess() {
+    const currentAuth = auth?.currentUser || activeUser;
+    const verifiedChar = currentAuth ? normalizeMomentsCharKey(getVerifiedCharacterKey(currentAuth)) : null;
+    if (verifiedChar) {
+      return {
+        viewerChar: verifiedChar,
+        isRubenOwner: verifiedChar === 'ruben',
+        isAuthenticated: Boolean(currentAuth && currentAuth.uid)
+      };
+    }
+    const winChar = normalizeMomentsCharKey(typeof window !== 'undefined' ? window.activeCharacterKey : '');
+    const isRubenOwner = !winChar || winChar === 'ruben';
+    return {
+      viewerChar: isRubenOwner ? 'ruben' : winChar,
+      isRubenOwner,
+      isAuthenticated: false
+    };
+  }
+
+  function getRubenMomentsList() {
+    const { viewerChar, isRubenOwner } = resolveAshGalleryAccess();
+    const list = getPersonalGallery('ruben', viewerChar, { includePrivate: isRubenOwner });
+    return (list || []).filter((item) => {
+      if (!item || item.isDeleted) return false;
+      if (normalizeMomentsCharKey(item.author) !== 'ruben') return false;
+      if (item.authorUid && item.authorUid !== RUBEN_UID) return false;
+      return true;
+    });
+  }
+
+  function escapeAshHtml(str) {
+    if (!str) return '';
+    const d = document.createElement('div');
+    d.textContent = str;
+    return d.innerHTML;
+  }
+
+  function renderAshGallery() {
+    const grid = document.getElementById('ash-gallery-grid');
+    const loadingBox = document.getElementById('ash-gallery-loading');
+    const errorBox = document.getElementById('ash-gallery-error');
+    const errorText = document.getElementById('ash-gallery-error-text');
+    const emptyBox = document.getElementById('ash-gallery-empty');
+    const countBadge = document.getElementById('ash-gallery-count-badge');
+    const syncStatus = document.getElementById('ash-gallery-sync-status');
+    const addToggleBtn = document.getElementById('btn-ash-gallery-add-toggle');
+    const emptyAddBtn = document.getElementById('btn-ash-gallery-empty-add');
+
+    if (!grid) return;
+
+    const { viewerChar, isRubenOwner, isAuthenticated } = resolveAshGalleryAccess();
+    if (addToggleBtn) addToggleBtn.style.display = isRubenOwner ? 'inline-flex' : 'none';
+    if (emptyAddBtn) emptyAddBtn.style.display = isRubenOwner ? 'inline-flex' : 'none';
+
+    if (loadingBox) loadingBox.style.display = ashGalleryLoading ? 'flex' : 'none';
+    if (errorBox) errorBox.style.display = (!ashGalleryLoading && ashGalleryError) ? 'flex' : 'none';
+    if (errorText && ashGalleryError) errorText.textContent = ashGalleryError;
+
+    if (ashGalleryLoading || ashGalleryError) {
+      if (emptyBox) emptyBox.style.display = 'none';
+      grid.style.display = 'none';
+      return;
+    }
+
+    let items = [];
+    try {
+      items = getRubenMomentsList();
+    } catch (err) {
+      ashGalleryError = err.message || 'Gagal memuat Gallery Ruben.';
+      if (errorBox) errorBox.style.display = 'flex';
+      if (errorText) errorText.textContent = ashGalleryError;
+      grid.style.display = 'none';
+      if (emptyBox) emptyBox.style.display = 'none';
+      return;
+    }
+
+    if (countBadge) {
+      countBadge.textContent = `${items.length} Momen`;
+    }
+    if (syncStatus) {
+      if (!isRubenOwner) {
+        syncStatus.textContent = 'Melihat momen publik Ruben (ASH). Item privat dilindungi.';
+      } else if (isAuthenticated) {
+        syncStatus.textContent = 'Tersinkronisasi langsung dengan Our Little Moments (Cloud & Lokal) milik Ruben 🐉';
+      } else {
+        syncStatus.textContent = 'Terhubung dengan Our Little Moments milik Ruben (mode penyimpanan lokal/offline).';
+      }
+    }
+
+    if (items.length === 0) {
+      grid.innerHTML = '';
+      grid.style.display = 'none';
+      if (emptyBox) emptyBox.style.display = 'flex';
+      return;
+    }
+
+    if (emptyBox) emptyBox.style.display = 'none';
+    grid.style.display = 'grid';
+    grid.innerHTML = items.map((item) => {
+      const badge = item.visibility === 'private'
+        ? '🔒 Privat'
+        : (item.isArchived ? '⭐ Arsip Kita' : (item.isActiveStory ? '⏳ Story 24j' : '📁 Gallery'));
+      const mediaSrc = item.mediaUrl || item.photoUrl || '';
+      const mediaEl = item.mediaType === 'video'
+        ? `<video src="${escapeAshHtml(mediaSrc)}" muted playsinline preload="metadata"></video>`
+        : `<img src="${escapeAshHtml(mediaSrc)}" alt="${escapeAshHtml(item.caption || 'Momen Ruben')}" loading="lazy">`;
+      const caption = item.caption ? escapeAshHtml(item.caption) : 'Momen di The Dragon\'s Den';
+      const relTime = escapeAshHtml(item.timeAgo || formatRelativeTime(item.publishedAt));
+      const likeIcon = item.likedByMe ? '💖' : '🤍';
+
+      return `
+        <article class="ash-moment-card" data-moment-id="${escapeAshHtml(item.id)}">
+          <div class="ash-moment-media-box">
+            ${mediaEl}
+            <span class="ash-moment-badge">${badge}</span>
+          </div>
+          <div class="ash-moment-body">
+            <p class="ash-moment-caption">${caption}</p>
+            <div class="ash-moment-footer">
+              <span class="ash-moment-date">${relTime}</span>
+              <button type="button" class="ash-moment-like-btn ${item.likedByMe ? 'liked' : ''}" data-ash-like-id="${escapeAshHtml(item.id)}" aria-label="Sukai momen">
+                <span>${likeIcon}</span>
+                <span>${item.likes || 0}</span>
+              </button>
+            </div>
+          </div>
+        </article>
+      `;
+    }).join('');
+
+    grid.querySelectorAll('.ash-moment-card').forEach((card) => {
+      card.addEventListener('click', (e) => {
+        if (e.target.closest('[data-ash-like-id]')) return;
+        const mId = card.getAttribute('data-moment-id');
+        openAshMomentDetail(mId);
+      });
+    });
+
+    grid.querySelectorAll('[data-ash-like-id]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const mId = btn.getAttribute('data-ash-like-id');
+        try {
+          const updated = toggleLikeMoment(mId, viewerChar || 'ruben');
+          renderAshGallery();
+          if (ashDetailMomentId === mId) renderAshMomentDetailContent(mId);
+          if (updated && updated.likedByMe && onTriggerSparkle) {
+            const rect = btn.getBoundingClientRect();
+            onTriggerSparkle(rect.left + 10, rect.top);
+          }
+        } catch (err) {
+          if (onShowToast) onShowToast(err.message || 'Gagal menyukai momen.');
+        }
+      });
+    });
+  }
+
+  async function loadAndRenderAshGallery({ syncCloud = true } = {}) {
+    ashGalleryError = '';
+    const { viewerChar, isRubenOwner } = resolveAshGalleryAccess();
+    if (isRubenOwner) {
+      setActiveMomentsChar('ruben');
+    } else if (viewerChar) {
+      setActiveMomentsChar(viewerChar);
+    }
+
+    if (syncCloud) {
+      ashGalleryLoading = true;
+      renderAshGallery();
+      try {
+        await refreshMomentsFromCloud(auth?.currentUser || activeUser);
+      } catch (err) {
+        console.warn('Notice refreshing Ruben Gallery moments:', err);
+        try {
+          await reloadMomentsFromStorage();
+        } catch (localErr) {
+          ashGalleryError = localErr.message || 'Gagal memuat Moments Ruben.';
+        }
+      } finally {
+        ashGalleryLoading = false;
+      }
+    }
+    renderAshGallery();
+  }
+
+  function renderAshMomentDetailContent(momentId) {
+    const items = getRubenMomentsList();
+    const item = items.find((m) => m.id === momentId);
+    const detailModal = document.getElementById('ash-gallery-detail-modal');
+    if (!item) {
+      if (detailModal) {
+        detailModal.classList.remove('active');
+        detailModal.setAttribute('aria-hidden', 'true');
+      }
+      ashDetailMomentId = null;
+      return false;
+    }
+
+    const { isRubenOwner } = resolveAshGalleryAccess();
+    const metaEl = document.getElementById('ash-detail-meta');
+    const dateEl = document.getElementById('ash-detail-date');
+    const imgEl = document.getElementById('ash-detail-img');
+    const videoEl = document.getElementById('ash-detail-video');
+    const badgesEl = document.getElementById('ash-detail-badges');
+    const captionEl = document.getElementById('ash-detail-caption');
+    const likeBtn = document.getElementById('btn-ash-detail-like');
+    const likeIcon = document.getElementById('ash-detail-like-icon');
+    const likeCount = document.getElementById('ash-detail-like-count');
+    const archiveBtn = document.getElementById('btn-ash-detail-archive');
+    const archiveText = document.getElementById('ash-detail-archive-text');
+    const deleteBtn = document.getElementById('btn-ash-detail-delete');
+
+    const fullDate = item.publishedAt
+      ? new Date(item.publishedAt).toLocaleDateString('id-ID', {
+          weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+          hour: '2-digit', minute: '2-digit'
+        })
+      : 'Baru saja';
+
+    if (metaEl) metaEl.textContent = `${item.authorName || 'Ruben'} • ${item.location || 'Universe ASH'}`;
+    if (dateEl) dateEl.textContent = fullDate;
+
+    const mediaSrc = item.mediaUrl || item.photoUrl || '';
+    if (item.mediaType === 'video') {
+      if (imgEl) { imgEl.style.display = 'none'; imgEl.src = ''; }
+      if (videoEl) { videoEl.src = mediaSrc; videoEl.style.display = 'block'; }
+    } else {
+      if (videoEl) { videoEl.pause(); videoEl.removeAttribute('src'); videoEl.style.display = 'none'; }
+      if (imgEl) { imgEl.src = mediaSrc; imgEl.alt = item.caption || 'Momen Ruben'; imgEl.style.display = 'block'; }
+    }
+
+    if (badgesEl) {
+      const chips = [
+        item.visibility === 'private' ? '🔒 Arsip Pribadi Ruben' : '🌐 Terlihat Sahabat',
+        item.isArchived ? '⭐ Arsip Kita' : (item.isActiveStory ? '⏳ Story Aktif 24j' : '📁 Tersimpan di Moments')
+      ];
+      badgesEl.innerHTML = chips.map((c) => `<span class="ash-detail-chip">${escapeAshHtml(c)}</span>`).join('');
+    }
+
+    if (captionEl) {
+      captionEl.textContent = item.caption || '✨ Momen Ruben tersimpan di The Dragon\'s Den.';
+    }
+
+    if (likeBtn) likeBtn.classList.toggle('active', Boolean(item.likedByMe));
+    if (likeIcon) likeIcon.textContent = item.likedByMe ? '💖' : '🤍';
+    if (likeCount) likeCount.textContent = `${item.likes || 0} suka`;
+
+    if (archiveBtn) archiveBtn.style.display = isRubenOwner ? 'inline-flex' : 'none';
+    if (archiveText) archiveText.textContent = item.isArchived ? '★ Di Arsip Kita' : '☆ Pin Arsip Kita';
+    if (deleteBtn) deleteBtn.style.display = isRubenOwner ? 'inline-flex' : 'none';
+    return true;
+  }
+
+  function openAshMomentDetail(momentId) {
+    ashDetailMomentId = momentId;
+    if (!renderAshMomentDetailContent(momentId)) return;
+    const detailModal = document.getElementById('ash-gallery-detail-modal');
+    if (detailModal) {
+      detailModal.classList.add('active');
+      detailModal.setAttribute('aria-hidden', 'false');
+    }
+  }
+
+  function closeAshMomentDetail() {
+    const detailModal = document.getElementById('ash-gallery-detail-modal');
+    const videoEl = document.getElementById('ash-detail-video');
+    if (videoEl) {
+      try { videoEl.pause(); } catch (_) {}
+      videoEl.removeAttribute('src');
+    }
+    if (detailModal) {
+      detailModal.classList.remove('active');
+      detailModal.setAttribute('aria-hidden', 'true');
+    }
+    ashDetailMomentId = null;
+  }
+
+  function resetAshGalleryUploadForm() {
+    ashGalleryPendingMedia = null;
+    const panel = document.getElementById('ash-gallery-upload-panel');
+    const fileInput = document.getElementById('ash-gallery-file-input');
+    const promptEl = document.getElementById('ash-gallery-file-prompt');
+    const previewWrap = document.getElementById('ash-gallery-upload-preview');
+    const previewImg = document.getElementById('ash-gallery-preview-img');
+    const previewVideo = document.getElementById('ash-gallery-preview-video');
+    const captionInput = document.getElementById('ash-gallery-caption-input');
+    const errorEl = document.getElementById('ash-gallery-upload-error');
+
+    if (fileInput) fileInput.value = '';
+    if (captionInput) captionInput.value = '';
+    if (promptEl) promptEl.style.display = 'inline';
+    if (previewWrap) previewWrap.style.display = 'none';
+    if (previewImg) { previewImg.src = ''; previewImg.style.display = 'none'; }
+    if (previewVideo) { previewVideo.removeAttribute('src'); previewVideo.style.display = 'none'; }
+    if (errorEl) { errorEl.textContent = ''; errorEl.style.display = 'none'; }
+    if (panel) panel.style.display = 'none';
+  }
+
+  function openAshGalleryUploadPanel() {
+    const { isRubenOwner } = resolveAshGalleryAccess();
+    if (!isRubenOwner) {
+      if (onShowToast) onShowToast('🔒 Hanya Ruben yang dapat mengunggah momen ke Gallery ASH.');
+      return;
+    }
+    const panel = document.getElementById('ash-gallery-upload-panel');
+    if (panel) panel.style.display = 'flex';
+  }
+
+  function wireAshGalleryEvents() {
+    const uploadPanel = document.getElementById('ash-gallery-upload-panel');
+    const fileInput = document.getElementById('ash-gallery-file-input');
+    const errorEl = document.getElementById('ash-gallery-upload-error');
+
+    document.getElementById('btn-ash-gallery-add-toggle')?.addEventListener('click', () => {
+      if (uploadPanel && uploadPanel.style.display !== 'none') {
+        resetAshGalleryUploadForm();
+      } else {
+        openAshGalleryUploadPanel();
+      }
+    });
+
+    document.getElementById('btn-ash-gallery-empty-add')?.addEventListener('click', openAshGalleryUploadPanel);
+    document.getElementById('btn-ash-gallery-upload-cancel')?.addEventListener('click', resetAshGalleryUploadForm);
+
+    document.getElementById('btn-ash-gallery-refresh')?.addEventListener('click', () => {
+      loadAndRenderAshGallery({ syncCloud: true });
+    });
+
+    document.getElementById('btn-ash-gallery-retry')?.addEventListener('click', () => {
+      loadAndRenderAshGallery({ syncCloud: true });
+    });
+
+    document.getElementById('btn-ash-open-moments')?.addEventListener('click', async () => {
+      const { viewerChar, isRubenOwner } = resolveAshGalleryAccess();
+      closeAllAshModals();
+      closeAshWorld();
+      const targetChar = isRubenOwner ? 'ruben' : (viewerChar || 'ruben');
+      if (typeof onNavigateMoments === 'function') {
+        await onNavigateMoments('view-ash-world', targetChar);
+      } else if (window.momentsController && typeof window.momentsController.openMoments === 'function') {
+        window.momentsController.openMoments('view-ash-world', targetChar, 'ruben');
+      } else if (typeof window.ensureMomentsController === 'function') {
+        const ctrl = await window.ensureMomentsController();
+        if (ctrl && typeof ctrl.openMoments === 'function') {
+          ctrl.openMoments('view-ash-world', targetChar, 'ruben');
+        }
+      }
+    });
+
+    fileInput?.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      if (errorEl) { errorEl.textContent = ''; errorEl.style.display = 'none'; }
+      const validation = validateStoryMediaInput({ file });
+      if (!validation.valid) {
+        if (errorEl) { errorEl.textContent = `⚠️ ${validation.error}`; errorEl.style.display = 'block'; }
+        fileInput.value = '';
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const dataUrl = ev.target?.result;
+        if (typeof dataUrl !== 'string') return;
+        ashGalleryPendingMedia = {
+          file,
+          dataUrl,
+          mediaType: validation.mediaType,
+          mimeType: validation.mimeType,
+          sizeBytes: file.size || 0
+        };
+        const promptEl = document.getElementById('ash-gallery-file-prompt');
+        const previewWrap = document.getElementById('ash-gallery-upload-preview');
+        const previewImg = document.getElementById('ash-gallery-preview-img');
+        const previewVideo = document.getElementById('ash-gallery-preview-video');
+        if (promptEl) promptEl.style.display = 'none';
+        if (previewWrap) previewWrap.style.display = 'block';
+        if (validation.mediaType === 'video') {
+          if (previewImg) previewImg.style.display = 'none';
+          if (previewVideo) { previewVideo.src = dataUrl; previewVideo.style.display = 'block'; }
+        } else {
+          if (previewVideo) previewVideo.style.display = 'none';
+          if (previewImg) { previewImg.src = dataUrl; previewImg.style.display = 'block'; }
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+
+    uploadPanel?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (errorEl) { errorEl.textContent = ''; errorEl.style.display = 'none'; }
+
+      const { isRubenOwner } = resolveAshGalleryAccess();
+      if (!isRubenOwner) {
+        if (errorEl) { errorEl.textContent = '⚠️ Hanya Ruben yang dapat menyimpan momen di Gallery ASH.'; errorEl.style.display = 'block'; }
+        return;
+      }
+
+      if (!ashGalleryPendingMedia) {
+        if (errorEl) { errorEl.textContent = '⚠️ Pilih foto atau video terlebih dahulu.'; errorEl.style.display = 'block'; }
+        return;
+      }
+
+      const captionInput = document.getElementById('ash-gallery-caption-input');
+      const visSelect = document.getElementById('ash-gallery-visibility-select');
+      const caption = captionInput ? captionInput.value.trim() : '';
+      const visibility = visSelect?.value === 'private' ? 'private' : 'friends';
+
+      try {
+        setActiveMomentsChar('ruben');
+        addMoment({
+          file: ashGalleryPendingMedia.file,
+          mediaUrl: ashGalleryPendingMedia.dataUrl,
+          photoUrl: ashGalleryPendingMedia.dataUrl,
+          mediaType: ashGalleryPendingMedia.mediaType,
+          mimeType: ashGalleryPendingMedia.mimeType,
+          sizeBytes: ashGalleryPendingMedia.sizeBytes,
+          caption,
+          visibility,
+          isStory: true,
+          isArchived: visibility === 'friends',
+          author: 'ruben',
+          location: 'Universe ASH'
+        });
+        resetAshGalleryUploadForm();
+        renderAshGallery();
+        if (onShowToast) onShowToast('✨ Momen baru Ruben tersimpan ke Our Little Moments & Gallery ASH! 🐉');
+        if (onTriggerSparkle) onTriggerSparkle(window.innerWidth / 2, window.innerHeight / 2);
+      } catch (err) {
+        if (errorEl) { errorEl.textContent = `⚠️ ${err.message || 'Gagal menyimpan momen.'}`; errorEl.style.display = 'block'; }
+      }
+    });
+
+    document.getElementById('btn-close-ash-detail')?.addEventListener('click', closeAshMomentDetail);
+    document.getElementById('btn-ash-detail-like')?.addEventListener('click', () => {
+      if (!ashDetailMomentId) return;
+      const { viewerChar } = resolveAshGalleryAccess();
+      try {
+        toggleLikeMoment(ashDetailMomentId, viewerChar || 'ruben');
+        renderAshMomentDetailContent(ashDetailMomentId);
+        renderAshGallery();
+      } catch (err) {
+        if (onShowToast) onShowToast(err.message);
+      }
+    });
+
+    document.getElementById('btn-ash-detail-archive')?.addEventListener('click', () => {
+      if (!ashDetailMomentId) return;
+      const { viewerChar, isRubenOwner } = resolveAshGalleryAccess();
+      if (!isRubenOwner) {
+        if (onShowToast) onShowToast('🔒 Hanya Ruben yang dapat menyematkan momen ke Arsip Kita.');
+        return;
+      }
+      try {
+        const isArchived = toggleArchiveMoment(ashDetailMomentId, viewerChar || 'ruben');
+        renderAshMomentDetailContent(ashDetailMomentId);
+        renderAshGallery();
+        if (onShowToast) onShowToast(isArchived ? '⭐ Disematkan ke Arsip Kita!' : 'Dilepas dari Arsip Kita.');
+      } catch (err) {
+        if (onShowToast) onShowToast(err.message);
+      }
+    });
+
+    document.getElementById('btn-ash-detail-delete')?.addEventListener('click', () => {
+      if (!ashDetailMomentId) return;
+      const { viewerChar, isRubenOwner } = resolveAshGalleryAccess();
+      if (!isRubenOwner) {
+        if (onShowToast) onShowToast('🔒 Hanya Ruben yang dapat menghapus momen ini.');
+        return;
+      }
+      try {
+        deleteMomentItem(ashDetailMomentId, viewerChar || 'ruben');
+        closeAshMomentDetail();
+        renderAshGallery();
+        if (onShowToast) onShowToast('🗑️ Momen Ruben berhasil dihapus dari Gallery & Moments.');
+      } catch (err) {
+        if (onShowToast) onShowToast(err.message || 'Gagal menghapus momen.');
+      }
+    });
+  }
+
+  /* ==========================================================================
      7. WIRE ALL EVENT LISTENERS
      ========================================================================== */
   function wireEvents() {
@@ -509,7 +1218,19 @@ export function initAshWorld(options = {}) {
     });
 
     document.querySelector('.btn-loc-ash-engineering')?.addEventListener('click', () => {
-      openAshModal('ash-engineering-modal');
+      if (typeof onOpenEngineeringLab === 'function') {
+        closeAllAshModals();
+        onOpenEngineeringLab();
+      } else {
+        openAshModal('ash-engineering-modal');
+      }
+    });
+
+    document.getElementById('btn-ash-open-engineering-lab')?.addEventListener('click', () => {
+      closeAllAshModals();
+      if (typeof onOpenEngineeringLab === 'function') {
+        onOpenEngineeringLab();
+      }
     });
 
     document.querySelector('.btn-loc-ash-observatory')?.addEventListener('click', () => {
@@ -556,17 +1277,30 @@ export function initAshWorld(options = {}) {
       playTone(880.0, 0.5, 'triangle', 0.05);
     });
 
-    // Mailbox Send
+    document.getElementById('btn-ash-open-starmessages')?.addEventListener('click', (e) => {
+      openAshStarMessages(e);
+    });
+
+    // Mailbox Send (local quick note) & Kotak Pos Firestore Launcher
     document.getElementById('btn-ash-send-letter')?.addEventListener('click', sendDragonLetter);
+    document.getElementById('btn-ash-open-kotak-pos')?.addEventListener('click', (e) => {
+      openAshMailbox(e, 'inbox');
+    });
 
     // Gaming Zone shortcut to global games
-    document.getElementById('btn-ash-goto-games')?.addEventListener('click', () => {
+    document.getElementById('btn-ash-goto-games')?.addEventListener('click', async () => {
+      closeAllAshModals();
       closeAshWorld();
-      if (onShowToast) onShowToast('🎮 Membuka sistem Games bersama...');
-      const gamesView = document.getElementById('view-games');
-      if (gamesView) {
-        document.querySelectorAll('.view-section').forEach((v) => v.classList.remove('active'));
-        gamesView.classList.add('active');
+      if (onShowToast) onShowToast('🎮 Membuka Going Seventeen Zone — Ruben 🐉...');
+      if (typeof options.onNavigateGames === 'function') {
+        await options.onNavigateGames('view-ash-world', 'ruben');
+      } else if (window.gamesController && typeof window.gamesController.openGames === 'function') {
+        window.gamesController.openGames('view-ash-world', 'ruben');
+      } else if (typeof window.ensureGamesController === 'function') {
+        const ctrl = await window.ensureGamesController();
+        if (ctrl && typeof ctrl.openGames === 'function') {
+          ctrl.openGames('view-ash-world', 'ruben');
+        }
       }
     });
 
@@ -579,7 +1313,10 @@ export function initAshWorld(options = {}) {
     // Bottom Action: Gallery & Collection
     document.getElementById('btn-ash-gallery')?.addEventListener('click', () => {
       openAshModal('ash-gallery-modal');
+      loadAndRenderAshGallery({ syncCloud: true });
     });
+
+    wireAshGalleryEvents();
 
     document.getElementById('btn-ash-collection')?.addEventListener('click', () => {
       renderAstronomyCollection();
@@ -599,7 +1336,13 @@ export function initAshWorld(options = {}) {
     // Close on overlay backdrop click
     document.querySelectorAll('.ash-modal-overlay').forEach((overlay) => {
       overlay.addEventListener('click', (e) => {
-        if (e.target === overlay) closeAllAshModals();
+        if (e.target === overlay) {
+          if (overlay.id === 'ash-gallery-detail-modal') {
+            closeAshMomentDetail();
+          } else {
+            closeAllAshModals();
+          }
+        }
       });
     });
 
@@ -660,24 +1403,35 @@ export function initAshWorld(options = {}) {
         document.getElementById('view-orbit')?.classList.add('active');
       }
     });
-    document.getElementById('btn-ash-top-photobooth')?.addEventListener('click', () => {
+    document.getElementById('btn-ash-top-photobooth')?.addEventListener('click', async () => {
       if (onShowToast) onShowToast('🎞️ Membuka Our Little Photo Booth — Studio Ruben 🐉');
+      closeAllAshModals();
       closeAshWorld();
       if (typeof options.onNavigatePhotobooth === 'function') {
-        options.onNavigatePhotobooth('view-ash-world', 'ruben');
+        await options.onNavigatePhotobooth('view-ash-world', 'ruben');
       } else if (window.photoboothController && typeof window.photoboothController.openPhotobooth === 'function') {
         window.photoboothController.openPhotobooth('view-ash-world', 'ruben');
+      } else if (typeof window.ensurePhotoboothController === 'function') {
+        const ctrl = await window.ensurePhotoboothController();
+        if (ctrl && typeof ctrl.openPhotobooth === 'function') {
+          ctrl.openPhotobooth('view-ash-world', 'ruben');
+        }
       }
     });
 
-    document.getElementById('btn-ash-open-photobooth')?.addEventListener('click', () => {
+    document.getElementById('btn-ash-open-photobooth')?.addEventListener('click', async () => {
       if (onShowToast) onShowToast('🎞️ Membuka Our Little Photo Booth — Studio Ruben 🐉');
-      closeAllModals();
+      closeAllAshModals();
       closeAshWorld();
       if (typeof options.onNavigatePhotobooth === 'function') {
-        options.onNavigatePhotobooth('view-ash-world', 'ruben');
+        await options.onNavigatePhotobooth('view-ash-world', 'ruben');
       } else if (window.photoboothController && typeof window.photoboothController.openPhotobooth === 'function') {
         window.photoboothController.openPhotobooth('view-ash-world', 'ruben');
+      } else if (typeof window.ensurePhotoboothController === 'function') {
+        const ctrl = await window.ensurePhotoboothController();
+        if (ctrl && typeof ctrl.openPhotobooth === 'function') {
+          ctrl.openPhotobooth('view-ash-world', 'ruben');
+        }
       }
     });
 
@@ -705,6 +1459,20 @@ export function initAshWorld(options = {}) {
 
     resizeCanvas();
     updateMusicUI();
+    subscribeAshMailboxUnread();
+    subscribeAshStarMessagesUnread();
+    if (!unsubAshMoments) {
+      unsubAshMoments = subscribeMoments(() => {
+        const galModal = document.getElementById('ash-gallery-modal');
+        if (galModal && galModal.classList.contains('active')) {
+          renderAshGallery();
+        }
+        if (ashDetailMomentId) {
+          renderAshMomentDetailContent(ashDetailMomentId);
+        }
+      });
+    }
+    loadAndRenderAshGallery({ syncCloud: false });
     if (!animFrameId) {
       animFrameId = requestAnimationFrame(drawEffects);
     }
@@ -717,6 +1485,14 @@ export function initAshWorld(options = {}) {
   function closeAshWorld() {
     closeAllAshModals();
     isViewActive = false;
+    if (unsubAshMailboxUnread) {
+      try { unsubAshMailboxUnread(); } catch (_) {}
+      unsubAshMailboxUnread = null;
+    }
+    if (unsubAshStarMessagesUnread) {
+      try { unsubAshStarMessagesUnread(); } catch (_) {}
+      unsubAshStarMessagesUnread = null;
+    }
     if (viewWorld) {
       viewWorld.classList.remove('active');
       viewWorld.setAttribute('aria-hidden', 'true');
@@ -742,9 +1518,42 @@ export function initAshWorld(options = {}) {
   // Initialize event bindings
   wireEvents();
 
+  // Resume canvas animation if #view-ash-world becomes active again via another view's Back button
+  if (viewWorld && typeof MutationObserver === 'function') {
+    const viewObserver = new MutationObserver(() => {
+      const nowActive = viewWorld.classList.contains('active');
+      if (nowActive && !isViewActive) {
+        isViewActive = true;
+        resizeCanvas();
+        subscribeAshMailboxUnread();
+        subscribeAshStarMessagesUnread();
+        if (!animFrameId) {
+          animFrameId = requestAnimationFrame(drawEffects);
+        }
+      } else if (!nowActive && isViewActive) {
+        isViewActive = false;
+      }
+    });
+    viewObserver.observe(viewWorld, { attributes: true, attributeFilter: ['class'] });
+  }
+
   return {
     openAshWorld,
     closeAshWorld,
+    openEngineeringLab: () => {
+      if (typeof onOpenEngineeringLab === 'function') onOpenEngineeringLab();
+    },
+    openAshMailbox,
+    updateAshMailboxUnreadBadge,
+    subscribeAshMailboxUnread,
+    openAshStarMessages,
+    updateAshObservatoryBadge,
+    subscribeAshStarMessagesUnread,
+    openAshGallery: () => {
+      openAshModal('ash-gallery-modal');
+      return loadAndRenderAshGallery({ syncCloud: true });
+    },
+    refreshAshGallery: () => loadAndRenderAshGallery({ syncCloud: true }),
     openBehindAsh,
     closeBehindAsh,
     ashBehindController: ashBehindCtrl

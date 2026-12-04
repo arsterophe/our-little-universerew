@@ -38,7 +38,8 @@ let thisOrThatPicks = {};
 const CHARACTER_DISPLAY = {
   nyanya: { name: 'Nyanya', role: 'The Moonlit Shadow Witch', symbol: '★', avatar: '/assets/avatar_nyanya_hd.png' },
   lala: { name: 'Lala', role: 'The Sunshine Healer', symbol: '☼', avatar: '/assets/avatar_lala_hd.png' },
-  lele: { name: 'Lele', role: 'The Crystal Shadow Artist', symbol: '☾', avatar: '/assets/avatar_lele_hd.png' }
+  lele: { name: 'Lele', role: 'The Crystal Shadow Artist', symbol: '☾', avatar: '/assets/avatar_lele_hd.png' },
+  ruben: { name: 'Ruben', role: 'The Eternal Dragon Guardian · ASH', symbol: '🐉', avatar: '/assets/avatar_ruben_hd.jpg' }
 };
 
 export function openGamesView(fromView = 'view-private-universe', charKey = null) {
@@ -55,6 +56,8 @@ export function openGamesView(fromView = 'view-private-universe', charKey = null
     'view-kidult-world',
     'view-toyou-world',
     'view-shadow-world',
+    'view-ash-world',
+    'view-dragon-den',
     'view-orbit',
     'view-moments',
     'view-photobooth',

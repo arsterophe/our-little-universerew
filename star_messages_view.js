@@ -80,6 +80,47 @@ export function initStarMessagesView({
   // Modal State
   let activeModalStar = null;
 
+  function normalizeStarCharKey(charKey) {
+    const raw = String(charKey || '').toLowerCase().trim();
+    if (raw === 'ash') return 'ruben';
+    if (raw === 'syma' || raw === 'pinwheel') return 'abil';
+    if (raw === 'hot') return 'royan';
+    if (raw === 'kidult') return 'nyanya';
+    if (raw === 'toyou' || raw === 'to_you') return 'lala';
+    if (raw === 'shadow') return 'lele';
+    if (raw === 'yawn') return 'akhira';
+    if (raw === 'usagain' || raw === 'us_again') return 'ela';
+    return raw;
+  }
+
+  function isStarRecipientForUser(msg) {
+    if (!msg) return false;
+    if (activeAuthUser?.uid && msg.recipientUid === activeAuthUser.uid) return true;
+    const msgRec = normalizeStarCharKey(msg.recipientCharacter);
+    const activeChar = normalizeStarCharKey(activeUserCharKey);
+    return Boolean(msgRec && activeChar && msgRec === activeChar);
+  }
+
+  function isStarFavoritedByUser(msg) {
+    if (!msg || !msg.favorites) return false;
+    const activeChar = normalizeStarCharKey(activeUserCharKey);
+    const userUid = activeAuthUser?.uid;
+    return Boolean(
+      msg.favorites[activeChar] ||
+      msg.favorites[activeUserCharKey] ||
+      (activeChar === 'ruben' && msg.favorites.ash) ||
+      (activeChar === 'abil' && msg.favorites.syma) ||
+      (userUid && msg.favorites[userUid])
+    );
+  }
+
+  function persistStarMessagesCache() {
+    const userUid = activeAuthUser?.uid || CANONICAL_CHARACTERS[activeUserCharKey]?.uid || 'demo';
+    try {
+      localStorage.setItem(`olu_star_messages_${userUid}`, JSON.stringify((allStarMessages || []).slice(0, 100)));
+    } catch (_) {}
+  }
+
   // ==========================================================================
   // 1. UNIVERSE THEME & VIEW NAVIGATION
   // ==========================================================================
@@ -90,6 +131,8 @@ export function initStarMessagesView({
     if (univ === 'pinwheel' || univ === 'abil') return 'theme-pinwheel';
     if (univ === 'yawn' || univ === 'akhira') return 'theme-yawn';
     if (univ === 'us_again' || univ === 'usagain' || univ === 'ela') return 'theme-usagain';
+    if (univ === 'ash' || univ === 'ruben') return 'theme-ash';
+    if (univ === 'hot' || univ === 'royan') return 'theme-hot';
     return 'theme-kidult';
   }
 
@@ -99,25 +142,35 @@ export function initStarMessagesView({
     if (univ === 'pinwheel' || univ === 'abil') return "PINWHEEL · SYMA'S UNIVERSE 🎐";
     if (univ === 'yawn' || univ === 'akhira') return "YAWN · AKHIRA'S UNIVERSE ⚡";
     if (univ === 'us_again' || univ === 'usagain' || univ === 'ela') return "US AGAIN · ELA'S UNIVERSE 🪷";
+    if (univ === 'ash' || univ === 'ruben') return "ASH · RUBEN'S UNIVERSE 🐉";
+    if (univ === 'hot' || univ === 'royan') return "HOT · ROYAN'S UNIVERSE 🎆";
     return "KIDULT · NYANYA'S UNIVERSE";
   }
 
   function openStarMessages(originUniverse = 'kidult', fromCharKey = null) {
     activeOriginUniverse = originUniverse || 'kidult';
     activeAuthUser = auth?.currentUser || activeAuthUser;
-    if (fromCharKey) {
-      activeUserCharKey = fromCharKey;
-    } else if (activeAuthUser) {
-      activeUserCharKey = identifyUserCharacter(activeAuthUser) || activeUserCharKey;
+    const normalizedFrom = fromCharKey ? normalizeStarCharKey(fromCharKey) : null;
+    const verifiedAuthChar = activeAuthUser ? identifyUserCharacter(activeAuthUser) : null;
+    if (verifiedAuthChar) {
+      activeUserCharKey = verifiedAuthChar;
+    } else if (normalizedFrom) {
+      activeUserCharKey = normalizedFrom;
+    } else {
+      const originChar = normalizeStarCharKey(originUniverse);
+      if (CANONICAL_CHARACTERS[originChar]) {
+        activeUserCharKey = originChar;
+      }
     }
 
     if (!viewStarMessages) return;
 
-    // Hide any active world views to prevent collision
+    // Hide any active world/shell views to prevent collision
     [
+      'view-selection', 'view-login', 'view-private-universe',
       'view-kidult-world', 'view-toyou-world', 'view-shadow-world',
       'view-pinwheel-world', 'view-yawn-world', 'view-ash-world',
-      'view-usagain-world', 'view-hot-world'
+      'view-dragon-den', 'view-usagain-world', 'view-hot-world'
     ].forEach((id) => {
       const el = document.getElementById(id);
       if (el) {
@@ -127,7 +180,11 @@ export function initStarMessagesView({
     });
 
     // Apply theme
-    viewStarMessages.classList.remove('theme-kidult', 'theme-toyou', 'theme-to_you', 'theme-shadow', 'theme-pinwheel', 'theme-yawn');
+    viewStarMessages.classList.remove(
+      'theme-kidult', 'theme-toyou', 'theme-to_you', 'theme-shadow',
+      'theme-pinwheel', 'theme-yawn', 'theme-usagain', 'theme-us_again',
+      'theme-ash', 'theme-ruben', 'theme-hot', 'theme-royan'
+    );
     viewStarMessages.classList.add(getOriginClass(activeOriginUniverse));
     viewStarMessages.classList.add('active');
     viewStarMessages.setAttribute('aria-hidden', 'false');
@@ -175,12 +232,45 @@ export function initStarMessagesView({
 
     if (typeof onNavigateBack === 'function') {
       onNavigateBack(activeOriginUniverse);
+    } else {
+      const targetMap = {
+        'us_again': 'view-usagain-world',
+        'usagain': 'view-usagain-world',
+        'ela': 'view-usagain-world',
+        'yawn': 'view-yawn-world',
+        'akhira': 'view-yawn-world',
+        'pinwheel': 'view-pinwheel-world',
+        'abil': 'view-pinwheel-world',
+        'shadow': 'view-shadow-world',
+        'lele': 'view-shadow-world',
+        'to_you': 'view-toyou-world',
+        'toyou': 'view-toyou-world',
+        'lala': 'view-toyou-world',
+        'ash': 'view-ash-world',
+        'ruben': 'view-ash-world',
+        'hot': 'view-hot-world',
+        'royan': 'view-hot-world'
+      };
+      const prevId = targetMap[activeOriginUniverse] || 'view-kidult-world';
+      const el = document.getElementById(prevId);
+      if (el) {
+        el.classList.add('active');
+        el.setAttribute('aria-hidden', 'false');
+      }
     }
   }
 
   function syncStarMessagesActiveCharacter(charKey, authUser) {
-    if (charKey) activeUserCharKey = charKey;
-    if (authUser) activeAuthUser = authUser;
+    const normalized = charKey ? normalizeStarCharKey(charKey) : null;
+    if (normalized) activeUserCharKey = normalized;
+    activeAuthUser = authUser || auth?.currentUser || null;
+    if (!activeAuthUser) {
+      if (unsubscribeRealtime) {
+        try { unsubscribeRealtime(); } catch (_) {}
+        unsubscribeRealtime = null;
+      }
+      allStarMessages = [];
+    }
     renderRecipientCards();
     syncStarData();
   }
@@ -242,6 +332,10 @@ export function initStarMessagesView({
   function syncStarData() {
     activeAuthUser = auth?.currentUser || activeAuthUser;
     if (!activeAuthUser || !activeAuthUser.uid) {
+      if (unsubscribeRealtime) {
+        try { unsubscribeRealtime(); } catch (_) {}
+        unsubscribeRealtime = null;
+      }
       // Offline fallback: load mock/cached stars
       loadLocalCacheOrMock();
       return;
@@ -434,15 +528,52 @@ export function initStarMessagesView({
         read: false,
         readAt: null,
         favorites: { [charKey]: true }
+      },
+      {
+        id: 'star-seed-7',
+        senderUid: '9PMychPZ4rZ4PBCtZB9GiASttc52',
+        senderCharacter: 'ruben',
+        senderName: 'Ruben',
+        senderAvatar: '/assets/avatar_ruben_hd.jpg',
+        recipientUid: charKey === 'ruben' ? '1uwba7MrGVU3xHu57VVLvztskrg2' : (CANONICAL_CHARACTERS[charKey]?.uid || '9PMychPZ4rZ4PBCtZB9GiASttc52'),
+        recipientCharacter: charKey === 'ruben' ? 'nyanya' : charKey,
+        recipientName: charKey === 'ruben' ? 'Nyanya' : (CANONICAL_CHARACTERS[charKey]?.name || 'Sahabat'),
+        text: 'Forged in ember and quiet strength. Dari menara observatorium ASH The Dragon\'s Den, api naga menjaga setiap langit malam tetap hangat dan terang untukmu 🐉❄️',
+        category: 'wish',
+        starType: 'lavender',
+        x: 20.0,
+        y: 46.0,
+        universeOrigin: 'ash',
+        createdAt: now - 3600000 * 2.5,
+        read: false,
+        readAt: null,
+        favorites: {}
+      },
+      {
+        id: 'star-seed-8',
+        senderUid: 'swBN9XodDWRuHE5YbYmeoytrcAx2',
+        senderCharacter: 'royan',
+        senderName: 'Royan',
+        senderAvatar: '/assets/avatar_royan_hd.jpg',
+        recipientUid: charKey === 'royan' ? '1uwba7MrGVU3xHu57VVLvztskrg2' : (CANONICAL_CHARACTERS[charKey]?.uid || 'swBN9XodDWRuHE5YbYmeoytrcAx2'),
+        recipientCharacter: charKey === 'royan' ? 'nyanya' : charKey,
+        recipientName: charKey === 'royan' ? 'Nyanya' : (CANONICAL_CHARACTERS[charKey]?.name || 'Sahabat'),
+        text: 'Sparks across the midnight sky! Dari semesta HOT, semoga percik kembang api semangat dan tawa selalu menerangi setiap langkahmu malam ini 🎆✨',
+        category: 'greeting',
+        starType: 'rose',
+        x: 82.0,
+        y: 36.0,
+        universeOrigin: 'hot',
+        createdAt: now - 3600000 * 1.5,
+        read: false,
+        readAt: null,
+        favorites: {}
       }
     ];
   }
 
   function updateUnreadCounter() {
-    const unreadCount = allStarMessages.filter(m => {
-      const isRecipient = (m.recipientUid === activeAuthUser?.uid) || (m.recipientCharacter === activeUserCharKey);
-      return isRecipient && !m.read;
-    }).length;
+    const unreadCount = allStarMessages.filter(m => isStarRecipientForUser(m) && !m.read).length;
 
     if (tabInboxUnread) {
       if (unreadCount > 0) {
@@ -472,11 +603,14 @@ export function initStarMessagesView({
     allStarMessages.forEach((msg, idx) => {
       const node = document.createElement('button');
       node.type = 'button';
-      const isSyma = (msg.senderCharacter === 'abil' || msg.universeOrigin === 'pinwheel');
+      const isSyma = (msg.senderCharacter === 'abil' || msg.senderCharacter === 'syma' || msg.universeOrigin === 'pinwheel');
       const isAkhira = (msg.senderCharacter === 'akhira' || msg.universeOrigin === 'yawn');
       const isEla = (msg.senderCharacter === 'ela' || msg.universeOrigin === 'usagain' || msg.universeOrigin === 'us_again');
-      node.className = `celestial-star-node ${isSyma ? 'star-node-pinwheel' : ''} ${isAkhira ? 'star-node-yawn' : ''} ${isEla ? 'star-node-usagain' : ''}`;
+      const isRuben = (msg.senderCharacter === 'ruben' || msg.senderCharacter === 'ash' || msg.universeOrigin === 'ash');
+      const isRoyan = (msg.senderCharacter === 'royan' || msg.senderCharacter === 'hot' || msg.universeOrigin === 'hot');
+      node.className = `celestial-star-node ${isSyma ? 'star-node-pinwheel' : ''} ${isAkhira ? 'star-node-yawn' : ''} ${isEla ? 'star-node-usagain' : ''} ${isRuben ? 'star-node-ash' : ''} ${isRoyan ? 'star-node-hot' : ''}`;
       node.setAttribute('data-star-id', msg.id);
+      if (msg.senderCharacter) node.setAttribute('data-sender-char', normalizeStarCharKey(msg.senderCharacter));
       node.setAttribute('aria-label', `Pesan Bintang dari ${msg.senderName}`);
 
       const left = Math.max(8, Math.min(92, msg.x || (15 + (idx * 21) % 70)));
@@ -486,12 +620,12 @@ export function initStarMessagesView({
 
       const typeConfig = STAR_TYPES[msg.starType] || STAR_TYPES.gold;
       const catConfig = STAR_CATEGORIES[msg.category] || STAR_CATEGORIES.warmth;
-      const isRecipient = (msg.recipientUid === activeAuthUser?.uid) || (msg.recipientCharacter === activeUserCharKey);
+      const isRecipient = isStarRecipientForUser(msg);
       const isUnread = isRecipient && !msg.read;
 
-      const starColor = isSyma ? '#38bdf8' : (isAkhira ? '#67e8f9' : (isEla ? '#f472b6' : typeConfig.color));
-      const starGlow = isSyma ? 'rgba(56, 189, 248, 0.95)' : (isAkhira ? 'rgba(103, 232, 249, 0.95)' : (isEla ? 'rgba(244, 114, 182, 0.95)' : typeConfig.glow));
-      const starIcon = isSyma ? '☁️' : (isAkhira ? '⚡' : (isEla ? '🪷' : (catConfig.icon || '★')));
+      const starColor = isSyma ? '#38bdf8' : (isAkhira ? '#67e8f9' : (isEla ? '#f472b6' : (isRuben ? '#c084fc' : (isRoyan ? '#fb7185' : typeConfig.color))));
+      const starGlow = isSyma ? 'rgba(56, 189, 248, 0.95)' : (isAkhira ? 'rgba(103, 232, 249, 0.95)' : (isEla ? 'rgba(244, 114, 182, 0.95)' : (isRuben ? 'rgba(168, 85, 247, 0.95)' : (isRoyan ? 'rgba(251, 113, 133, 0.95)' : typeConfig.glow))));
+      const starIcon = isSyma ? '☁️' : (isAkhira ? '⚡' : (isEla ? '🪷' : (isRuben ? '🐉' : (isRoyan ? '🎆' : (catConfig.icon || '★')))));
 
       node.innerHTML = `
         <div class="star-glyph-wrap">
@@ -523,8 +657,7 @@ export function initStarMessagesView({
     listGrid.innerHTML = '';
 
     const inboxItems = allStarMessages.filter(m => {
-      const isRecipient = (m.recipientUid === activeAuthUser?.uid) || (m.recipientCharacter === activeUserCharKey);
-      if (!isRecipient) return false;
+      if (!isStarRecipientForUser(m)) return false;
       if (filter === 'unread') return !m.read;
       if (filter === 'read') return m.read;
       return true;
@@ -553,11 +686,7 @@ export function initStarMessagesView({
     if (!listGrid) return;
     listGrid.innerHTML = '';
 
-    const favItems = allStarMessages.filter(m => {
-      const userKey = activeUserCharKey;
-      const userUid = activeAuthUser?.uid;
-      return (m.favorites && (m.favorites[userKey] || (userUid && m.favorites[userUid])));
-    });
+    const favItems = allStarMessages.filter(m => isStarFavoritedByUser(m));
 
     if (favItems.length === 0) {
       listGrid.innerHTML = `
@@ -577,10 +706,10 @@ export function initStarMessagesView({
 
   function createStarItemCard(msg) {
     const card = document.createElement('div');
-    card.className = `star-item-card ${(!msg.read && msg.recipientCharacter === activeUserCharKey) ? 'unread' : ''}`;
+    card.className = `star-item-card ${(!msg.read && isStarRecipientForUser(msg)) ? 'unread' : ''}`;
     const typeConfig = STAR_TYPES[msg.starType] || STAR_TYPES.gold;
     const catConfig = STAR_CATEGORIES[msg.category] || STAR_CATEGORIES.warmth;
-    const isFav = msg.favorites && (msg.favorites[activeUserCharKey] || (activeAuthUser?.uid && msg.favorites[activeAuthUser.uid]));
+    const isFav = isStarFavoritedByUser(msg);
 
     const dateStr = msg.createdAt ? new Date(msg.createdAt).toLocaleDateString('id-ID', {
       day: 'numeric',
@@ -650,11 +779,14 @@ export function initStarMessagesView({
     updateFavButtonUI();
 
     // Mark as read if authenticated recipient
-    const isRecipient = (star.recipientUid === activeAuthUser?.uid) || (star.recipientCharacter === activeUserCharKey);
+    const isRecipient = isStarRecipientForUser(star);
     if (isRecipient && !star.read) {
       star.read = true;
       star.readAt = Date.now();
       updateUnreadCounter();
+      persistStarMessagesCache();
+      if (currentTab === 'explore') renderSkyStars();
+      else if (currentTab === 'inbox') renderInboxList();
       if (activeAuthUser?.uid) {
         dbMarkStarMessageRead(star.id, activeAuthUser).catch(e => console.warn(e));
       }
@@ -676,10 +808,7 @@ export function initStarMessagesView({
 
   function updateFavButtonUI() {
     if (!btnFavToggle || !activeModalStar) return;
-    const isFav = activeModalStar.favorites && (
-      activeModalStar.favorites[activeUserCharKey] ||
-      (activeAuthUser?.uid && activeModalStar.favorites[activeAuthUser.uid])
-    );
+    const isFav = isStarFavoritedByUser(activeModalStar);
     btnFavToggle.classList.toggle('favorited', Boolean(isFav));
     if (favIcon) favIcon.textContent = isFav ? '💖' : '🤍';
     if (favText) favText.textContent = isFav ? 'Bintang Kenangan' : 'Simpan Kenangan';
@@ -702,17 +831,18 @@ export function initStarMessagesView({
     btnFavToggle.addEventListener('click', async (e) => {
       e.stopPropagation();
       if (!activeModalStar) return;
-      const isFav = activeModalStar.favorites && (
-        activeModalStar.favorites[activeUserCharKey] ||
-        (activeAuthUser?.uid && activeModalStar.favorites[activeAuthUser.uid])
-      );
+      const isFav = isStarFavoritedByUser(activeModalStar);
       const nextFav = !isFav;
+      const canonicalChar = normalizeStarCharKey(activeUserCharKey);
 
       if (!activeModalStar.favorites) activeModalStar.favorites = {};
-      activeModalStar.favorites[activeUserCharKey] = nextFav;
+      if (canonicalChar) activeModalStar.favorites[canonicalChar] = nextFav;
       if (activeAuthUser?.uid) activeModalStar.favorites[activeAuthUser.uid] = nextFav;
 
       updateFavButtonUI();
+      persistStarMessagesCache();
+      if (currentTab === 'favorites') renderFavoritesList();
+      else if (currentTab === 'inbox') renderInboxList();
 
       if (activeAuthUser?.uid) {
         await dbToggleStarMessageFavorite(activeModalStar.id, nextFav, activeAuthUser);
@@ -733,10 +863,17 @@ export function initStarMessagesView({
     btnLetterReply.addEventListener('click', (e) => {
       e.stopPropagation();
       if (!activeModalStar) return;
-      const replyTarget = activeModalStar.senderCharacter;
+      const senderNorm = normalizeStarCharKey(activeModalStar.senderCharacter);
+      const recipientNorm = normalizeStarCharKey(activeModalStar.recipientCharacter);
+      const activeNorm = normalizeStarCharKey(activeUserCharKey);
+      const replyTarget = (senderNorm === activeNorm && recipientNorm && recipientNorm !== activeNorm)
+        ? recipientNorm
+        : senderNorm;
       closeLetterModal();
       switchTab('compose');
-      selectRecipient(replyTarget);
+      if (replyTarget && replyTarget !== activeNorm) {
+        selectRecipient(replyTarget);
+      }
     });
   }
 

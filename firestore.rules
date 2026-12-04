@@ -202,49 +202,66 @@ service cloud.firestore {
              ((charKey in request.resource.data.responses) && request.resource.data.responses[charKey] == resource.data.responses[charKey]);
     }
 
-    // Ensures all characters OTHER than the responding character remain strictly unchanged
-    function otherResponsesMatch(updatedChar) {
-      return (updatedChar == 'nyanya' || responseMatchesChar('nyanya')) &&
-             (updatedChar == 'lala' || responseMatchesChar('lala')) &&
-             (updatedChar == 'lele' || responseMatchesChar('lele')) &&
-             (updatedChar == 'abil' || responseMatchesChar('abil')) &&
-             (updatedChar == 'syma' || responseMatchesChar('syma')) &&
-             (updatedChar == 'akhira' || responseMatchesChar('akhira')) &&
-             (updatedChar == 'ela' || responseMatchesChar('ela')) &&
-             (updatedChar == 'ruben' || responseMatchesChar('ruben')) &&
-             (updatedChar == 'royan' || responseMatchesChar('royan'));
+    // Resolves the canonical character key for the authenticated user
+    function getRespondingCharKey() {
+      return request.auth.uid == '1uwba7MrGVU3xHu57VVLvztskrg2' ? 'nyanya' :
+             request.auth.uid == 'EqByKA8FXoTEt0OmIsSDPfnxMDB3' ? 'lala' :
+             request.auth.uid == '1ArxphLQpAOoOIvH9BKYw0ebD1e2' ? 'lele' :
+             request.auth.uid == 'Euc0JLt3kWMveUEIjBwXHfOfvQD3' ? (('syma' in resource.data.responses && !('abil' in resource.data.responses)) ? 'syma' : 'abil') :
+             request.auth.uid == 'MT14ZHATNqe90frAeQ74QFk4iXs2' ? 'akhira' :
+             request.auth.uid == 'plxSNowjCkOMfUQMAwnZzQPR9Xr1' ? 'ela' :
+             request.auth.uid == '9PMychPZ4rZ4PBCtZB9GiASttc52' ? 'ruben' :
+             request.auth.uid == 'swBN9XodDWRuHE5YbYmeoytrcAx2' ? 'royan' :
+             (('email' in request.auth.token) ?
+               (request.auth.token.email == 'nyanya@ourlittleuniverse.com' ? 'nyanya' :
+                request.auth.token.email == 'lala@ourlittleuniverse.com' ? 'lala' :
+                request.auth.token.email == 'lele@ourlittleuniverse.com' ? 'lele' :
+                (request.auth.token.email in ['abil@ourlittleuniverse.com', 'syma@ourlittleuniverse.com']) ? (('syma' in resource.data.responses && !('abil' in resource.data.responses)) ? 'syma' : 'abil') :
+                request.auth.token.email == 'akhira@ourlittleuniverse.com' ? 'akhira' :
+                request.auth.token.email == 'ela@ourlittleuniverse.com' ? 'ela' :
+                request.auth.token.email == 'ruben@ourlittleuniverse.com' ? 'ruben' :
+                request.auth.token.email == 'royan@ourlittleuniverse.com' ? 'royan' : null) : null);
     }
 
     // Checks if a character is a participant or invited in the event
     function isEventParticipantOrInvited(charKey) {
-      return (('participants' in resource.data) && (charKey in resource.data.participants || (charKey in ['abil', 'syma'] && ('abil' in resource.data.participants || 'syma' in resource.data.participants)))) ||
-             (('invitedParticipants' in resource.data) && (charKey in resource.data.invitedParticipants || (charKey in ['abil', 'syma'] && ('abil' in resource.data.invitedParticipants || 'syma' in resource.data.invitedParticipants)))) ||
+      return (('participants' in resource.data) && (resource.data.participants.hasAny([charKey]) || (charKey in ['abil', 'syma'] && resource.data.participants.hasAny(['abil', 'syma'])))) ||
+             (('invitedParticipants' in resource.data) && (resource.data.invitedParticipants.hasAny([charKey]) || (charKey in ['abil', 'syma'] && resource.data.invitedParticipants.hasAny(['abil', 'syma'])))) ||
              (('responses' in resource.data) && (charKey in resource.data.responses || (charKey in ['abil', 'syma'] && ('abil' in resource.data.responses || 'syma' in resource.data.responses)))) ||
-             (('participantUids' in resource.data) && (request.auth.uid in resource.data.participantUids)) ||
-             (('invitedParticipantUids' in resource.data) && (request.auth.uid in resource.data.invitedParticipantUids));
-    }
-
-    // Validates that a single character is updating only their own response
-    function isSingleCharacterResponseUpdate(charKey) {
-      return isCharacterUser(charKey) &&
-             isEventParticipantOrInvited(charKey) &&
-             (charKey in request.resource.data.responses) &&
-             isValidParticipantResponseEntry(request.resource.data.responses[charKey]) &&
-             otherResponsesMatch(charKey);
+             (('participantUids' in resource.data) && resource.data.participantUids.hasAny([request.auth.uid])) ||
+             (('invitedParticipantUids' in resource.data) && resource.data.invitedParticipantUids.hasAny([request.auth.uid]));
     }
 
     // Checks that a specific character, if a designated participant or having a response, is accepted
+    // Note: abil and syma are recognized as equivalent aliases for Syma
     function isCharParticipantAccepted(c) {
-      return !(
-                (('participants' in request.resource.data) && (c in request.resource.data.participants)) ||
-                (('invitedParticipants' in request.resource.data) && (c in request.resource.data.invitedParticipants)) ||
-                (('responses' in request.resource.data) && (c in request.resource.data.responses))
-              ) ||
-              (
-                ('responses' in request.resource.data) &&
-                (c in request.resource.data.responses) &&
-                request.resource.data.responses[c].status == 'accepted'
-              );
+      return c in ['abil', 'syma'] ?
+        (
+          !(
+            (('participants' in request.resource.data) && request.resource.data.participants.hasAny(['abil', 'syma'])) ||
+            (('invitedParticipants' in request.resource.data) && request.resource.data.invitedParticipants.hasAny(['abil', 'syma'])) ||
+            (('responses' in request.resource.data) && (('abil' in request.resource.data.responses) || ('syma' in request.resource.data.responses)))
+          ) ||
+          (
+            ('responses' in request.resource.data) &&
+            (
+              (('abil' in request.resource.data.responses) && request.resource.data.responses['abil'].status == 'accepted') ||
+              (('syma' in request.resource.data.responses) && request.resource.data.responses['syma'].status == 'accepted')
+            )
+          )
+        ) :
+        (
+          !(
+            (('participants' in request.resource.data) && request.resource.data.participants.hasAny([c])) ||
+            (('invitedParticipants' in request.resource.data) && request.resource.data.invitedParticipants.hasAny([c])) ||
+            (('responses' in request.resource.data) && (c in request.resource.data.responses))
+          ) ||
+          (
+            ('responses' in request.resource.data) &&
+            (c in request.resource.data.responses) &&
+            request.resource.data.responses[c].status == 'accepted'
+          )
+        );
     }
 
     // Checks that all participants in request.resource.data.participants or request.resource.data.responses have status == 'accepted'
@@ -255,7 +272,6 @@ service cloud.firestore {
              isCharParticipantAccepted('lala') &&
              isCharParticipantAccepted('lele') &&
              isCharParticipantAccepted('abil') &&
-             isCharParticipantAccepted('syma') &&
              isCharParticipantAccepted('akhira') &&
              isCharParticipantAccepted('ela') &&
              isCharParticipantAccepted('ruben') &&
@@ -263,25 +279,22 @@ service cloud.firestore {
     }
 
     // Validates that status field is mandatory, cannot be deleted or set to invalid string
+    // Allows transition to confirmed only when all designated participants accepted
     function isValidMeetingStatusTransition() {
       return ('status' in request.resource.data) &&
              request.resource.data.status is string &&
-             (areAllMeetingParticipantsAccepted() ?
-               request.resource.data.status == 'confirmed' :
-               request.resource.data.status == 'pending');
+             request.resource.data.status in ['pending', 'confirmed'] &&
+             (request.resource.data.status != 'confirmed' || areAllMeetingParticipantsAccepted());
     }
 
-    // Verifies that a participant ONLY updates their own response entry
+    // Verifies that a participant ONLY updates their own response entry using efficient AST evaluation
     function isParticipantResponseOnlyUpdate() {
-      return isSingleCharacterResponseUpdate('nyanya') ||
-             isSingleCharacterResponseUpdate('lala') ||
-             isSingleCharacterResponseUpdate('lele') ||
-             isSingleCharacterResponseUpdate('abil') ||
-             isSingleCharacterResponseUpdate('syma') ||
-             isSingleCharacterResponseUpdate('akhira') ||
-             isSingleCharacterResponseUpdate('ela') ||
-             isSingleCharacterResponseUpdate('ruben') ||
-             isSingleCharacterResponseUpdate('royan');
+      let charKey = getRespondingCharKey();
+      return charKey != null &&
+             isEventParticipantOrInvited(charKey) &&
+             (charKey in request.resource.data.responses) &&
+             isValidParticipantResponseEntry(request.resource.data.responses[charKey]) &&
+             request.resource.data.responses.diff(resource.data.responses).affectedKeys().hasOnly([charKey]);
     }
 
     // Validates meeting response updates from non-proposer participants

@@ -50,7 +50,9 @@ import { initYawnCinemaView } from './yawn_cinema_view.js';
 import { initAzurePalaceView } from './azure_palace_view.js';
 import { initAshWorld } from './ash_view.js';
 import { initDragonDenView } from './dragon_den_view.js';
+import { initAshEngineeringLabView } from './ash_engineering_view.js';
 import { initUsAgainWorld } from './usagain_view.js';
+import { initUsAgainGazeboView } from './usagain_gazebo_view.js';
 import { initSilentLotusView } from './silent_lotus_view.js';
 import { initHotWorld } from './hot_view.js';
 import { initMoonpetalManorView } from './moonpetal_manor_view.js';
@@ -736,6 +738,7 @@ export function initUniversesView({
 
   // Initialize Ruben's Universe (ASH — The Dragon's Den) & The Dragon's Den Residence controllers
   let dragonDenCtrl = null;
+  let ashEngineeringCtrl = null;
   const ashCtrl = typeof initAshWorld === 'function' ? initAshWorld({
     onShowToast,
     onTriggerSparkle,
@@ -743,12 +746,36 @@ export function initUniversesView({
       if (ashCtrl) ashCtrl.closeAshWorld();
       if (dragonDenCtrl) dragonDenCtrl.openDragonDen(activeAuthUser);
     },
+    onOpenEngineeringLab: () => {
+      if (ashCtrl) ashCtrl.closeAshWorld();
+      if (ashEngineeringCtrl) ashEngineeringCtrl.openEngineeringLab();
+    },
     onNavigateOrbit: (fromView = 'view-ash-world', characterKey = 'ruben') => {
       if (typeof onNavigateOrbit === 'function') onNavigateOrbit(fromView, characterKey);
     },
     onNavigatePhotobooth: (fromView = 'view-ash-world', characterKey = 'ruben') => {
       if (typeof onNavigatePhotobooth === 'function') {
         onNavigatePhotobooth(fromView, characterKey);
+      }
+    },
+    onNavigateMoments: (fromView = 'view-ash-world', characterKey = 'ruben') => {
+      if (typeof onNavigateMoments === 'function') {
+        onNavigateMoments(fromView, characterKey);
+      }
+    },
+    onNavigateKotakPos: (originUniv = 'ash', fromChar = 'ruben', initialTab = 'inbox') => {
+      if (typeof onNavigateKotakPos === 'function') {
+        onNavigateKotakPos(originUniv, fromChar || 'ruben', initialTab || 'inbox');
+      }
+    },
+    onNavigateStarMessages: (originUniv = 'ash') => {
+      if (typeof onNavigateStarMessages === 'function') {
+        onNavigateStarMessages(originUniv);
+      }
+    },
+    onNavigateGames: (fromView = 'view-ash-world', characterKey = 'ruben') => {
+      if (typeof onNavigateGames === 'function') {
+        onNavigateGames(fromView, characterKey);
       }
     }
   }) : null;
@@ -762,8 +789,18 @@ export function initUniversesView({
     }
   }) : null;
 
-  // Initialize Ela's Universe (US AGAIN — THE SILENT LOTUS) & The Silent Lotus House controllers
+  ashEngineeringCtrl = typeof initAshEngineeringLabView === 'function' ? initAshEngineeringLabView({
+    onShowToast,
+    onTriggerSparkle,
+    onNavigateBack: () => {
+      if (ashEngineeringCtrl) ashEngineeringCtrl.closeEngineeringLab();
+      if (ashCtrl) ashCtrl.openAshWorld(activeAuthUser);
+    }
+  }) : null;
+
+  // Initialize Ela's Universe (US AGAIN — THE SILENT LOTUS), Meditation Gazebo & The Silent Lotus House controllers
   let silentLotusCtrl = null;
+  let usagainGazeboCtrl = null;
   const usagainCtrl = typeof initUsAgainWorld === 'function' ? initUsAgainWorld({
     onShowToast,
     onTriggerSparkle,
@@ -771,9 +808,23 @@ export function initUniversesView({
       if (usagainCtrl) usagainCtrl.closeUsAgainWorld();
       if (silentLotusCtrl) silentLotusCtrl.openSilentLotusHouse(activeAuthUser);
     },
+    onOpenGazebo: () => {
+      if (usagainCtrl) usagainCtrl.closeUsAgainWorld();
+      if (usagainGazeboCtrl) usagainGazeboCtrl.openUsAgainGazebo(activeAuthUser);
+    },
     onNavigateStarMessages: (originUniv = 'us_again') => {
       if (typeof onNavigateStarMessages === 'function') {
         onNavigateStarMessages(originUniv);
+      }
+    },
+    onNavigateKotakPos: (originUniv = 'us_again', fromChar = 'ela', initialTab = 'inbox') => {
+      if (typeof onNavigateKotakPos === 'function') {
+        onNavigateKotakPos(originUniv, fromChar || 'ela', initialTab || 'inbox');
+      }
+    },
+    onOpenKotakPos: (initialTab = 'inbox') => {
+      if (typeof onNavigateKotakPos === 'function') {
+        onNavigateKotakPos('us_again', 'ela', initialTab || 'inbox');
       }
     },
     onNavigateMoments: (previousView = 'view-usagain-world', characterKey = 'ela') => {
@@ -797,6 +848,25 @@ export function initUniversesView({
     onNavigateBack: () => {
       if (silentLotusCtrl) silentLotusCtrl.closeSilentLotusHouse();
       if (usagainCtrl) usagainCtrl.openUsAgainWorld(activeAuthUser);
+    },
+    onNavigateKotakPos: (orig = 'us_again', fromChar = 'ela') => {
+      if (silentLotusCtrl) silentLotusCtrl.closeSilentLotusHouse();
+      if (typeof onNavigateKotakPos === 'function') {
+        onNavigateKotakPos(orig, fromChar || 'ela');
+      }
+    }
+  }) : null;
+
+  usagainGazeboCtrl = typeof initUsAgainGazeboView === 'function' ? initUsAgainGazeboView({
+    onShowToast,
+    onTriggerSparkle,
+    onNavigateBack: () => {
+      if (usagainGazeboCtrl) usagainGazeboCtrl.closeUsAgainGazebo({ skipNavigateBack: true });
+      if (usagainCtrl) usagainCtrl.openUsAgainWorld(activeAuthUser);
+    },
+    onNavigateStoryWorkspace,
+    onNavigateOrbit: (fromView = 'view-usagain-gazebo', characterKey = 'ela') => {
+      if (typeof onNavigateOrbit === 'function') onNavigateOrbit(fromView, characterKey);
     }
   }) : null;
 
@@ -3939,6 +4009,9 @@ export function initUniversesView({
     openSilentLotusHouse: (user = activeAuthUser, room = 'living') => silentLotusCtrl?.openSilentLotusHouse(user, room),
     closeSilentLotusHouse: () => silentLotusCtrl?.closeSilentLotusHouse(),
     silentLotusController: silentLotusCtrl,
+    openUsAgainGazebo: (user = activeAuthUser) => usagainGazeboCtrl?.openUsAgainGazebo(user),
+    closeUsAgainGazebo: () => usagainGazeboCtrl?.closeUsAgainGazebo(),
+    usagainGazeboController: usagainGazeboCtrl,
     openHotWorld: (user = activeAuthUser) => handleOpenHotWorld(user),
     closeHotWorld: () => hotCtrl?.closeHotWorld(),
     hotController: hotCtrl,

@@ -123,7 +123,7 @@ async function run() {
       try {
         targets = await fetchJson(`http://127.0.0.1:${CDP_PORT}/json`);
         if (targets && targets.length > 0) break;
-      } catch (_) {}
+      } catch (_) { }
     }
 
     if (!targets || targets.length === 0) {

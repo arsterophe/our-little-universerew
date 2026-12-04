@@ -9,7 +9,8 @@
 import {
   OLU_STORE_HOUSE_STATES,
   getSynchronousState,
-  setSynchronousState
+  setSynchronousState,
+  loadFromIndexedDB
 } from './olu_indexeddb.js';
 
 export const DRAGON_DEN_STORAGE_KEY = 'dragon_den_house_state_ruben';
@@ -450,7 +451,16 @@ export function createDefaultDragonDenState() {
       flowersHarvested: 2,
       notesPlayed: 0,
       mountainsGazedCount: 0,
-      altarPrayersDone: 0
+      altarPrayersDone: 0,
+      engineeringXp: 0,
+      totalXp: 0
+    },
+    engineeringLab: {
+      totalXp: 0,
+      completedProjects: {},
+      activeDrafts: {},
+      achievements: [],
+      visitedWorkstations: []
     },
     updatedAt: Date.now()
   };
@@ -459,17 +469,51 @@ export function createDefaultDragonDenState() {
 // -----------------------------------------------------------------------------
 // 9. STORAGE PERSISTENCE (LOAD / SAVE / RESET)
 // -----------------------------------------------------------------------------
+export function ensureDragonDenEngineeringSchema(stateObj) {
+  const def = createDefaultDragonDenState();
+  const base = stateObj && typeof stateObj === 'object' ? { ...def, ...stateObj } : def;
+  base.stats = { ...def.stats, ...(stateObj?.stats || {}) };
+  base.engineeringLab = {
+    ...def.engineeringLab,
+    ...(stateObj?.engineeringLab || {}),
+    completedProjects: { ...(stateObj?.engineeringLab?.completedProjects || {}) },
+    activeDrafts: { ...(stateObj?.engineeringLab?.activeDrafts || {}) },
+    achievements: Array.isArray(stateObj?.engineeringLab?.achievements)
+      ? [...stateObj.engineeringLab.achievements]
+      : [],
+    visitedWorkstations: Array.isArray(stateObj?.engineeringLab?.visitedWorkstations)
+      ? [...stateObj.engineeringLab.visitedWorkstations]
+      : []
+  };
+  return base;
+}
+
 export function loadDragonDenState(characterKey = 'ruben') {
   try {
-    return getSynchronousState(
+    const raw = getSynchronousState(
       OLU_STORE_HOUSE_STATES,
       DRAGON_DEN_STORAGE_KEY,
       () => createDefaultDragonDenState()
     );
+    return ensureDragonDenEngineeringSchema(raw);
   } catch (err) {
     console.warn('[DragonDenState] Failed to load from storage engine, returning defaults:', err);
     return createDefaultDragonDenState();
   }
+}
+
+export async function hydrateDragonDenState(characterKey = 'ruben') {
+  try {
+    const idbData = await loadFromIndexedDB(OLU_STORE_HOUSE_STATES, DRAGON_DEN_STORAGE_KEY);
+    if (idbData && typeof idbData === 'object') {
+      const normalized = ensureDragonDenEngineeringSchema(idbData);
+      saveDragonDenState(characterKey, normalized);
+      return normalized;
+    }
+  } catch (err) {
+    console.warn('[DragonDenState] Notice hydrating from IndexedDB:', err);
+  }
+  return loadDragonDenState(characterKey);
 }
 
 export function saveDragonDenState(characterKey = 'ruben', stateObj = null) {

@@ -130,11 +130,26 @@ export const CHARACTERS_MOMENTS = {
   }
 };
 
-// Aliasing Syma <-> abil for seamless lookups
+// Aliasing Syma <-> abil and Ruben <-> ash for seamless lookups
 CHARACTERS_MOMENTS.syma = CHARACTERS_MOMENTS.abil;
+CHARACTERS_MOMENTS.ash = CHARACTERS_MOMENTS.ruben;
 
 // Canonical 8 characters in official presentation order
 export const ALL_MOMENTS_CHARACTERS = ['nyanya', 'lala', 'lele', 'abil', 'akhira', 'ela', 'ruben', 'royan'];
+
+export function normalizeMomentsCharKey(charKey) {
+  const raw = String(charKey || '').toLowerCase().trim();
+  if (!raw) return raw;
+  if (raw === 'syma' || raw === 'pinwheel') return 'abil';
+  if (raw === 'ash') return 'ruben';
+  if (raw === 'hot') return 'royan';
+  if (raw === 'kidult') return 'nyanya';
+  if (raw === 'toyou' || raw === 'to_you') return 'lala';
+  if (raw === 'shadow') return 'lele';
+  if (raw === 'yawn') return 'akhira';
+  if (raw === 'usagain' || raw === 'us_again') return 'ela';
+  return raw;
+}
 
 // --- Active State ---
 let activeUserCharacter = loadSavedActiveCharacter();
@@ -199,8 +214,8 @@ export function formatRelativeTime(publishedAtMs, nowMs = Date.now()) {
 // --- Normalize Record Schema ---
 function normalizeRecord(raw) {
   if (!raw || typeof raw !== 'object') return null;
-  const rawAuthor = raw.author === 'syma' ? 'abil' : raw.author;
-  const authorKey = CHARACTERS_MOMENTS[rawAuthor] ? rawAuthor : 'nyanya';
+  const rawAuthor = normalizeMomentsCharKey(raw.author);
+  const authorKey = ALL_MOMENTS_CHARACTERS.includes(rawAuthor) ? rawAuthor : 'nyanya';
   const char = CHARACTERS_MOMENTS[authorKey];
 
   const publishedAt = Number.isFinite(Number(raw.publishedAt))
@@ -221,37 +236,37 @@ function normalizeRecord(raw) {
 
   const viewedBy = raw.viewedBy && typeof raw.viewedBy === 'object'
     ? {
-        nyanya: Boolean(raw.viewedBy.nyanya),
-        lala: Boolean(raw.viewedBy.lala),
-        lele: Boolean(raw.viewedBy.lele),
-        abil: Boolean(raw.viewedBy.abil || raw.viewedBy.syma),
-        akhira: Boolean(raw.viewedBy.akhira),
-        ela: Boolean(raw.viewedBy.ela),
-        ruben: Boolean(raw.viewedBy.ruben),
-        royan: Boolean(raw.viewedBy.royan)
-      }
+      nyanya: Boolean(raw.viewedBy.nyanya),
+      lala: Boolean(raw.viewedBy.lala),
+      lele: Boolean(raw.viewedBy.lele),
+      abil: Boolean(raw.viewedBy.abil || raw.viewedBy.syma),
+      akhira: Boolean(raw.viewedBy.akhira),
+      ela: Boolean(raw.viewedBy.ela),
+      ruben: Boolean(raw.viewedBy.ruben),
+      royan: Boolean(raw.viewedBy.royan)
+    }
     : {
-        nyanya: authorKey === 'nyanya',
-        lala: authorKey === 'lala',
-        lele: authorKey === 'lele',
-        abil: authorKey === 'abil',
-        akhira: authorKey === 'akhira',
-        ela: authorKey === 'ela',
-        ruben: authorKey === 'ruben',
-        royan: authorKey === 'royan'
-      };
+      nyanya: authorKey === 'nyanya',
+      lala: authorKey === 'lala',
+      lele: authorKey === 'lele',
+      abil: authorKey === 'abil',
+      akhira: authorKey === 'akhira',
+      ela: authorKey === 'ela',
+      ruben: authorKey === 'ruben',
+      royan: authorKey === 'royan'
+    };
 
   const likedBy = raw.likedBy && typeof raw.likedBy === 'object'
     ? {
-        nyanya: Boolean(raw.likedBy.nyanya),
-        lala: Boolean(raw.likedBy.lala),
-        lele: Boolean(raw.likedBy.lele),
-        abil: Boolean(raw.likedBy.abil || raw.likedBy.syma),
-        akhira: Boolean(raw.likedBy.akhira),
-        ela: Boolean(raw.likedBy.ela),
-        ruben: Boolean(raw.likedBy.ruben),
-        royan: Boolean(raw.likedBy.royan)
-      }
+      nyanya: Boolean(raw.likedBy.nyanya),
+      lala: Boolean(raw.likedBy.lala),
+      lele: Boolean(raw.likedBy.lele),
+      abil: Boolean(raw.likedBy.abil || raw.likedBy.syma),
+      akhira: Boolean(raw.likedBy.akhira),
+      ela: Boolean(raw.likedBy.ela),
+      ruben: Boolean(raw.likedBy.ruben),
+      royan: Boolean(raw.likedBy.royan)
+    }
     : {};
 
   const likesCount = Number.isFinite(Number(raw.likes))
@@ -603,13 +618,13 @@ export function isStoryActive(item, nowMs = Date.now()) {
  */
 export function canUserAccessItem(item, viewerChar = activeUserCharacter, context = 'gallery') {
   if (!item || item.isDeleted) return false;
-  const rawViewer = CHARACTERS_MOMENTS[viewerChar] ? viewerChar : activeUserCharacter;
-  const viewer = rawViewer === 'syma' ? 'abil' : rawViewer;
-  const itemAuthor = item.author === 'syma' ? 'abil' : item.author;
+  const normViewer = normalizeMomentsCharKey(viewerChar);
+  const viewer = ALL_MOMENTS_CHARACTERS.includes(normViewer) ? normViewer : normalizeMomentsCharKey(activeUserCharacter);
+  const itemAuthor = normalizeMomentsCharKey(item.author);
 
   // Owner always has full access to their own items
-  const isOwner = (itemAuthor === viewer) ||
-                  (auth && auth.currentUser && item.authorUid && item.authorUid === auth.currentUser.uid);
+  const isOwner = Boolean(viewer && itemAuthor === viewer) ||
+    (auth && auth.currentUser && item.authorUid && item.authorUid === auth.currentUser.uid);
   if (isOwner) {
     return true;
   }
@@ -646,9 +661,9 @@ export function verifyOwnership(item, actorChar = activeUserCharacter) {
       error: 'Item tidak ditemukan.'
     };
   }
-  const rawActor = CHARACTERS_MOMENTS[actorChar] ? actorChar : activeUserCharacter;
-  const actor = rawActor === 'syma' ? 'abil' : rawActor;
-  const itemAuthor = item.author === 'syma' ? 'abil' : item.author;
+  const normActor = normalizeMomentsCharKey(actorChar);
+  const actor = ALL_MOMENTS_CHARACTERS.includes(normActor) ? normActor : normalizeMomentsCharKey(activeUserCharacter);
+  const itemAuthor = normalizeMomentsCharKey(item.author);
 
   if (auth && auth.currentUser && item.authorUid && item.authorUid === auth.currentUser.uid) {
     return { allowed: true };
@@ -706,8 +721,8 @@ export function setActiveUserCharacter(charKey) {
     notifyListeners();
     return;
   }
-  const targetKey = charKey === 'syma' ? 'abil' : charKey;
-  if (CHARACTERS_MOMENTS[targetKey]) {
+  const targetKey = normalizeMomentsCharKey(charKey);
+  if (ALL_MOMENTS_CHARACTERS.includes(targetKey)) {
     activeUserCharacter = targetKey;
     try {
       if (typeof localStorage !== 'undefined') {
@@ -725,9 +740,8 @@ export function getActiveFilter() {
 }
 
 export function setActiveFilter(filterKey) {
-  const validFilters = ['all', 'nyanya', 'lala', 'lele', 'abil', 'syma', 'akhira', 'ela', 'ruben', 'royan', 'archive'];
-  const targetKey = filterKey === 'syma' ? 'abil' : filterKey;
-  activeFilter = validFilters.includes(filterKey) ? targetKey : 'all';
+  const normalized = normalizeMomentsCharKey(filterKey);
+  activeFilter = (normalized === 'archive' || ALL_MOMENTS_CHARACTERS.includes(normalized)) ? normalized : 'all';
   notifyListeners();
 }
 
@@ -803,22 +817,22 @@ export function markStoryAsViewed(storyId, viewerChar = activeUserCharacter) {
  * - 'archive': Shared 'Arsip Kita' items + the active user's own archived/expired stories.
  */
 export function getMomentsFeed(filter = activeFilter, viewerChar = activeUserCharacter, nowMs = Date.now()) {
-  const rawViewer = CHARACTERS_MOMENTS[viewerChar] ? viewerChar : activeUserCharacter;
-  const viewer = rawViewer === 'syma' ? 'abil' : rawViewer;
+  const normViewer = normalizeMomentsCharKey(viewerChar);
+  const viewer = ALL_MOMENTS_CHARACTERS.includes(normViewer) ? normViewer : normalizeMomentsCharKey(activeUserCharacter);
+  const normFilter = filter ? normalizeMomentsCharKey(filter) : 'all';
 
   let filtered = [];
 
-  if (filter === 'archive') {
+  if (normFilter === 'archive') {
     filtered = momentsStore.filter((item) => {
       if (!canUserAccessItem(item, viewer, 'gallery')) return false;
-      const isOwner = item.author === viewer || (item.author in ['abil', 'syma'] && (viewer === 'abil' || viewer === 'syma'));
+      const isOwner = normalizeMomentsCharKey(item.author) === viewer;
       const isExpiredOwnStory = isOwner && item.isStory && !isStoryActive(item, nowMs);
       return Boolean(item.isArchived || isExpiredOwnStory);
     });
-  } else if (filter && filter !== 'all') {
+  } else if (normFilter && normFilter !== 'all') {
     filtered = momentsStore.filter((item) => {
-      const matchAuthor = item.author === filter || (filter in ['abil', 'syma'] && (item.author === 'abil' || item.author === 'syma'));
-      if (!matchAuthor) return false;
+      if (normalizeMomentsCharKey(item.author) !== normFilter) return false;
       return canUserAccessItem(item, viewer, 'gallery');
     });
   } else {
@@ -840,20 +854,22 @@ export function getArchiveMoments(viewerChar = activeUserCharacter, nowMs = Date
  * Throws/returns an access denied error if `viewerChar !== targetChar`.
  */
 export function getPersonalGallery(targetChar, viewerChar = activeUserCharacter, options = { includePrivate: false, nowMs: Date.now() }) {
-  const viewer = CHARACTERS_MOMENTS[viewerChar] ? viewerChar : activeUserCharacter;
-  if (!CHARACTERS_MOMENTS[targetChar]) {
+  const normViewer = normalizeMomentsCharKey(viewerChar);
+  const viewer = ALL_MOMENTS_CHARACTERS.includes(normViewer) ? normViewer : normalizeMomentsCharKey(activeUserCharacter);
+  const target = normalizeMomentsCharKey(targetChar);
+  if (!ALL_MOMENTS_CHARACTERS.includes(target)) {
     throw new Error('Karakter tidak valid.');
   }
 
-  if (options.includePrivate && viewer !== targetChar) {
-    const ownerName = CHARACTERS_MOMENTS[targetChar].name;
-    const viewerName = CHARACTERS_MOMENTS[viewer].name;
+  if (options.includePrivate && viewer !== target) {
+    const ownerName = CHARACTERS_MOMENTS[target].name;
+    const viewerName = CHARACTERS_MOMENTS[viewer]?.name || viewer;
     throw new Error(
       `Akses ditolak: ${viewerName} tidak diizinkan mengakses Arsip Pribadi milik ${ownerName}.`
     );
   }
 
-  return getMomentsFeed(targetChar, viewer, options.nowMs || Date.now());
+  return getMomentsFeed(target, viewer, options.nowMs || Date.now());
 }
 
 // --- 3. CREATE STORY & AUTOMATICALLY RECORD IN PERSONAL GALLERY ---
@@ -869,8 +885,11 @@ export function getPersonalGallery(targetChar, viewerChar = activeUserCharacter,
  * - `publishedAt`: optional numeric timestamp (defaults to `Date.now()`)
  */
 export function addMoment(input = {}) {
-  const rawAuthor = input.author === 'syma' ? 'abil' : (input.author || activeUserCharacter);
-  const authorKey = CHARACTERS_MOMENTS[rawAuthor] ? (rawAuthor === 'syma' ? 'abil' : rawAuthor) : (activeUserCharacter === 'syma' ? 'abil' : activeUserCharacter);
+  const rawAuthor = normalizeMomentsCharKey(input.author || activeUserCharacter);
+  const activeNorm = normalizeMomentsCharKey(activeUserCharacter);
+  const authorKey = ALL_MOMENTS_CHARACTERS.includes(rawAuthor)
+    ? rawAuthor
+    : (ALL_MOMENTS_CHARACTERS.includes(activeNorm) ? activeNorm : 'nyanya');
   const char = CHARACTERS_MOMENTS[authorKey] || CHARACTERS_MOMENTS.nyanya;
   const mediaUrl = input.mediaUrl || input.photoUrl || '';
 
@@ -962,9 +981,25 @@ export function addMoment(input = {}) {
   return decorateItemForViewer(newRecord, activeUserCharacter, Date.now());
 }
 
+function syncOwnerMomentMutationToCloud(item) {
+  if (!item || !item.storagePath || !auth || !auth.currentUser) return;
+  if (item.authorUid && item.authorUid !== auth.currentUser.uid) return;
+  const activeOwner = identifyUserCharacter(auth.currentUser);
+  if (activeOwner && normalizeMomentsCharKey(item.author) !== activeOwner) return;
+
+  dbSaveMoment(item, auth.currentUser)
+    .then(() => {
+      item.cloudSyncStatus = 'synced';
+    })
+    .catch((err) => {
+      console.warn('Notice syncing moment update to Cloud:', err);
+    });
+}
+
 // --- 4. INTERACTIONS & STRICT OWNERSHIP MUTATIONS ---
 export function toggleLikeMoment(momentId, actorChar = activeUserCharacter) {
-  const actor = CHARACTERS_MOMENTS[actorChar] ? actorChar : activeUserCharacter;
+  const normActor = normalizeMomentsCharKey(actorChar);
+  const actor = ALL_MOMENTS_CHARACTERS.includes(normActor) ? normActor : normalizeMomentsCharKey(activeUserCharacter);
   const item = momentsStore.find((m) => m.id === momentId);
   if (!item) return null;
 
@@ -982,6 +1017,7 @@ export function toggleLikeMoment(momentId, actorChar = activeUserCharacter) {
 
   persistMomentsState();
   notifyListeners();
+  syncOwnerMomentMutationToCloud(item);
   return decorateItemForViewer(item, actor);
 }
 
@@ -990,7 +1026,8 @@ export function toggleLikeMoment(momentId, actorChar = activeUserCharacter) {
  * Strictly requires ownership (`item.author === actorChar`) to modify archive status!
  */
 export function toggleArchiveMoment(momentId, actorChar = activeUserCharacter) {
-  const actor = CHARACTERS_MOMENTS[actorChar] ? actorChar : activeUserCharacter;
+  const normActor = normalizeMomentsCharKey(actorChar);
+  const actor = ALL_MOMENTS_CHARACTERS.includes(normActor) ? normActor : normalizeMomentsCharKey(activeUserCharacter);
   const item = momentsStore.find((m) => m.id === momentId);
   if (!item) return false;
 
@@ -1002,11 +1039,13 @@ export function toggleArchiveMoment(momentId, actorChar = activeUserCharacter) {
   item.isArchived = !item.isArchived;
   persistMomentsState();
   notifyListeners();
+  syncOwnerMomentMutationToCloud(item);
   return item.isArchived;
 }
 
 export function saveStoryToArchive(storyId, actorChar = activeUserCharacter) {
-  const actor = CHARACTERS_MOMENTS[actorChar] ? actorChar : activeUserCharacter;
+  const normActor = normalizeMomentsCharKey(actorChar);
+  const actor = ALL_MOMENTS_CHARACTERS.includes(normActor) ? normActor : normalizeMomentsCharKey(activeUserCharacter);
   const item = momentsStore.find((s) => s.id === storyId);
   if (!item) return null;
 
@@ -1018,6 +1057,7 @@ export function saveStoryToArchive(storyId, actorChar = activeUserCharacter) {
   item.isArchived = true;
   persistMomentsState();
   notifyListeners();
+  syncOwnerMomentMutationToCloud(item);
   return decorateItemForViewer(item, actor);
 }
 
@@ -1136,7 +1176,7 @@ export async function clearAllMomentsStore() {
   if (typeof localStorage !== 'undefined') {
     try {
       localStorage.removeItem(STORAGE_KEY_V2);
-    } catch (_) {}
+    } catch (_) { }
   }
   await saveAllToIdb([]);
   notifyListeners();
@@ -1154,9 +1194,82 @@ export function subscribeMoments(callback) {
 
 // --- Realtime Firebase Sync & Migration System ---
 let momentsFirebaseUnsub = null;
+let momentsSyncInitialized = false;
+
+async function hydrateCloudMediaForMoments(items = [], authUser = auth?.currentUser) {
+  if (!authUser || !authUser.uid || !Array.isArray(items) || items.length === 0) return;
+
+  let anyUpdated = false;
+  await Promise.all(items.map(async (item) => {
+    if (!item || item.mediaUrl || !item.storagePath) return;
+    try {
+      const objUrl = await dbCreateMomentObjectURL(item.storagePath, authUser, { momentId: item.id });
+      if (objUrl) {
+        item.mediaUrl = objUrl;
+        item.photoUrl = objUrl;
+        anyUpdated = true;
+      }
+    } catch (_) {
+      // Offline / emulator without storage bucket — keep storagePath gracefully
+    }
+  }));
+
+  if (anyUpdated) {
+    notifyListeners();
+  }
+}
+
+function mergeCloudMomentsIntoStore(cloudMoments = [], authUser = null) {
+  const localMap = new Map();
+  // Retain only local unsynced/local-only records without storagePath so cloud deletions reflect accurately
+  momentsStore.forEach((m) => {
+    if (m && !m.isDeleted && (!m.storagePath || m.cloudSyncStatus === 'failed')) {
+      localMap.set(m.id, m);
+    }
+  });
+
+  const existingMediaById = new Map();
+  momentsStore.forEach((m) => {
+    if (m && m.id && m.mediaUrl) existingMediaById.set(m.id, m.mediaUrl);
+  });
+
+  (cloudMoments || []).forEach((cm) => {
+    if (!cm || !cm.id || cm.isDeleted) return;
+    const normalized = normalizeRecord(cm);
+    if (!normalized) return;
+    const prevMedia = existingMediaById.get(cm.id) || localMap.get(cm.id)?.mediaUrl;
+    if (prevMedia && !normalized.mediaUrl) {
+      normalized.mediaUrl = prevMedia;
+      normalized.photoUrl = prevMedia;
+    }
+    normalized.cloudSyncStatus = 'synced';
+    localMap.set(cm.id, normalized);
+  });
+
+  momentsStore = Array.from(localMap.values())
+    .filter((m) => !m.isDeleted)
+    .sort((a, b) => b.publishedAt - a.publishedAt);
+
+  persistMomentsState(false);
+  notifyListeners();
+  hydrateCloudMediaForMoments(momentsStore, authUser);
+}
+
+export async function refreshMomentsFromCloud(authUser = auth?.currentUser) {
+  await reloadMomentsFromStorage();
+  if (!authUser || !authUser.uid) {
+    return momentsStore;
+  }
+  const cloudMoments = await dbFetchMoments(authUser);
+  if (Array.isArray(cloudMoments) && cloudMoments.length > 0) {
+    mergeCloudMomentsIntoStore(cloudMoments, authUser);
+  }
+  return momentsStore;
+}
 
 export function initMomentsFirebaseSync() {
-  if (!auth) return;
+  if (!auth || momentsSyncInitialized) return;
+  momentsSyncInitialized = true;
 
   onAuthStateChanged(auth, async (user) => {
     if (momentsFirebaseUnsub) {
@@ -1167,26 +1280,8 @@ export function initMomentsFirebaseSync() {
     if (user) {
       // 1. Subscribe to Cloud moments
       momentsFirebaseUnsub = dbSubscribeMoments(user, (cloudMoments) => {
-        if (Array.isArray(cloudMoments) && cloudMoments.length > 0) {
-          const localMap = new Map();
-          momentsStore.forEach((m) => localMap.set(m.id, m));
-
-          cloudMoments.forEach((cm) => {
-            const normalized = normalizeRecord(cm);
-            const existing = localMap.get(cm.id);
-            if (existing && existing.mediaUrl && !normalized.mediaUrl) {
-              normalized.mediaUrl = existing.mediaUrl;
-              normalized.photoUrl = existing.mediaUrl;
-            }
-            localMap.set(cm.id, normalized);
-          });
-
-          momentsStore = Array.from(localMap.values())
-            .filter((m) => !m.isDeleted)
-            .sort((a, b) => b.publishedAt - a.publishedAt);
-
-          persistMomentsState(false);
-          notifyListeners();
+        if (Array.isArray(cloudMoments)) {
+          mergeCloudMomentsIntoStore(cloudMoments, user);
         }
       });
 

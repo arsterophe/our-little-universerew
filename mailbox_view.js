@@ -91,6 +91,8 @@ export function initKotakPosView({
     if (univ === 'shadow') return 'theme-shadow';
     if (univ === 'pinwheel' || univ === 'abil') return 'theme-pinwheel';
     if (univ === 'yawn' || univ === 'akhira') return 'theme-yawn';
+    if (univ === 'us_again' || univ === 'usagain' || univ === 'ela') return 'theme-usagain';
+    if (univ === 'ash' || univ === 'ruben') return 'theme-ash';
     return 'theme-kidult';
   }
 
@@ -99,15 +101,22 @@ export function initKotakPosView({
     if (univ === 'shadow') return "SHADOW · LELE'S UNIVERSE";
     if (univ === 'pinwheel' || univ === 'abil') return "PINWHEEL · SYMA'S UNIVERSE";
     if (univ === 'yawn' || univ === 'akhira') return "YAWN · AKHIRA'S UNIVERSE";
+    if (univ === 'us_again' || univ === 'usagain' || univ === 'ela') return "US AGAIN · ELA'S UNIVERSE 🪷";
+    if (univ === 'ash' || univ === 'ruben') return "ASH · RUBEN'S UNIVERSE 🐉";
     return "KIDULT · NYANYA'S UNIVERSE";
   }
 
-  function openKotakPos(originUniverse = 'kidult', fromCharKey = null) {
+  function openKotakPos(originUniverse = 'kidult', fromCharKey = null, initialTab = 'inbox') {
     activeOriginUniverse = originUniverse || 'kidult';
-    if (fromCharKey) {
-      activeUserCharKey = fromCharKey;
-    } else if (auth?.currentUser) {
-      activeUserCharKey = getVerifiedCharacterKey(auth.currentUser) || identifyUserCharacter(auth.currentUser) || (originUniverse === 'pinwheel' || originUniverse === 'abil' ? 'abil' : (originUniverse === 'yawn' || originUniverse === 'akhira' ? 'akhira' : 'nyanya'));
+    const normalizedFromChar = fromCharKey === 'ash' ? 'ruben' : fromCharKey;
+    const verifiedAuthChar = auth?.currentUser
+      ? (getVerifiedCharacterKey(auth.currentUser) || identifyUserCharacter(auth.currentUser))
+      : null;
+
+    if (verifiedAuthChar) {
+      activeUserCharKey = verifiedAuthChar;
+    } else if (normalizedFromChar) {
+      activeUserCharKey = normalizedFromChar;
     } else if (originUniverse === 'pinwheel' || originUniverse === 'abil') {
       activeUserCharKey = 'abil';
     } else if (originUniverse === 'yawn' || originUniverse === 'akhira') {
@@ -116,11 +125,17 @@ export function initKotakPosView({
       activeUserCharKey = 'lele';
     } else if (originUniverse === 'to_you' || originUniverse === 'toyou') {
       activeUserCharKey = 'lala';
+    } else if (originUniverse === 'us_again' || originUniverse === 'usagain' || originUniverse === 'ela') {
+      activeUserCharKey = 'ela';
+    } else if (originUniverse === 'ash' || originUniverse === 'ruben') {
+      activeUserCharKey = 'ruben';
+    } else {
+      activeUserCharKey = 'nyanya';
     }
     activeAuthUser = auth?.currentUser || null;
 
     // Apply theme
-    viewKotakPos.classList.remove('theme-kidult', 'theme-toyou', 'theme-to_you', 'theme-shadow', 'theme-pinwheel', 'theme-yawn');
+    viewKotakPos.classList.remove('theme-kidult', 'theme-toyou', 'theme-to_you', 'theme-shadow', 'theme-pinwheel', 'theme-yawn', 'theme-usagain', 'theme-ash');
     viewKotakPos.classList.add(getOriginClass(activeOriginUniverse));
 
     if (mailboxUnivTag) {
@@ -136,6 +151,10 @@ export function initKotakPosView({
       selectPaperTheme('pinwheel');
     } else if (activeOriginUniverse === 'yawn' || activeOriginUniverse === 'akhira') {
       selectPaperTheme('lightning');
+    } else if (activeOriginUniverse === 'us_again' || activeOriginUniverse === 'usagain' || activeOriginUniverse === 'ela') {
+      selectPaperTheme('lotus');
+    } else if (activeOriginUniverse === 'ash' || activeOriginUniverse === 'ruben') {
+      selectPaperTheme('dragon');
     } else {
       selectPaperTheme('dreamy');
     }
@@ -147,7 +166,7 @@ export function initKotakPosView({
     // Sync UI elements
     updateUserChip();
     renderRecipientCards();
-    switchTab('inbox');
+    switchTab(initialTab || 'inbox');
 
     // Subscribe to live letters
     syncLettersData();
@@ -172,6 +191,8 @@ export function initKotakPosView({
       else if (activeOriginUniverse === 'shadow') targetViewId = 'view-shadow-world';
       else if (activeOriginUniverse === 'pinwheel' || activeOriginUniverse === 'abil') targetViewId = 'view-pinwheel-world';
       else if (activeOriginUniverse === 'yawn' || activeOriginUniverse === 'akhira') targetViewId = 'view-yawn-world';
+      else if (activeOriginUniverse === 'us_again' || activeOriginUniverse === 'usagain' || activeOriginUniverse === 'ela') targetViewId = 'view-usagain-world';
+      else if (activeOriginUniverse === 'ash' || activeOriginUniverse === 'ruben') targetViewId = 'view-ash-world';
 
       const targetEl = document.getElementById(targetViewId);
       if (targetEl) {
@@ -182,12 +203,22 @@ export function initKotakPosView({
   }
 
   function syncKotakPosActiveCharacter(charKey, user = null) {
-    activeUserCharKey = charKey || 'nyanya';
+    const normalized = charKey === 'ash' ? 'ruben' : charKey;
+    activeUserCharKey = normalized || 'nyanya';
     activeAuthUser = user || auth?.currentUser || null;
+    if (!activeAuthUser) {
+      if (unsubscribeRealtime) {
+        try { unsubscribeRealtime(); } catch (_) {}
+        unsubscribeRealtime = null;
+      }
+      allLetters = [];
+    }
     updateUserChip();
     renderRecipientCards();
     if (viewKotakPos.classList.contains('active')) {
       syncLettersData();
+    } else {
+      renderLetters();
     }
   }
 
@@ -318,8 +349,12 @@ export function initKotakPosView({
 
   function syncLettersData() {
     activeAuthUser = auth?.currentUser || null;
+    allLetters = [];
     if (!activeAuthUser || !activeAuthUser.uid) {
-      allLetters = [];
+      if (unsubscribeRealtime) {
+        try { unsubscribeRealtime(); } catch (_) {}
+        unsubscribeRealtime = null;
+      }
       renderLetters();
       return;
     }
@@ -329,9 +364,9 @@ export function initKotakPosView({
       const cached = JSON.parse(localStorage.getItem(`olu_letters_${activeAuthUser.uid}`) || '[]');
       if (Array.isArray(cached) && cached.length > 0) {
         allLetters = cached;
-        renderLetters();
       }
     } catch (_) {}
+    renderLetters();
 
     // Clean previous listener
     if (unsubscribeRealtime) {
@@ -696,7 +731,8 @@ export function initKotakPosView({
     openKotakPos,
     closeKotakPos,
     syncKotakPosActiveCharacter,
-    refreshKotakPos: syncLettersData
+    refreshKotakPos: syncLettersData,
+    switchTab
   };
 }
 

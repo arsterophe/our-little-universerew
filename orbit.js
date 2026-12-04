@@ -917,16 +917,23 @@ export async function respondToMeeting(eventId, userChar, responseType, note = '
   const isDeclined = responseType === 'declined' || responseType === 'rejected';
   const isProposedAlt = responseType === 'proposed_alt';
 
+  const authUid = (auth && auth.currentUser) ? auth.currentUser.uid : (CANONICAL_CHARACTERS ? CANONICAL_CHARACTERS[normChar]?.uid || '' : '');
+  const authEmail = (auth && auth.currentUser) ? auth.currentUser.email || '' : (CANONICAL_CHARACTERS ? CANONICAL_CHARACTERS[normChar]?.email || '' : '');
+
   if (isAccepted) {
     evt.responses[normChar] = {
       status: 'accepted',
       note: cleanNote || 'Menyetujui jadwal meeting ✨',
+      uid: authUid,
+      email: authEmail,
       respondedAt: new Date().toISOString()
     };
   } else if (isDeclined) {
     evt.responses[normChar] = {
       status: 'declined',
       note: cleanNote || 'Tidak dapat hadir pada jadwal ini.',
+      uid: authUid,
+      email: authEmail,
       respondedAt: new Date().toISOString()
     };
   } else if (isProposedAlt) {
@@ -935,6 +942,8 @@ export async function respondToMeeting(eventId, userChar, responseType, note = '
       altDate: altDate || evt.date,
       altTime: altTime || evt.time,
       note: cleanNote || 'Mengusulkan waktu alternatif.',
+      uid: authUid,
+      email: authEmail,
       respondedAt: new Date().toISOString()
     };
   }
