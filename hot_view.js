@@ -642,27 +642,28 @@ export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence, o
     }
 
     const currentUser = auth?.currentUser || activeUser;
-    if (!currentUser || !currentUser.uid) {
+    // Strict recipient isolation: only subscribe to Royan's unread count when authenticated as Royan
+    if (!auth?.currentUser?.uid || !currentUser || currentUser.uid !== ROYAN_CANONICAL_UID) {
       updateHotMailboxBadge(0);
       return;
     }
 
     const countUnread = (letters = []) => (letters || []).filter(
-      l => l.recipientUid === currentUser.uid && !l.deletedByRecipient && !l.read
+      l => l.recipientUid === ROYAN_CANONICAL_UID && !l.deletedByRecipient && !l.read
     ).length;
 
     try {
-      const cached = JSON.parse(localStorage.getItem(`olu_letters_${currentUser.uid}`) || '[]');
+      const cached = JSON.parse(localStorage.getItem(`olu_letters_${ROYAN_CANONICAL_UID}`) || '[]');
       updateHotMailboxBadge(countUnread(cached));
     } catch (_) {}
 
     if (typeof dbSubscribeLetters === 'function') {
       unsubHotMailboxUnread = dbSubscribeLetters(
-        currentUser,
+        { uid: ROYAN_CANONICAL_UID },
         (letters) => updateHotMailboxBadge(countUnread(letters)),
         () => {
           if (typeof dbFetchLetters === 'function') {
-            dbFetchLetters(currentUser)
+            dbFetchLetters({ uid: ROYAN_CANONICAL_UID })
               .then(letters => updateHotMailboxBadge(countUnread(letters)))
               .catch(() => {});
           }

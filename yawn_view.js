@@ -16,6 +16,7 @@
  */
 
 import {
+  auth,
   dbSubscribeLetters,
   dbFetchLetters,
   dbSubscribeStarMessages
@@ -557,16 +558,22 @@ export function initYawnWorld(options = {}) {
       try { yawnMailboxUnsub(); } catch (_) { }
       yawnMailboxUnsub = null;
     }
-    const targetUid = uid || AKHIRA_UID;
+    const resolvedUid = auth?.currentUser?.uid || uid || null;
+    // Strict recipient isolation: only subscribe to Akhira's unread count when authenticated as Akhira
+    if (!auth?.currentUser?.uid || resolvedUid !== AKHIRA_UID) {
+      updateYawnMailboxBadge(0);
+      return;
+    }
+    const targetUid = AKHIRA_UID;
     try {
       yawnMailboxUnsub = dbSubscribeLetters({ uid: targetUid }, (letters) => {
-        const incoming = (letters || []).filter(l => l.recipientUid === targetUid);
+        const incoming = (letters || []).filter(l => l.recipientUid === targetUid && !l.deletedByRecipient);
         const unread = incoming.filter(l => !l.read).length;
         updateYawnMailboxBadge(unread);
       }, (err) => {
         console.warn('Notice subscribing YAWN mailbox unread:', err);
         dbFetchLetters({ uid: targetUid }).then(letters => {
-          const incoming = (letters || []).filter(l => l.recipientUid === targetUid);
+          const incoming = (letters || []).filter(l => l.recipientUid === targetUid && !l.deletedByRecipient);
           const unread = incoming.filter(l => !l.read).length;
           updateYawnMailboxBadge(unread);
         }).catch(() => { });
@@ -576,18 +583,20 @@ export function initYawnWorld(options = {}) {
     }
   }
 
-  function openSharedKotakPos() {
+  function openSharedKotakPos(initialTab = 'inbox', prefillOptions = null) {
     closeAllYawnModals();
+    closeYawnWorld();
+    const activeChar = auth?.currentUser ? null : 'akhira';
     if (typeof options.onOpenKotakPos === 'function') {
-      options.onOpenKotakPos();
+      options.onOpenKotakPos(initialTab || 'inbox', prefillOptions || null);
     } else if (window.ensureKotakPosController) {
       window.ensureKotakPosController().then(ctrl => {
-        ctrl?.openKotakPos('yawn', 'akhira');
+        ctrl?.openKotakPos('yawn', activeChar || 'akhira', initialTab || 'inbox', prefillOptions || null);
       });
     } else {
       import('./mailbox_view.js').then(({ initKotakPosView }) => {
         const ctrl = window.kotakPosController || initKotakPosView();
-        ctrl?.openKotakPos('yawn', 'akhira');
+        ctrl?.openKotakPos('yawn', activeChar || 'akhira', initialTab || 'inbox', prefillOptions || null);
       });
     }
   }
@@ -690,24 +699,13 @@ export function initYawnWorld(options = {}) {
 
   function sendAstralLetter() {
     const input = document.getElementById('yawn-input-letter-body');
-    if (!input || !input.value.trim()) {
+    const draftBody = input?.value?.trim() || '';
+    if (!draftBody) {
       if (onShowToast) onShowToast('⚠️ Tuliskan pesanmu sebelum mengirim!');
       return;
     }
-    try {
-      const existing = JSON.parse(localStorage.getItem(STORAGE_KEY_LETTERS) || '[]');
-      existing.unshift({
-        title: 'Surat Terkirim ke Samudra',
-        body: input.value.trim(),
-        dateStr: new Date().toLocaleDateString('id-ID', { hour: '2-digit', minute: '2-digit' })
-      });
-      localStorage.setItem(STORAGE_KEY_LETTERS, JSON.stringify(existing));
-      input.value = '';
-      if (onShowToast) onShowToast('💌 Surat astral berhasil dikirim dan dihanyutkan ke arus bintang!');
-      renderMailboxLetters();
-    } catch {
-      // Storage fallback
-    }
+    input.value = '';
+    openSharedKotakPos('compose', { recipientCharacter: 'akhira', body: draftBody });
   }
 
   /* ==========================================================================

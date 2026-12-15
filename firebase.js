@@ -4161,28 +4161,126 @@ export const LETTER_PAPER_THEMES = {
   }
 };
 
+const MAILBOX_UNIVERSE_BY_CHAR = Object.freeze({
+  nyanya: 'kidult',
+  lala: 'to_you',
+  lele: 'shadow',
+  abil: 'pinwheel',
+  akhira: 'yawn',
+  ela: 'us_again',
+  ruben: 'ash',
+  royan: 'hot'
+});
+
+const MAILBOX_CHAR_ALIASES = Object.freeze({
+  nyanya: 'nyanya',
+  kidult: 'nyanya',
+  lala: 'lala',
+  to_you: 'lala',
+  toyou: 'lala',
+  lele: 'lele',
+  shadow: 'lele',
+  abil: 'abil',
+  syma: 'abil',
+  pinwheel: 'abil',
+  akhira: 'akhira',
+  yawn: 'akhira',
+  ela: 'ela',
+  us_again: 'ela',
+  usagain: 'ela',
+  ruben: 'ruben',
+  ash: 'ruben',
+  royan: 'royan',
+  hot: 'royan'
+});
+
+export function normalizeMailboxCharacterKey(input) {
+  const key = String(input || '').toLowerCase().trim().replace(/\s+/g, '_');
+  return MAILBOX_CHAR_ALIASES[key] || null;
+}
+
+export function getMailboxUniverseIdForCharacter(charKey) {
+  const canonical = normalizeMailboxCharacterKey(charKey);
+  return canonical ? (MAILBOX_UNIVERSE_BY_CHAR[canonical] || 'kidult') : null;
+}
+
+export function normalizeMailboxUniverseId(origin) {
+  const canonicalChar = normalizeMailboxCharacterKey(origin);
+  return canonicalChar ? (MAILBOX_UNIVERSE_BY_CHAR[canonicalChar] || 'kidult') : null;
+}
+
+export function normalizeLetterRecord(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const senderChar = normalizeMailboxCharacterKey(raw.senderCharacter) || raw.senderCharacter || '';
+  const recipientChar = normalizeMailboxCharacterKey(raw.recipientCharacter) || raw.recipientCharacter || '';
+  const senderUniverseId = raw.senderUniverseId
+    || normalizeMailboxUniverseId(raw.universeOrigin)
+    || getMailboxUniverseIdForCharacter(senderChar)
+    || 'kidult';
+  const recipientUniverseId = raw.recipientUniverseId
+    || getMailboxUniverseIdForCharacter(recipientChar)
+    || 'kidult';
+  const id = raw.id || raw.messageId || '';
+  const title = raw.title ?? raw.subject ?? '';
+  const body = raw.body ?? raw.messageBody ?? '';
+  const isRead = Boolean(raw.read);
+
+  return {
+    ...raw,
+    id,
+    messageId: raw.messageId || id,
+    senderUid: raw.senderUid || raw.senderUserId || '',
+    senderUserId: raw.senderUserId || raw.senderUid || '',
+    senderCharacter: senderChar,
+    senderUniverseId,
+    recipientUid: raw.recipientUid || raw.recipientUserId || '',
+    recipientUserId: raw.recipientUserId || raw.recipientUid || '',
+    recipientCharacter: recipientChar,
+    recipientUniverseId,
+    title,
+    subject: raw.subject || title,
+    body,
+    messageBody: raw.messageBody || body,
+    universeOrigin: raw.universeOrigin || senderUniverseId,
+    deliveryStatus: isRead ? 'read' : (raw.deliveryStatus || 'delivered'),
+    replyToMessageId: raw.replyToMessageId || null
+  };
+}
+
+function buildDeterministicLetterId(clientRequestId, nowMs) {
+  if (typeof clientRequestId === 'string' && clientRequestId.trim().length > 0) {
+    const cleaned = clientRequestId.trim().replace(/[^a-zA-Z0-9_-]/g, '-');
+    const prefixed = cleaned.startsWith('letter-') ? cleaned : `letter-${cleaned}`;
+    return prefixed.slice(0, 100);
+  }
+  return `letter-${nowMs}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
 /**
  * Send a digital letter via Kotak Pos.
- * Strictly checks sender auth and maps recipient character to verified UID.
+ * Strictly checks sender auth, enforces private recipient delivery, preserves idempotency across retries,
+ * and maps recipient character/universe to canonical verified UID.
  */
 export async function dbSendLetter({
   recipientCharacter,
   title,
   body,
   paperTheme = 'dreamy',
-  universeOrigin = 'kidult'
+  universeOrigin = 'kidult',
+  replyToMessageId = null,
+  clientRequestId = null
 }) {
   const currentUser = auth?.currentUser;
   if (!currentUser || !currentUser.uid) {
     throw new Error('Pengguna harus login untuk mengirim surat di Kotak Pos.');
   }
 
-  const verifiedSenderChar = getVerifiedCharacterKey(currentUser);
+  const verifiedSenderChar = normalizeMailboxCharacterKey(getVerifiedCharacterKey(currentUser));
   if (!verifiedSenderChar) {
     throw new Error('Akun pengirim tidak terdaftar sebagai karakter resmi Our Little Universe.');
   }
 
-  const targetChar = (recipientCharacter || '').toLowerCase().trim();
+  const targetChar = normalizeMailboxCharacterKey(recipientCharacter);
   const validChars = Object.keys(CANONICAL_CHARACTERS);
   if (!targetChar || !validChars.includes(targetChar)) {
     throw new Error(`Penerima surat tidak valid. Karakter harus salah satu dari: ${validChars.join(', ')}.`);
@@ -4193,8 +4291,8 @@ export async function dbSendLetter({
   }
 
   const targetConfig = CANONICAL_CHARACTERS[targetChar];
-  if (!targetConfig || !targetConfig.uid) {
-    throw new Error(`Data karakter penerima ${targetChar} tidak ditemukan.`);
+  if (!targetConfig || !targetConfig.uid || targetConfig.uid === currentUser.uid) {
+    throw new Error(`Data karakter penerima ${targetChar} tidak valid.`);
   }
 
   const trimmedTitle = typeof title === 'string' ? title.trim() : '';
@@ -4217,24 +4315,48 @@ export async function dbSendLetter({
     throw new Error('Firestore belum terinisialisasi.');
   }
 
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    throw new Error('Koneksi internet sedang terputus. Suratmu belum terkirim dan tetap tersimpan di formulir.');
+  }
+
   const now = Date.now();
-  const letterId = `letter-${now}-${Math.random().toString(36).slice(2, 8)}`;
+  const letterId = buildDeterministicLetterId(clientRequestId, now);
+  const stableClientReqId = (typeof clientRequestId === 'string' && clientRequestId.trim())
+    ? clientRequestId.trim().slice(0, 120)
+    : letterId;
   const senderConfig = CANONICAL_CHARACTERS[verifiedSenderChar] || {};
+  const senderUniverseId = getMailboxUniverseIdForCharacter(verifiedSenderChar) || 'kidult';
+  const recipientUniverseId = getMailboxUniverseIdForCharacter(targetChar) || 'kidult';
+  const normalizedOrigin = normalizeMailboxUniverseId(universeOrigin) || senderUniverseId;
+  const cleanReplyId = (typeof replyToMessageId === 'string' && replyToMessageId.trim().length > 0)
+    ? replyToMessageId.trim().slice(0, 100)
+    : null;
+  const safePaperTheme = LETTER_PAPER_THEMES[paperTheme] ? paperTheme : 'dreamy';
 
   const payload = {
     id: letterId,
+    messageId: letterId,
     senderUid: currentUser.uid,
+    senderUserId: currentUser.uid,
     senderCharacter: verifiedSenderChar,
+    senderUniverseId,
     senderName: senderConfig.name || verifiedSenderChar,
     senderAvatar: senderConfig.avatar || `/assets/avatar_${verifiedSenderChar}_hd.png`,
     recipientUid: targetConfig.uid,
+    recipientUserId: targetConfig.uid,
     recipientCharacter: targetChar,
+    recipientUniverseId,
     recipientName: targetConfig.name || targetChar,
     recipientAvatar: targetConfig.avatar || `/assets/avatar_${targetChar}_hd.png`,
     title: trimmedTitle,
+    subject: trimmedTitle,
     body: trimmedBody,
-    paperTheme: paperTheme || 'dreamy',
-    universeOrigin: universeOrigin || 'kidult',
+    messageBody: trimmedBody,
+    paperTheme: safePaperTheme,
+    universeOrigin: normalizedOrigin,
+    deliveryStatus: 'sent',
+    replyToMessageId: cleanReplyId,
+    clientRequestId: stableClientReqId,
     read: false,
     readAt: null,
     deletedBySender: false,
@@ -4244,19 +4366,56 @@ export async function dbSendLetter({
   };
 
   const letterDocRef = doc(db, 'letters', letterId);
-  await setDoc(letterDocRef, payload);
 
-  // Update local cache
+  try {
+    await Promise.race([
+      setDoc(letterDocRef, payload),
+      new Promise((_, reject) =>
+        setTimeout(() => reject(Object.assign(new Error('Waktu pengiriman ke server habis.'), { code: 'deadline-exceeded' })), 15000)
+      )
+    ]);
+  } catch (writeErr) {
+    // Idempotent recovery: check whether the deterministic letter already reached Firestore on an earlier attempt
+    try {
+      const existingSnap = await getDoc(letterDocRef);
+      if (existingSnap.exists()) {
+        const existingData = normalizeLetterRecord(existingSnap.data());
+        if (existingData && existingData.senderUid === currentUser.uid && existingData.recipientUid === targetConfig.uid) {
+          return existingData;
+        }
+      }
+    } catch (_) {
+      // Ignore verification read failure and surface clean write error below
+    }
+
+    const code = writeErr?.code || '';
+    if (code === 'permission-denied') {
+      throw new Error('Pengiriman ditolak oleh aturan keamanan server. Pastikan akunmu aktif dan penerima sesuai.');
+    }
+    if (code === 'unavailable' || code === 'deadline-exceeded' || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+      throw new Error('Jaringan sedang tidak stabil saat mengirim surat. Draft suratmu masih aman—silakan coba kirim ulang.');
+    }
+    throw writeErr;
+  }
+
+  const normalizedSent = normalizeLetterRecord(payload);
+
+  // Update local cache ONLY after Firestore write succeeds
   try {
     const cacheKey = `olu_letters_${currentUser.uid}`;
     const cached = JSON.parse(localStorage.getItem(cacheKey) || '[]');
-    if (!cached.some(l => l.id === payload.id)) {
-      cached.unshift(payload);
+    if (!cached.some(l => l.id === normalizedSent.id)) {
+      cached.unshift(normalizedSent);
     }
     localStorage.setItem(cacheKey, JSON.stringify(cached.slice(0, 100)));
   } catch (_) { }
 
-  return payload;
+  return normalizedSent;
+}
+
+function isAuthorizedLetterParticipant(letter, uid) {
+  if (!letter || !uid) return false;
+  return letter.senderUid === uid || letter.recipientUid === uid;
 }
 
 /**
@@ -4264,6 +4423,10 @@ export async function dbSendLetter({
  */
 export async function dbFetchLetters(authUser) {
   if (!authUser || !authUser.uid || !db) return [];
+  if (auth?.currentUser?.uid && authUser.uid !== auth.currentUser.uid) {
+    console.warn('[KotakPos] Rejected unauthorized fetch attempt for another UID.');
+    return [];
+  }
 
   try {
     const colRef = collection(db, 'letters');
@@ -4273,12 +4436,22 @@ export async function dbFetchLetters(authUser) {
     ]);
 
     const map = new Map();
-    recSnap.forEach(d => map.set(d.id, d.data()));
-    sentSnap.forEach(d => map.set(d.id, d.data()));
+    recSnap.forEach(d => {
+      const normalized = normalizeLetterRecord(d.data());
+      if (isAuthorizedLetterParticipant(normalized, authUser.uid)) {
+        map.set(d.id, normalized);
+      }
+    });
+    sentSnap.forEach(d => {
+      const normalized = normalizeLetterRecord(d.data());
+      if (isAuthorizedLetterParticipant(normalized, authUser.uid)) {
+        map.set(d.id, normalized);
+      }
+    });
 
     const list = Array.from(map.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
-    // Cache locally
+    // Cache locally strictly per authenticated UID
     try {
       localStorage.setItem(`olu_letters_${authUser.uid}`, JSON.stringify(list.slice(0, 100)));
     } catch (_) { }
@@ -4286,10 +4459,15 @@ export async function dbFetchLetters(authUser) {
     return list;
   } catch (err) {
     console.warn('Notice fetching letters from Firestore:', err);
-    // Return cache if network failed
+    if (err?.code === 'permission-denied') {
+      return [];
+    }
+    // Return cache only if offline/transient error
     try {
       const cached = JSON.parse(localStorage.getItem(`olu_letters_${authUser.uid}`) || '[]');
-      return cached;
+      return Array.isArray(cached)
+        ? cached.map(normalizeLetterRecord).filter(l => isAuthorizedLetterParticipant(l, authUser.uid))
+        : [];
     } catch (_) {
       return [];
     }
@@ -4303,17 +4481,30 @@ export function dbSubscribeLetters(authUser, onUpdate, onError) {
   if (!authUser || !authUser.uid || !db) {
     return () => { };
   }
+  if (auth?.currentUser?.uid && authUser.uid !== auth.currentUser.uid) {
+    console.warn('[KotakPos] Rejected unauthorized realtime subscription for another UID.');
+    if (typeof onError === 'function') {
+      onError(new Error('Unauthorized mailbox subscription'));
+    }
+    return () => { };
+  }
 
   const colRef = collection(db, 'letters');
   const qRec = query(colRef, where('recipientUid', '==', authUser.uid));
   const qSent = query(colRef, where('senderUid', '==', authUser.uid));
 
-  let recItems = new Map();
-  let sentItems = new Map();
+  const recItems = new Map();
+  const sentItems = new Map();
+  let recSettled = false;
+  let sentSettled = false;
 
   function notify() {
+    if (!recSettled || !sentSettled) return;
     const merged = new Map([...recItems, ...sentItems]);
-    const list = Array.from(merged.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    const list = Array.from(merged.values())
+      .map(normalizeLetterRecord)
+      .filter(l => isAuthorizedLetterParticipant(l, authUser.uid))
+      .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     try {
       localStorage.setItem(`olu_letters_${authUser.uid}`, JSON.stringify(list.slice(0, 100)));
     } catch (_) { }
@@ -4323,18 +4514,22 @@ export function dbSubscribeLetters(authUser, onUpdate, onError) {
   const unsubRec = onSnapshot(qRec, (snap) => {
     recItems.clear();
     snap.forEach(d => recItems.set(d.id, d.data()));
+    recSettled = true;
     notify();
   }, (err) => {
     console.warn('Notice in letters recipient subscription:', err);
+    recSettled = true;
     if (typeof onError === 'function') onError(err);
   });
 
   const unsubSent = onSnapshot(qSent, (snap) => {
     sentItems.clear();
     snap.forEach(d => sentItems.set(d.id, d.data()));
+    sentSettled = true;
     notify();
   }, (err) => {
     console.warn('Notice in letters sent subscription:', err);
+    sentSettled = true;
     if (typeof onError === 'function') onError(err);
   });
 
@@ -4349,13 +4544,18 @@ export function dbSubscribeLetters(authUser, onUpdate, onError) {
  */
 export async function dbMarkLetterRead(letterId, authUser) {
   if (!authUser || !authUser.uid || !db || !letterId) return;
+  if (auth?.currentUser?.uid && authUser.uid !== auth.currentUser.uid) {
+    throw new Error('Akses ditolak: hanya penerima sah yang dapat menandai surat telah dibaca.');
+  }
 
   const docRef = doc(db, 'letters', letterId);
+  const now = Date.now();
   try {
     await updateDoc(docRef, {
       read: true,
-      readAt: Date.now(),
-      updatedAt: Date.now()
+      readAt: now,
+      deliveryStatus: 'read',
+      updatedAt: now
     });
 
     // Update local cache
@@ -4365,12 +4565,15 @@ export async function dbMarkLetterRead(letterId, authUser) {
       const idx = cached.findIndex(l => l.id === letterId);
       if (idx !== -1) {
         cached[idx].read = true;
-        cached[idx].readAt = Date.now();
+        cached[idx].readAt = now;
+        cached[idx].deliveryStatus = 'read';
+        cached[idx].updatedAt = now;
         localStorage.setItem(cacheKey, JSON.stringify(cached));
       }
     } catch (_) { }
   } catch (err) {
     console.warn('Notice marking letter as read:', err);
+    throw err;
   }
 }
 

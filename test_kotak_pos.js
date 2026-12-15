@@ -299,6 +299,7 @@ async function runTests() {
   console.log('\n================================================================');
   console.log(`HASIL AKHIR: ${passed}/${total} PENGUJIAN BERHASIL (100%)`);
   console.log('================================================================');
+  process.exit(0);
 }
 
 runTests().catch(err => {

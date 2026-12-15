@@ -283,26 +283,31 @@ export async function ensureUniversesController() {
             ctrl.openStarMessages(originUniverse, charFallback);
           }
         },
-        onNavigateKotakPos: async (originUniverse, explicitChar = null, initialTab = 'inbox') => {
+        onNavigateKotakPos: async (originUniverse, explicitChar = null, initialTab = 'inbox', prefillOptions = null) => {
           const ctrl = await ensureKotakPosController();
           if (ctrl && typeof ctrl.openKotakPos === 'function') {
-            let charFallback = explicitChar || activeCharacterKey;
-            if (originUniverse === 'us_again' || originUniverse === 'usagain' || originUniverse === 'ela') {
-              charFallback = explicitChar || (activeCharacterKey === 'ela' ? activeCharacterKey : 'ela');
-            } else if (originUniverse === 'pinwheel' || originUniverse === 'abil') {
-              charFallback = explicitChar || (activeCharacterKey === 'abil' || activeCharacterKey === 'syma' ? activeCharacterKey : 'abil');
-            } else if (originUniverse === 'yawn' || originUniverse === 'akhira') {
-              charFallback = explicitChar || (activeCharacterKey === 'akhira' ? activeCharacterKey : 'akhira');
-            } else if (originUniverse === 'shadow') {
-              charFallback = explicitChar || (activeCharacterKey === 'lele' ? activeCharacterKey : 'lele');
-            } else if (originUniverse === 'to_you' || originUniverse === 'toyou') {
-              charFallback = explicitChar || (activeCharacterKey === 'lala' ? activeCharacterKey : 'lala');
-            } else if (originUniverse === 'ash' || originUniverse === 'ruben') {
-              charFallback = activeCharacterKey || explicitChar || 'ruben';
-            } else if (originUniverse === 'hot' || originUniverse === 'royan') {
-              charFallback = explicitChar || (activeCharacterKey === 'royan' ? activeCharacterKey : 'royan');
+            const verifiedAuthChar = auth?.currentUser ? getVerifiedCharacterKey(auth.currentUser) : null;
+            let charFallback = verifiedAuthChar || activeCharacterKey || explicitChar;
+            if (!charFallback) {
+              if (originUniverse === 'us_again' || originUniverse === 'usagain' || originUniverse === 'ela') {
+                charFallback = 'ela';
+              } else if (originUniverse === 'pinwheel' || originUniverse === 'abil' || originUniverse === 'syma') {
+                charFallback = 'abil';
+              } else if (originUniverse === 'yawn' || originUniverse === 'akhira') {
+                charFallback = 'akhira';
+              } else if (originUniverse === 'shadow') {
+                charFallback = 'lele';
+              } else if (originUniverse === 'to_you' || originUniverse === 'toyou') {
+                charFallback = 'lala';
+              } else if (originUniverse === 'ash' || originUniverse === 'ruben') {
+                charFallback = 'ruben';
+              } else if (originUniverse === 'hot' || originUniverse === 'royan') {
+                charFallback = 'royan';
+              } else {
+                charFallback = 'nyanya';
+              }
             }
-            ctrl.openKotakPos(originUniverse, charFallback, initialTab || 'inbox');
+            ctrl.openKotakPos(originUniverse, charFallback, initialTab || 'inbox', prefillOptions || null);
           }
         },
         onNavigateShadowGazebo: async () => {
@@ -575,6 +580,9 @@ export async function ensureKotakPosController() {
   }
   return controllerPromises.kotakPos;
 }
+if (typeof window !== 'undefined') {
+  window.ensureKotakPosController = ensureKotakPosController;
+}
 
 export async function ensureShadowGazeboController() {
   if (window.shadowGazeboController) return window.shadowGazeboController;
@@ -829,11 +837,17 @@ function initAuthObserver() {
         await logoutFirebase();
         currentAuthenticatedUser = null;
         activeCharacterKey = null;
+        if (window.kotakPosController?.syncKotakPosActiveCharacter) {
+          window.kotakPosController.syncKotakPosActiveCharacter(null, null);
+        }
         lockdownPrivateUniverse();
         hideInitialLoader();
         return;
       }
     } else if (!isPreviewingUniverses) {
+      if (window.kotakPosController?.syncKotakPosActiveCharacter) {
+        window.kotakPosController.syncKotakPosActiveCharacter(null, null);
+      }
       // If signed out, ensure private universe view is locked down
       lockdownPrivateUniverse();
     }

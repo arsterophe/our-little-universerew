@@ -7,6 +7,7 @@
  */
 
 import {
+  auth,
   dbSubscribeStarMessages,
   dbSubscribeLetters,
   dbFetchLetters,
@@ -756,7 +757,12 @@ export function initUsAgainWorld(options = {}) {
       try { usagainMailboxUnsub(); } catch (_) { }
       usagainMailboxUnsub = null;
     }
-    const targetUid = uid || activeUser?.uid || ELA_CANONICAL_UID;
+    const resolvedUid = auth?.currentUser?.uid || uid || activeUser?.uid || null;
+    if (!auth?.currentUser?.uid || resolvedUid !== ELA_CANONICAL_UID) {
+      updateMailboxUnreadBadge(0);
+      return;
+    }
+    const targetUid = ELA_CANONICAL_UID;
     try {
       usagainMailboxUnsub = dbSubscribeLetters({ uid: targetUid }, (letters) => {
         const unread = (letters || []).filter(l => l.recipientUid === targetUid && !l.read && !l.deletedByRecipient).length;
@@ -773,7 +779,7 @@ export function initUsAgainWorld(options = {}) {
     }
   }
 
-  function openElaMailbox(e, initialTab = 'inbox') {
+  function openElaMailbox(e, initialTab = 'inbox', prefillOptions = null) {
     if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
     playNote(523.25, 0.4, 'sine', 0.12);
     if (onTriggerSparkle) {
@@ -788,15 +794,19 @@ export function initUsAgainWorld(options = {}) {
     }
 
     if (typeof onNavigateKotakPos === 'function') {
-      onNavigateKotakPos('us_again', 'ela', initialTab || 'inbox');
+      if (!prefillOptions) {
+        onNavigateKotakPos('us_again', 'ela', initialTab || 'inbox');
+      } else {
+        onNavigateKotakPos('us_again', 'ela', initialTab || 'inbox', prefillOptions);
+      }
     } else if (typeof onOpenKotakPos === 'function') {
-      onOpenKotakPos(initialTab || 'inbox');
+      onOpenKotakPos(initialTab || 'inbox', prefillOptions);
     } else if (typeof window.kotakPosController?.openKotakPos === 'function') {
-      window.kotakPosController.openKotakPos('us_again', 'ela', initialTab || 'inbox');
+      window.kotakPosController.openKotakPos('us_again', 'ela', initialTab || 'inbox', prefillOptions);
     } else if (typeof window.ensureKotakPosController === 'function') {
       window.ensureKotakPosController().then(ctrl => {
         if (ctrl && typeof ctrl.openKotakPos === 'function') {
-          ctrl.openKotakPos('us_again', 'ela', initialTab || 'inbox');
+          ctrl.openKotakPos('us_again', 'ela', initialTab || 'inbox', prefillOptions);
         }
       });
     } else {
@@ -853,20 +863,12 @@ export function initUsAgainWorld(options = {}) {
       form.addEventListener('submit', (e) => {
         e.preventDefault();
         const text = inputMsg?.value?.trim();
-        if (!text) return;
-        const newLetter = {
-          sender: 'Ela',
-          body: text,
-          date: new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
-        };
-        try {
-          const letters = JSON.parse(localStorage.getItem(getScopedKey('mailbox_letters')) || '[]');
-          letters.unshift(newLetter);
-          localStorage.setItem(getScopedKey('mailbox_letters'), JSON.stringify(letters.slice(0, 15)));
-          if (inputMsg) inputMsg.value = '';
-          renderLetters();
-          if (onShowToast) onShowToast('✉️ Catatan doa tersimpan aman di Kotak Pos Suaka!');
-        } catch (_) { }
+        if (!text) {
+          if (onShowToast) onShowToast('⚠️ Tuliskan isi surat sebelum melanjutkan.');
+          return;
+        }
+        if (inputMsg) inputMsg.value = '';
+        openElaMailbox(e, 'compose', { recipientCharacter: 'ela', body: text });
       });
     }
   }

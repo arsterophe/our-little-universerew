@@ -677,7 +677,10 @@ service cloud.firestore {
                'recipientUid', 'recipientCharacter', 'recipientName', 'recipientAvatar',
                'title', 'body', 'paperTheme', 'universeOrigin',
                'read', 'readAt', 'deletedBySender', 'deletedByRecipient',
-               'createdAt', 'updatedAt'
+               'createdAt', 'updatedAt',
+               'messageId', 'senderUserId', 'senderUniverseId',
+               'recipientUserId', 'recipientUniverseId', 'subject', 'messageBody',
+               'deliveryStatus', 'replyToMessageId', 'clientRequestId'
              ]) &&
              hasRequiredFields([
                'id', 'senderUid', 'senderCharacter',
@@ -704,17 +707,27 @@ service cloud.firestore {
              data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
              data.body is string && data.body.size() >= 1 && data.body.size() <= 4000 &&
              (!('paperTheme' in data) || (data.paperTheme is string && data.paperTheme.size() <= 50)) &&
-             (!('universeOrigin' in data) || (data.universeOrigin is string && data.universeOrigin in ['kidult', 'to_you', 'toyou', 'shadow', 'pinwheel', 'yawn', 'ash', 'usagain', 'us_again', 'hot'])) &&
-             (data.createdAt is number || data.createdAt is string) &&
-             (!('updatedAt' in data) || (data.updatedAt is number || data.updatedAt is string)) &&
+             (!('universeOrigin' in data) || (data.universeOrigin is string && data.universeOrigin in ['kidult', 'to_you', 'toyou', 'shadow', 'pinwheel', 'abil', 'yawn', 'ash', 'usagain', 'us_again', 'hot'])) &&
+             (data.createdAt is number || (data.createdAt is string && data.createdAt.size() <= 100)) &&
+             (!('updatedAt' in data) || (data.updatedAt is number || (data.updatedAt is string && data.updatedAt.size() <= 100))) &&
              (!('senderName' in data) || (data.senderName is string && data.senderName.size() <= 100)) &&
              (!('recipientName' in data) || (data.recipientName is string && data.recipientName.size() <= 100)) &&
              (!('senderAvatar' in data) || (data.senderAvatar is string && data.senderAvatar.size() <= 500)) &&
              (!('recipientAvatar' in data) || (data.recipientAvatar is string && data.recipientAvatar.size() <= 500)) &&
-             (!('read' in data) || data.read is bool) &&
+             (!('read' in data) || data.read == false) &&
              (!('readAt' in data) || data.readAt is number || data.readAt == null) &&
-             (!('deletedBySender' in data) || data.deletedBySender is bool) &&
-             (!('deletedByRecipient' in data) || data.deletedByRecipient is bool);
+             (!('deletedBySender' in data) || data.deletedBySender == false) &&
+             (!('deletedByRecipient' in data) || data.deletedByRecipient == false) &&
+             (!('messageId' in data) || (data.messageId is string && data.messageId == data.id)) &&
+             (!('senderUserId' in data) || (data.senderUserId is string && data.senderUserId == data.senderUid)) &&
+             (!('recipientUserId' in data) || (data.recipientUserId is string && data.recipientUserId == data.recipientUid)) &&
+             (!('senderUniverseId' in data) || (data.senderUniverseId is string && isValidCharacterUniverseMapping(data.senderCharacter, data.senderUniverseId))) &&
+             (!('recipientUniverseId' in data) || (data.recipientUniverseId is string && isValidCharacterUniverseMapping(data.recipientCharacter, data.recipientUniverseId))) &&
+             (!('subject' in data) || (data.subject is string && data.subject == data.title)) &&
+             (!('messageBody' in data) || (data.messageBody is string && data.messageBody == data.body)) &&
+             (!('deliveryStatus' in data) || (data.deliveryStatus is string && data.deliveryStatus in ['sent', 'delivered'])) &&
+             (!('replyToMessageId' in data) || data.replyToMessageId == null || (data.replyToMessageId is string && data.replyToMessageId.size() > 0 && data.replyToMessageId.size() <= 100)) &&
+             (!('clientRequestId' in data) || data.clientRequestId == null || (data.clientRequestId is string && data.clientRequestId.size() > 0 && data.clientRequestId.size() <= 120));
     }
 
     // --- 13 & 14. Universal Art Gallery Validation ---
@@ -1104,10 +1117,17 @@ service cloud.firestore {
 
     // 12. Kotak Pos / Letters (letters)
     match /letters/{letterId} {
-      allow read: if isAuthenticated() &&
+      allow get: if isAuthenticated() &&
+                    isUniverseMember() &&
+                    (
+                      resource == null ||
+                      resource.data.senderUid == request.auth.uid ||
+                      resource.data.recipientUid == request.auth.uid
+                    );
+
+      allow list: if isAuthenticated() &&
                      isUniverseMember() &&
                      (
-                       resource == null ||
                        resource.data.senderUid == request.auth.uid ||
                        resource.data.recipientUid == request.auth.uid
                      );
@@ -1121,35 +1141,36 @@ service cloud.firestore {
       allow update: if isAuthenticated() &&
                        isUniverseMember() &&
                        (resource.data.senderUid == request.auth.uid || resource.data.recipientUid == request.auth.uid) &&
-                       request.resource.data.id == resource.data.id &&
-                       request.resource.data.senderUid == resource.data.senderUid &&
-                       (request.resource.data.senderCharacter == resource.data.senderCharacter || (request.resource.data.senderCharacter in ['abil', 'syma'] && resource.data.senderCharacter in ['abil', 'syma'])) &&
-                       request.resource.data.recipientUid == resource.data.recipientUid &&
-                       (request.resource.data.recipientCharacter == resource.data.recipientCharacter || (request.resource.data.recipientCharacter in ['abil', 'syma'] && resource.data.recipientCharacter in ['abil', 'syma'])) &&
-                       request.resource.data.title == resource.data.title &&
-                       request.resource.data.body == resource.data.body &&
-                       request.resource.data.createdAt == resource.data.createdAt &&
                        request.resource.data.keys().hasOnly([
                          'id', 'senderUid', 'senderCharacter', 'senderName', 'senderAvatar',
                          'recipientUid', 'recipientCharacter', 'recipientName', 'recipientAvatar',
                          'title', 'body', 'paperTheme', 'universeOrigin',
                          'read', 'readAt', 'deletedBySender', 'deletedByRecipient',
-                         'createdAt', 'updatedAt'
+                         'createdAt', 'updatedAt',
+                         'messageId', 'senderUserId', 'senderUniverseId',
+                         'recipientUserId', 'recipientUniverseId', 'subject', 'messageBody',
+                         'deliveryStatus', 'replyToMessageId', 'clientRequestId'
                        ]) &&
-                       // If sender is updating, they cannot toggle read/readAt or deletedByRecipient
-                       // If recipient is updating, they cannot toggle deletedBySender
+                       request.resource.data.diff(resource.data).removedKeys().size() == 0 &&
+                       (!('updatedAt' in request.resource.data) || request.resource.data.updatedAt is number || (request.resource.data.updatedAt is string && request.resource.data.updatedAt.size() <= 100)) &&
                        (
-                         (request.auth.uid == resource.data.senderUid &&
-                          (!('read' in request.resource.data) || request.resource.data.read == resource.data.read) &&
-                          (!('deletedByRecipient' in request.resource.data) || request.resource.data.deletedByRecipient == resource.data.deletedByRecipient))
+                         (
+                           request.auth.uid == resource.data.senderUid &&
+                           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deletedBySender', 'updatedAt']) &&
+                           (!('deletedBySender' in request.resource.data) || request.resource.data.deletedBySender is bool)
+                         )
                          ||
-                         (request.auth.uid == resource.data.recipientUid &&
-                          (!('deletedBySender' in request.resource.data) || request.resource.data.deletedBySender == resource.data.deletedBySender))
+                         (
+                           request.auth.uid == resource.data.recipientUid &&
+                           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'readAt', 'deliveryStatus', 'deletedByRecipient', 'updatedAt']) &&
+                           (!('read' in request.resource.data) || request.resource.data.read is bool) &&
+                           (!('readAt' in request.resource.data) || request.resource.data.readAt is number || request.resource.data.readAt == null) &&
+                           (!('deliveryStatus' in request.resource.data) || request.resource.data.deliveryStatus in ['delivered', 'read']) &&
+                           (!('deletedByRecipient' in request.resource.data) || request.resource.data.deletedByRecipient is bool)
+                         )
                        );
 
-      allow delete: if isAuthenticated() &&
-                       isUniverseMember() &&
-                       (resource.data.senderUid == request.auth.uid || resource.data.recipientUid == request.auth.uid);
+      allow delete: if false;
     }
 
     // 13. Universal Art Gallery & Artworks (artworks)
@@ -1255,6 +1276,11 @@ service cloud.firestore {
       allow create, update, delete: if isAuthenticated() &&
                                       isCharacterUser('lele') &&
                                       request.auth.uid == '1ArxphLQpAOoOIvH9BKYw0ebD1e2';
+    }
+
+    // Default deny for any unmatched collection
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

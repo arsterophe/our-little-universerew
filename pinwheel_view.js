@@ -1152,16 +1152,21 @@ export function initPinwheelWorld(options = {}) {
       try { mailboxUnsub(); } catch (_) { }
       mailboxUnsub = null;
     }
-    const targetUser = { uid: uid || currentActiveUid || SYMA_CANONICAL_UID };
+    const resolvedUid = auth?.currentUser?.uid || uid || currentActiveUid || null;
+    if (!resolvedUid || resolvedUid !== SYMA_CANONICAL_UID) {
+      updateMailboxUnreadBadge(0);
+      return;
+    }
+    const targetUser = { uid: resolvedUid };
     try {
       mailboxUnsub = dbSubscribeLetters(targetUser, (letters) => {
-        const incoming = (letters || []).filter(l => l.recipientUid === targetUser.uid);
+        const incoming = (letters || []).filter(l => l.recipientUid === targetUser.uid && !l.deletedByRecipient);
         const unread = incoming.filter(l => !l.read).length;
         updateMailboxUnreadBadge(unread);
       }, (err) => {
         console.warn('PINWHEEL mailbox unread subscription notice:', err);
         dbFetchLetters(targetUser).then(letters => {
-          const incoming = (letters || []).filter(l => l.recipientUid === targetUser.uid);
+          const incoming = (letters || []).filter(l => l.recipientUid === targetUser.uid && !l.deletedByRecipient);
           const unread = incoming.filter(l => !l.read).length;
           updateMailboxUnreadBadge(unread);
         }).catch(() => { });

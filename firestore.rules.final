@@ -61,22 +61,6 @@ service cloud.firestore {
     function isCharacterUser(charKey) {
       return isAuthenticated() &&
              (
-               (
-                 ('email' in request.auth.token) &&
-                 request.auth.token.email is string &&
-                 ('email_verified' in request.auth.token) &&
-                 request.auth.token.email_verified == true &&
-                 (
-                   (charKey == 'nyanya' && request.auth.token.email == 'nyanya@ourlittleuniverse.com') ||
-                   (charKey == 'lala' && request.auth.token.email == 'lala@ourlittleuniverse.com') ||
-                   (charKey == 'lele' && request.auth.token.email == 'lele@ourlittleuniverse.com') ||
-                   ((charKey == 'abil' || charKey == 'syma') && (request.auth.token.email == 'abil@ourlittleuniverse.com' || request.auth.token.email == 'syma@ourlittleuniverse.com')) ||
-                   (charKey == 'akhira' && request.auth.token.email == 'akhira@ourlittleuniverse.com') ||
-                   (charKey == 'ela' && request.auth.token.email == 'ela@ourlittleuniverse.com') ||
-                   (charKey == 'ruben' && request.auth.token.email == 'ruben@ourlittleuniverse.com') ||
-                   (charKey == 'royan' && request.auth.token.email == 'royan@ourlittleuniverse.com')
-                 )
-               ) ||
                (charKey == 'nyanya' && request.auth.uid == '1uwba7MrGVU3xHu57VVLvztskrg2') ||
                (charKey == 'lala' && request.auth.uid == 'EqByKA8FXoTEt0OmIsSDPfnxMDB3') ||
                (charKey == 'lele' && request.auth.uid == '1ArxphLQpAOoOIvH9BKYw0ebD1e2') ||
@@ -84,21 +68,50 @@ service cloud.firestore {
                (charKey == 'akhira' && request.auth.uid == 'MT14ZHATNqe90frAeQ74QFk4iXs2') ||
                (charKey == 'ela' && request.auth.uid == 'plxSNowjCkOMfUQMAwnZzQPR9Xr1') ||
                (charKey == 'ruben' && request.auth.uid == '9PMychPZ4rZ4PBCtZB9GiASttc52') ||
-               (charKey == 'royan' && request.auth.uid == 'swBN9XodDWRuHE5YbYmeoytrcAx2')
+               (charKey == 'royan' && request.auth.uid == 'swBN9XodDWRuHE5YbYmeoytrcAx2') ||
+               (('email' in request.auth.token) && (
+                 (charKey == 'nyanya' && request.auth.token.email == 'nyanya@ourlittleuniverse.com') ||
+                 (charKey == 'lala' && request.auth.token.email == 'lala@ourlittleuniverse.com') ||
+                 (charKey == 'lele' && request.auth.token.email == 'lele@ourlittleuniverse.com') ||
+                 ((charKey == 'abil' || charKey == 'syma') && (request.auth.token.email == 'abil@ourlittleuniverse.com' || request.auth.token.email == 'syma@ourlittleuniverse.com')) ||
+                 (charKey == 'akhira' && request.auth.token.email == 'akhira@ourlittleuniverse.com') ||
+                 (charKey == 'ela' && request.auth.token.email == 'ela@ourlittleuniverse.com') ||
+                 (charKey == 'ruben' && request.auth.token.email == 'ruben@ourlittleuniverse.com') ||
+                 (charKey == 'royan' && request.auth.token.email == 'royan@ourlittleuniverse.com')
+               ))
              );
     }
 
     // Checks if the authenticated user is any one of the 8 verified canonical characters
     function isUniverseMember() {
-      return isCharacterUser('nyanya') ||
-             isCharacterUser('lala') ||
-             isCharacterUser('lele') ||
-             isCharacterUser('abil') ||
-             isCharacterUser('syma') ||
-             isCharacterUser('akhira') ||
-             isCharacterUser('ela') ||
-             isCharacterUser('ruben') ||
-             isCharacterUser('royan');
+      return isAuthenticated() &&
+             (
+               request.auth.uid in [
+                 '1uwba7MrGVU3xHu57VVLvztskrg2',
+                 'EqByKA8FXoTEt0OmIsSDPfnxMDB3',
+                 '1ArxphLQpAOoOIvH9BKYw0ebD1e2',
+                 'Euc0JLt3kWMveUEIjBwXHfOfvQD3',
+                 'MT14ZHATNqe90frAeQ74QFk4iXs2',
+                 'plxSNowjCkOMfUQMAwnZzQPR9Xr1',
+                 '9PMychPZ4rZ4PBCtZB9GiASttc52',
+                 'swBN9XodDWRuHE5YbYmeoytrcAx2'
+               ] ||
+               (
+                 ('email' in request.auth.token) &&
+                 request.auth.token.email is string &&
+                 request.auth.token.email in [
+                   'nyanya@ourlittleuniverse.com',
+                   'lala@ourlittleuniverse.com',
+                   'lele@ourlittleuniverse.com',
+                   'abil@ourlittleuniverse.com',
+                   'syma@ourlittleuniverse.com',
+                   'akhira@ourlittleuniverse.com',
+                   'ela@ourlittleuniverse.com',
+                   'ruben@ourlittleuniverse.com',
+                   'royan@ourlittleuniverse.com'
+                 ]
+               )
+             );
     }
 
     // Role kanonikal yang sah per karakter
@@ -189,49 +202,66 @@ service cloud.firestore {
              ((charKey in request.resource.data.responses) && request.resource.data.responses[charKey] == resource.data.responses[charKey]);
     }
 
-    // Ensures all characters OTHER than the responding character remain strictly unchanged
-    function otherResponsesMatch(updatedChar) {
-      return (updatedChar == 'nyanya' || responseMatchesChar('nyanya')) &&
-             (updatedChar == 'lala' || responseMatchesChar('lala')) &&
-             (updatedChar == 'lele' || responseMatchesChar('lele')) &&
-             (updatedChar == 'abil' || responseMatchesChar('abil')) &&
-             (updatedChar == 'syma' || responseMatchesChar('syma')) &&
-             (updatedChar == 'akhira' || responseMatchesChar('akhira')) &&
-             (updatedChar == 'ela' || responseMatchesChar('ela')) &&
-             (updatedChar == 'ruben' || responseMatchesChar('ruben')) &&
-             (updatedChar == 'royan' || responseMatchesChar('royan'));
+    // Resolves the canonical character key for the authenticated user
+    function getRespondingCharKey() {
+      return request.auth.uid == '1uwba7MrGVU3xHu57VVLvztskrg2' ? 'nyanya' :
+             request.auth.uid == 'EqByKA8FXoTEt0OmIsSDPfnxMDB3' ? 'lala' :
+             request.auth.uid == '1ArxphLQpAOoOIvH9BKYw0ebD1e2' ? 'lele' :
+             request.auth.uid == 'Euc0JLt3kWMveUEIjBwXHfOfvQD3' ? (('syma' in resource.data.responses && !('abil' in resource.data.responses)) ? 'syma' : 'abil') :
+             request.auth.uid == 'MT14ZHATNqe90frAeQ74QFk4iXs2' ? 'akhira' :
+             request.auth.uid == 'plxSNowjCkOMfUQMAwnZzQPR9Xr1' ? 'ela' :
+             request.auth.uid == '9PMychPZ4rZ4PBCtZB9GiASttc52' ? 'ruben' :
+             request.auth.uid == 'swBN9XodDWRuHE5YbYmeoytrcAx2' ? 'royan' :
+             (('email' in request.auth.token) ?
+               (request.auth.token.email == 'nyanya@ourlittleuniverse.com' ? 'nyanya' :
+                request.auth.token.email == 'lala@ourlittleuniverse.com' ? 'lala' :
+                request.auth.token.email == 'lele@ourlittleuniverse.com' ? 'lele' :
+                (request.auth.token.email in ['abil@ourlittleuniverse.com', 'syma@ourlittleuniverse.com']) ? (('syma' in resource.data.responses && !('abil' in resource.data.responses)) ? 'syma' : 'abil') :
+                request.auth.token.email == 'akhira@ourlittleuniverse.com' ? 'akhira' :
+                request.auth.token.email == 'ela@ourlittleuniverse.com' ? 'ela' :
+                request.auth.token.email == 'ruben@ourlittleuniverse.com' ? 'ruben' :
+                request.auth.token.email == 'royan@ourlittleuniverse.com' ? 'royan' : null) : null);
     }
 
     // Checks if a character is a participant or invited in the event
     function isEventParticipantOrInvited(charKey) {
-      return (('participants' in resource.data) && (charKey in resource.data.participants || (charKey in ['abil', 'syma'] && ('abil' in resource.data.participants || 'syma' in resource.data.participants)))) ||
-             (('invitedParticipants' in resource.data) && (charKey in resource.data.invitedParticipants || (charKey in ['abil', 'syma'] && ('abil' in resource.data.invitedParticipants || 'syma' in resource.data.invitedParticipants)))) ||
+      return (('participants' in resource.data) && (resource.data.participants.hasAny([charKey]) || (charKey in ['abil', 'syma'] && resource.data.participants.hasAny(['abil', 'syma'])))) ||
+             (('invitedParticipants' in resource.data) && (resource.data.invitedParticipants.hasAny([charKey]) || (charKey in ['abil', 'syma'] && resource.data.invitedParticipants.hasAny(['abil', 'syma'])))) ||
              (('responses' in resource.data) && (charKey in resource.data.responses || (charKey in ['abil', 'syma'] && ('abil' in resource.data.responses || 'syma' in resource.data.responses)))) ||
-             (('participantUids' in resource.data) && (request.auth.uid in resource.data.participantUids)) ||
-             (('invitedParticipantUids' in resource.data) && (request.auth.uid in resource.data.invitedParticipantUids));
-    }
-
-    // Validates that a single character is updating only their own response
-    function isSingleCharacterResponseUpdate(charKey) {
-      return isCharacterUser(charKey) &&
-             isEventParticipantOrInvited(charKey) &&
-             (charKey in request.resource.data.responses) &&
-             isValidParticipantResponseEntry(request.resource.data.responses[charKey]) &&
-             otherResponsesMatch(charKey);
+             (('participantUids' in resource.data) && resource.data.participantUids.hasAny([request.auth.uid])) ||
+             (('invitedParticipantUids' in resource.data) && resource.data.invitedParticipantUids.hasAny([request.auth.uid]));
     }
 
     // Checks that a specific character, if a designated participant or having a response, is accepted
+    // Note: abil and syma are recognized as equivalent aliases for Syma
     function isCharParticipantAccepted(c) {
-      return !(
-                (('participants' in request.resource.data) && (c in request.resource.data.participants)) ||
-                (('invitedParticipants' in request.resource.data) && (c in request.resource.data.invitedParticipants)) ||
-                (('responses' in request.resource.data) && (c in request.resource.data.responses))
-              ) ||
-              (
-                ('responses' in request.resource.data) &&
-                (c in request.resource.data.responses) &&
-                request.resource.data.responses[c].status == 'accepted'
-              );
+      return c in ['abil', 'syma'] ?
+        (
+          !(
+            (('participants' in request.resource.data) && request.resource.data.participants.hasAny(['abil', 'syma'])) ||
+            (('invitedParticipants' in request.resource.data) && request.resource.data.invitedParticipants.hasAny(['abil', 'syma'])) ||
+            (('responses' in request.resource.data) && (('abil' in request.resource.data.responses) || ('syma' in request.resource.data.responses)))
+          ) ||
+          (
+            ('responses' in request.resource.data) &&
+            (
+              (('abil' in request.resource.data.responses) && request.resource.data.responses['abil'].status == 'accepted') ||
+              (('syma' in request.resource.data.responses) && request.resource.data.responses['syma'].status == 'accepted')
+            )
+          )
+        ) :
+        (
+          !(
+            (('participants' in request.resource.data) && request.resource.data.participants.hasAny([c])) ||
+            (('invitedParticipants' in request.resource.data) && request.resource.data.invitedParticipants.hasAny([c])) ||
+            (('responses' in request.resource.data) && (c in request.resource.data.responses))
+          ) ||
+          (
+            ('responses' in request.resource.data) &&
+            (c in request.resource.data.responses) &&
+            request.resource.data.responses[c].status == 'accepted'
+          )
+        );
     }
 
     // Checks that all participants in request.resource.data.participants or request.resource.data.responses have status == 'accepted'
@@ -242,7 +272,6 @@ service cloud.firestore {
              isCharParticipantAccepted('lala') &&
              isCharParticipantAccepted('lele') &&
              isCharParticipantAccepted('abil') &&
-             isCharParticipantAccepted('syma') &&
              isCharParticipantAccepted('akhira') &&
              isCharParticipantAccepted('ela') &&
              isCharParticipantAccepted('ruben') &&
@@ -250,25 +279,22 @@ service cloud.firestore {
     }
 
     // Validates that status field is mandatory, cannot be deleted or set to invalid string
+    // Allows transition to confirmed only when all designated participants accepted
     function isValidMeetingStatusTransition() {
       return ('status' in request.resource.data) &&
              request.resource.data.status is string &&
-             (areAllMeetingParticipantsAccepted() ?
-               request.resource.data.status == 'confirmed' :
-               request.resource.data.status == 'pending');
+             request.resource.data.status in ['pending', 'confirmed'] &&
+             (request.resource.data.status != 'confirmed' || areAllMeetingParticipantsAccepted());
     }
 
-    // Verifies that a participant ONLY updates their own response entry
+    // Verifies that a participant ONLY updates their own response entry using efficient AST evaluation
     function isParticipantResponseOnlyUpdate() {
-      return isSingleCharacterResponseUpdate('nyanya') ||
-             isSingleCharacterResponseUpdate('lala') ||
-             isSingleCharacterResponseUpdate('lele') ||
-             isSingleCharacterResponseUpdate('abil') ||
-             isSingleCharacterResponseUpdate('syma') ||
-             isSingleCharacterResponseUpdate('akhira') ||
-             isSingleCharacterResponseUpdate('ela') ||
-             isSingleCharacterResponseUpdate('ruben') ||
-             isSingleCharacterResponseUpdate('royan');
+      let charKey = getRespondingCharKey();
+      return charKey != null &&
+             isEventParticipantOrInvited(charKey) &&
+             (charKey in request.resource.data.responses) &&
+             isValidParticipantResponseEntry(request.resource.data.responses[charKey]) &&
+             request.resource.data.responses.diff(resource.data.responses).affectedKeys().hasOnly([charKey]);
     }
 
     // Validates meeting response updates from non-proposer participants
@@ -431,20 +457,17 @@ service cloud.firestore {
     // --- 6 & 7. Messages & Conversations Validation ---
     function isAllowedConversation(convId) {
       return convId is string &&
-             (
-               convId == 'all_friends' ||
-               (isAuthenticated() && (
-                 (isCharacterUser('nyanya') && (convId in ['all_friends', 'abil_nyanya', 'nyanya_syma', 'akhira_nyanya', 'ela_nyanya', 'lala_nyanya', 'lele_nyanya', 'nyanya_royan', 'nyanya_ruben'] || convId.matches('.*nyanya.*'))) ||
-                 (isCharacterUser('lala') && (convId in ['all_friends', 'abil_lala', 'lala_syma', 'akhira_lala', 'ela_lala', 'lala_nyanya', 'lala_lele', 'lala_royan', 'lala_ruben'] || convId.matches('.*lala.*'))) ||
-                 (isCharacterUser('lele') && (convId in ['all_friends', 'abil_lele', 'lele_syma', 'akhira_lele', 'ela_lele', 'lala_lele', 'lele_nyanya', 'lele_royan', 'lele_ruben'] || convId.matches('.*lele.*'))) ||
-                 ((isCharacterUser('abil') || isCharacterUser('syma')) && (convId in ['all_friends', 'abil_akhira', 'abil_ela', 'abil_lala', 'abil_lele', 'abil_nyanya', 'abil_royan', 'abil_ruben', 'akhira_syma', 'ela_syma', 'lala_syma', 'lele_syma', 'nyanya_syma', 'royan_syma', 'ruben_syma'] || convId.matches('.*abil.*') || convId.matches('.*syma.*'))) ||
-                 (isCharacterUser('akhira') && (convId in ['all_friends', 'abil_akhira', 'akhira_syma', 'akhira_ela', 'akhira_lala', 'akhira_lele', 'akhira_nyanya', 'akhira_royan', 'akhira_ruben'] || convId.matches('.*akhira.*'))) ||
-                 (isCharacterUser('ela') && (convId in ['all_friends', 'abil_ela', 'ela_syma', 'akhira_ela', 'ela_lala', 'ela_lele', 'ela_nyanya', 'ela_royan', 'ela_ruben'] || convId.matches('.*ela.*'))) ||
-                 (isCharacterUser('ruben') && (convId in ['all_friends', 'abil_ruben', 'ruben_syma', 'akhira_ruben', 'ela_ruben', 'lala_ruben', 'lele_ruben', 'nyanya_ruben', 'royan_ruben'] || convId.matches('.*ruben.*'))) ||
-                 (isCharacterUser('royan') && (convId in ['all_friends', 'abil_royan', 'royan_syma', 'akhira_royan', 'ela_royan', 'lala_royan', 'lele_royan', 'nyanya_royan', 'royan_ruben'] || convId.matches('.*royan.*'))) ||
-                 convId.matches('.*' + request.auth.uid + '.*')
-               ))
-             );
+             convId in [
+               'all_friends',
+               'abil_akhira', 'abil_ela', 'abil_lala', 'abil_lele', 'abil_nyanya', 'abil_royan', 'abil_ruben',
+               'akhira_ela', 'akhira_lala', 'akhira_lele', 'akhira_nyanya', 'akhira_royan', 'akhira_ruben',
+               'ela_lala', 'ela_lele', 'ela_nyanya', 'ela_royan', 'ela_ruben',
+               'lala_lele', 'lala_nyanya', 'lala_royan', 'lala_ruben',
+               'lele_nyanya', 'lele_royan', 'lele_ruben',
+               'nyanya_royan', 'nyanya_ruben',
+               'royan_ruben',
+               'akhira_syma', 'ela_syma', 'lala_syma', 'lele_syma', 'nyanya_syma', 'royan_syma', 'ruben_syma'
+             ];
     }
 
     // Direct participant membership check on participants list
@@ -452,32 +475,23 @@ service cloud.firestore {
     function isDirectParticipant(participants) {
       return participants is list &&
              (
-               (isCharacterUser('nyanya') && 'nyanya' in participants) ||
-               (isCharacterUser('lala') && 'lala' in participants) ||
-               (isCharacterUser('lele') && 'lele' in participants) ||
-               ((isCharacterUser('abil') || isCharacterUser('syma')) && ('abil' in participants || 'syma' in participants)) ||
-               (isCharacterUser('akhira') && 'akhira' in participants) ||
-               (isCharacterUser('ela') && 'ela' in participants) ||
-               (isCharacterUser('ruben') && 'ruben' in participants) ||
-               (isCharacterUser('royan') && 'royan' in participants) ||
-               (request.auth.uid in participants)
+               (request.auth.uid in participants) ||
+               ('nyanya' in participants && isCharacterUser('nyanya')) ||
+               ('lala' in participants && isCharacterUser('lala')) ||
+               ('lele' in participants && isCharacterUser('lele')) ||
+               (('abil' in participants || 'syma' in participants) && (isCharacterUser('abil') || isCharacterUser('syma'))) ||
+               ('akhira' in participants && isCharacterUser('akhira')) ||
+               ('ela' in participants && isCharacterUser('ela')) ||
+               ('ruben' in participants && isCharacterUser('ruben')) ||
+               ('royan' in participants && isCharacterUser('royan'))
              );
     }
 
     function isMessageParticipant(data) {
-      return ('participants' in data) &&
-             data.participants is list &&
-             (
-               (isCharacterUser('nyanya') && 'nyanya' in data.participants) ||
-               (isCharacterUser('lala') && 'lala' in data.participants) ||
-               (isCharacterUser('lele') && 'lele' in data.participants) ||
-               ((isCharacterUser('abil') || isCharacterUser('syma')) && ('abil' in data.participants || 'syma' in data.participants)) ||
-               (isCharacterUser('akhira') && 'akhira' in data.participants) ||
-               (isCharacterUser('ela') && 'ela' in data.participants) ||
-               (isCharacterUser('ruben') && 'ruben' in data.participants) ||
-               (isCharacterUser('royan') && 'royan' in data.participants) ||
-               (request.auth.uid in data.participants)
-             );
+      return (('participants' in data) && isDirectParticipant(data.participants)) ||
+             (('senderUid' in data) && data.senderUid == request.auth.uid) ||
+             (('recipientUid' in data) && data.recipientUid == request.auth.uid) ||
+             (('lastSenderUid' in data) && data.lastSenderUid == request.auth.uid);
     }
 
     function isValidMessage(data) {
@@ -663,7 +677,10 @@ service cloud.firestore {
                'recipientUid', 'recipientCharacter', 'recipientName', 'recipientAvatar',
                'title', 'body', 'paperTheme', 'universeOrigin',
                'read', 'readAt', 'deletedBySender', 'deletedByRecipient',
-               'createdAt', 'updatedAt'
+               'createdAt', 'updatedAt',
+               'messageId', 'senderUserId', 'senderUniverseId',
+               'recipientUserId', 'recipientUniverseId', 'subject', 'messageBody',
+               'deliveryStatus', 'replyToMessageId', 'clientRequestId'
              ]) &&
              hasRequiredFields([
                'id', 'senderUid', 'senderCharacter',
@@ -690,17 +707,27 @@ service cloud.firestore {
              data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
              data.body is string && data.body.size() >= 1 && data.body.size() <= 4000 &&
              (!('paperTheme' in data) || (data.paperTheme is string && data.paperTheme.size() <= 50)) &&
-             (!('universeOrigin' in data) || (data.universeOrigin is string && data.universeOrigin in ['kidult', 'to_you', 'toyou', 'shadow', 'pinwheel', 'yawn', 'ash', 'usagain', 'us_again', 'hot'])) &&
-             (data.createdAt is number || data.createdAt is string) &&
-             (!('updatedAt' in data) || (data.updatedAt is number || data.updatedAt is string)) &&
+             (!('universeOrigin' in data) || (data.universeOrigin is string && data.universeOrigin in ['kidult', 'to_you', 'toyou', 'shadow', 'pinwheel', 'abil', 'yawn', 'ash', 'usagain', 'us_again', 'hot'])) &&
+             (data.createdAt is number || (data.createdAt is string && data.createdAt.size() <= 100)) &&
+             (!('updatedAt' in data) || (data.updatedAt is number || (data.updatedAt is string && data.updatedAt.size() <= 100))) &&
              (!('senderName' in data) || (data.senderName is string && data.senderName.size() <= 100)) &&
              (!('recipientName' in data) || (data.recipientName is string && data.recipientName.size() <= 100)) &&
              (!('senderAvatar' in data) || (data.senderAvatar is string && data.senderAvatar.size() <= 500)) &&
              (!('recipientAvatar' in data) || (data.recipientAvatar is string && data.recipientAvatar.size() <= 500)) &&
-             (!('read' in data) || data.read is bool) &&
+             (!('read' in data) || data.read == false) &&
              (!('readAt' in data) || data.readAt is number || data.readAt == null) &&
-             (!('deletedBySender' in data) || data.deletedBySender is bool) &&
-             (!('deletedByRecipient' in data) || data.deletedByRecipient is bool);
+             (!('deletedBySender' in data) || data.deletedBySender == false) &&
+             (!('deletedByRecipient' in data) || data.deletedByRecipient == false) &&
+             (!('messageId' in data) || (data.messageId is string && data.messageId == data.id)) &&
+             (!('senderUserId' in data) || (data.senderUserId is string && data.senderUserId == data.senderUid)) &&
+             (!('recipientUserId' in data) || (data.recipientUserId is string && data.recipientUserId == data.recipientUid)) &&
+             (!('senderUniverseId' in data) || (data.senderUniverseId is string && isValidCharacterUniverseMapping(data.senderCharacter, data.senderUniverseId))) &&
+             (!('recipientUniverseId' in data) || (data.recipientUniverseId is string && isValidCharacterUniverseMapping(data.recipientCharacter, data.recipientUniverseId))) &&
+             (!('subject' in data) || (data.subject is string && data.subject == data.title)) &&
+             (!('messageBody' in data) || (data.messageBody is string && data.messageBody == data.body)) &&
+             (!('deliveryStatus' in data) || (data.deliveryStatus is string && data.deliveryStatus in ['sent', 'delivered'])) &&
+             (!('replyToMessageId' in data) || data.replyToMessageId == null || (data.replyToMessageId is string && data.replyToMessageId.size() > 0 && data.replyToMessageId.size() <= 100)) &&
+             (!('clientRequestId' in data) || data.clientRequestId == null || (data.clientRequestId is string && data.clientRequestId.size() > 0 && data.clientRequestId.size() <= 120));
     }
 
     // --- 13 & 14. Universal Art Gallery Validation ---
@@ -933,7 +960,7 @@ service cloud.firestore {
                      isUniverseMember() &&
                      (
                        resource == null ||
-                       isAllowedConversation(resource.data.conversationId) ||
+                       resource.data.conversationId == 'all_friends' ||
                        isDirectParticipant(resource.data.participants) ||
                        isMessageParticipant(resource.data)
                      );
@@ -975,7 +1002,7 @@ service cloud.firestore {
                      isUniverseMember() &&
                      (
                        resource == null ||
-                       isAllowedConversation(conversationId) ||
+                       conversationId == 'all_friends' ||
                        isDirectParticipant(resource.data.participants) ||
                        isMessageParticipant(resource.data)
                      );
@@ -1050,7 +1077,8 @@ service cloud.firestore {
                      (
                        resource == null ||
                        resource.data.senderUid == request.auth.uid ||
-                       resource.data.recipientUid == request.auth.uid
+                       resource.data.recipientUid == request.auth.uid ||
+                       resource.data.category in ['warmth', 'wish', 'greeting']
                      );
 
       allow create: if isAuthenticated() &&
@@ -1089,10 +1117,17 @@ service cloud.firestore {
 
     // 12. Kotak Pos / Letters (letters)
     match /letters/{letterId} {
-      allow read: if isAuthenticated() &&
+      allow get: if isAuthenticated() &&
+                    isUniverseMember() &&
+                    (
+                      resource == null ||
+                      resource.data.senderUid == request.auth.uid ||
+                      resource.data.recipientUid == request.auth.uid
+                    );
+
+      allow list: if isAuthenticated() &&
                      isUniverseMember() &&
                      (
-                       resource == null ||
                        resource.data.senderUid == request.auth.uid ||
                        resource.data.recipientUid == request.auth.uid
                      );
@@ -1106,35 +1141,36 @@ service cloud.firestore {
       allow update: if isAuthenticated() &&
                        isUniverseMember() &&
                        (resource.data.senderUid == request.auth.uid || resource.data.recipientUid == request.auth.uid) &&
-                       request.resource.data.id == resource.data.id &&
-                       request.resource.data.senderUid == resource.data.senderUid &&
-                       (request.resource.data.senderCharacter == resource.data.senderCharacter || (request.resource.data.senderCharacter in ['abil', 'syma'] && resource.data.senderCharacter in ['abil', 'syma'])) &&
-                       request.resource.data.recipientUid == resource.data.recipientUid &&
-                       (request.resource.data.recipientCharacter == resource.data.recipientCharacter || (request.resource.data.recipientCharacter in ['abil', 'syma'] && resource.data.recipientCharacter in ['abil', 'syma'])) &&
-                       request.resource.data.title == resource.data.title &&
-                       request.resource.data.body == resource.data.body &&
-                       request.resource.data.createdAt == resource.data.createdAt &&
                        request.resource.data.keys().hasOnly([
                          'id', 'senderUid', 'senderCharacter', 'senderName', 'senderAvatar',
                          'recipientUid', 'recipientCharacter', 'recipientName', 'recipientAvatar',
                          'title', 'body', 'paperTheme', 'universeOrigin',
                          'read', 'readAt', 'deletedBySender', 'deletedByRecipient',
-                         'createdAt', 'updatedAt'
+                         'createdAt', 'updatedAt',
+                         'messageId', 'senderUserId', 'senderUniverseId',
+                         'recipientUserId', 'recipientUniverseId', 'subject', 'messageBody',
+                         'deliveryStatus', 'replyToMessageId', 'clientRequestId'
                        ]) &&
-                       // If sender is updating, they cannot toggle read/readAt or deletedByRecipient
-                       // If recipient is updating, they cannot toggle deletedBySender
+                       request.resource.data.diff(resource.data).removedKeys().size() == 0 &&
+                       (!('updatedAt' in request.resource.data) || request.resource.data.updatedAt is number || (request.resource.data.updatedAt is string && request.resource.data.updatedAt.size() <= 100)) &&
                        (
-                         (request.auth.uid == resource.data.senderUid &&
-                          (!('read' in request.resource.data) || request.resource.data.read == resource.data.read) &&
-                          (!('deletedByRecipient' in request.resource.data) || request.resource.data.deletedByRecipient == resource.data.deletedByRecipient))
+                         (
+                           request.auth.uid == resource.data.senderUid &&
+                           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deletedBySender', 'updatedAt']) &&
+                           (!('deletedBySender' in request.resource.data) || request.resource.data.deletedBySender is bool)
+                         )
                          ||
-                         (request.auth.uid == resource.data.recipientUid &&
-                          (!('deletedBySender' in request.resource.data) || request.resource.data.deletedBySender == resource.data.deletedBySender))
+                         (
+                           request.auth.uid == resource.data.recipientUid &&
+                           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'readAt', 'deliveryStatus', 'deletedByRecipient', 'updatedAt']) &&
+                           (!('read' in request.resource.data) || request.resource.data.read is bool) &&
+                           (!('readAt' in request.resource.data) || request.resource.data.readAt is number || request.resource.data.readAt == null) &&
+                           (!('deliveryStatus' in request.resource.data) || request.resource.data.deliveryStatus in ['delivered', 'read']) &&
+                           (!('deletedByRecipient' in request.resource.data) || request.resource.data.deletedByRecipient is bool)
+                         )
                        );
 
-      allow delete: if isAuthenticated() &&
-                       isUniverseMember() &&
-                       (resource.data.senderUid == request.auth.uid || resource.data.recipientUid == request.auth.uid);
+      allow delete: if false;
     }
 
     // 13. Universal Art Gallery & Artworks (artworks)
@@ -1218,9 +1254,31 @@ service cloud.firestore {
                        isValidOrbitNotification(request.resource.data);
     }
 
-    // ===============================================================
-    // Default Deny Rule for All Other Paths
-    // ===============================================================
+    // 16. Secret Birthday Project — The Author's Workshop & Scheduled Gift
+    // Official open time: 20 Jan 2027 00:00:00 WIB (Asia/Jakarta, UTC+7) = 2027-01-19 17:00:00 UTC
+    match /author_workshops/{workshopId} {
+      // Strictly isolated to authenticated Lele (The Author); Syma & others denied.
+      allow read, write: if isAuthenticated() &&
+                            isCharacterUser('lele') &&
+                            request.auth.uid == '1ArxphLQpAOoOIvH9BKYw0ebD1e2';
+    }
+
+    match /birthday_gifts/{giftId} {
+      // Lele (Author) may manage at any time; Syma may read ONLY at or after official server release time (never expires).
+      allow read: if isAuthenticated() && (
+                       (isCharacterUser('lele') && request.auth.uid == '1ArxphLQpAOoOIvH9BKYw0ebD1e2') ||
+                       (
+                         isCharacterUser('abil') &&
+                         request.auth.uid == 'Euc0JLt3kWMveUEIjBwXHfOfvQD3' &&
+                         request.time >= timestamp.date(2027, 1, 19) + duration.time(17, 0, 0)
+                       )
+                     );
+      allow create, update, delete: if isAuthenticated() &&
+                                      isCharacterUser('lele') &&
+                                      request.auth.uid == '1ArxphLQpAOoOIvH9BKYw0ebD1e2';
+    }
+
+    // Default deny for any unmatched collection
     match /{document=**} {
       allow read, write: if false;
     }

@@ -1,12 +1,16 @@
 // mailbox_view.js
-// KOTAK POS — DIGITAL LETTERS & MAILBOX SYSTEM
-// Shared across all 3 Universes: KIDULT, TO YOU, and SHADOW
+// KOTAK POS — DIGITAL LETTERS & PRIVATE MAILBOX SYSTEM
+// Shared across all 8 Universes: KIDULT, TO YOU, SHADOW, PINWHEEL, YAWN, US AGAIN, ASH, HOT
 
 import {
   auth,
   CANONICAL_CHARACTERS,
   identifyUserCharacter,
   getVerifiedCharacterKey,
+  normalizeMailboxCharacterKey,
+  getMailboxUniverseIdForCharacter,
+  normalizeMailboxUniverseId,
+  normalizeLetterRecord,
   LETTER_PAPER_THEMES,
   dbSendLetter,
   dbFetchLetters,
@@ -72,15 +76,98 @@ export function initKotakPosView({
   const btnSheetReply = document.getElementById('btn-sheet-reply');
 
   // State
-  let activeOriginUniverse = 'kidult'; // 'kidult' | 'to_you' | 'shadow'
+  let activeOriginUniverse = 'kidult';
   let activeUserCharKey = 'nyanya';
   let activeAuthUser = auth?.currentUser || null;
-  let currentTab = 'inbox'; // 'inbox' | 'compose' | 'sent'
+  let currentTab = 'inbox';
   let selectedRecipientChar = 'lala';
   let selectedPaperTheme = 'dreamy';
   let allLetters = [];
   let unsubscribeRealtime = null;
   let activeModalLetter = null;
+  let activeReplyContext = null; // { messageId, recipientCharacter, recipientName, originalTitle }
+  let isSendingLetter = false;
+  let pendingClientRequestId = null;
+
+  // Dynamic UI helpers (Reply Context Banner, Inline Error Alert, Refresh Button)
+  let replyBannerEl = document.getElementById('mailbox-reply-context-banner');
+  let composeErrorEl = document.getElementById('mailbox-compose-error-banner');
+  let btnRefreshInbox = document.getElementById('btn-mailbox-refresh');
+
+  function ensureDynamicControls() {
+    if (!replyBannerEl && panelCompose && inputTitle) {
+      const composeCard = panelCompose.querySelector('.mailbox-compose-card');
+      const titleGroup = inputTitle.closest('.compose-field-group');
+      if (composeCard && titleGroup) {
+        replyBannerEl = document.createElement('div');
+        replyBannerEl.id = 'mailbox-reply-context-banner';
+        replyBannerEl.style.cssText = 'display:none; align-items:center; justify-content:space-between; gap:10px; padding:10px 14px; border-radius:12px; background:rgba(168,85,247,0.16); border:1px solid rgba(192,132,252,0.45); color:#f3e8ff; font-size:0.82rem; margin-bottom:10px;';
+        composeCard.insertBefore(replyBannerEl, titleGroup);
+      }
+    }
+
+    if (!composeErrorEl && panelCompose && btnSubmit) {
+      const actionsRow = btnSubmit.parentElement;
+      if (actionsRow && actionsRow.parentElement) {
+        composeErrorEl = document.createElement('div');
+        composeErrorEl.id = 'mailbox-compose-error-banner';
+        composeErrorEl.setAttribute('role', 'alert');
+        composeErrorEl.style.cssText = 'display:none; padding:10px 14px; border-radius:12px; background:rgba(244,63,94,0.16); border:1px solid rgba(251,113,133,0.5); color:#fecdd3; font-size:0.82rem; margin-bottom:10px;';
+        actionsRow.parentElement.insertBefore(composeErrorEl, actionsRow);
+      }
+    }
+
+    if (!btnRefreshInbox && panelInbox) {
+      const header = panelInbox.querySelector('.mailbox-section-header');
+      if (header) {
+        btnRefreshInbox = document.createElement('button');
+        btnRefreshInbox.type = 'button';
+        btnRefreshInbox.id = 'btn-mailbox-refresh';
+        btnRefreshInbox.title = 'Segarkan Surat Masuk';
+        btnRefreshInbox.style.cssText = 'background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.2); color:#f8fafc; padding:6px 12px; border-radius:999px; font-size:0.78rem; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:6px; white-space:nowrap;';
+        btnRefreshInbox.innerHTML = '<span>🔄</span><span>Segarkan</span>';
+        btnRefreshInbox.addEventListener('click', () => {
+          forceRefreshInbox();
+        });
+        header.appendChild(btnRefreshInbox);
+      }
+    }
+  }
+
+  function renderReplyBanner() {
+    ensureDynamicControls();
+    if (!replyBannerEl) return;
+    if (!activeReplyContext) {
+      replyBannerEl.style.display = 'none';
+      replyBannerEl.innerHTML = '';
+      return;
+    }
+    replyBannerEl.style.display = 'flex';
+    replyBannerEl.innerHTML = `
+      <span style="line-height:1.4;">
+        ↩ Membalas surat: <strong>${escapeHtml(activeReplyContext.originalTitle || 'Tanpa Judul')}</strong>
+        kepada <strong>${escapeHtml(activeReplyContext.recipientName || activeReplyContext.recipientCharacter)}</strong>
+      </span>
+      <button type="button" id="btn-mailbox-clear-reply" style="background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.25); color:#fff; border-radius:999px; padding:4px 10px; font-size:0.74rem; cursor:pointer; white-space:nowrap;">✕ Batal Balas</button>
+    `;
+    replyBannerEl.querySelector('#btn-mailbox-clear-reply')?.addEventListener('click', () => {
+      activeReplyContext = null;
+      pendingClientRequestId = null;
+      renderReplyBanner();
+    });
+  }
+
+  function showComposeError(msg) {
+    ensureDynamicControls();
+    if (!composeErrorEl) return;
+    if (!msg) {
+      composeErrorEl.style.display = 'none';
+      composeErrorEl.textContent = '';
+      return;
+    }
+    composeErrorEl.style.display = 'block';
+    composeErrorEl.textContent = msg;
+  }
 
   // ==========================================================================
   // 1. THEMES & VIEW NAVIGATION
@@ -89,7 +176,7 @@ export function initKotakPosView({
   function getOriginClass(univ) {
     if (univ === 'to_you' || univ === 'toyou') return 'theme-toyou';
     if (univ === 'shadow') return 'theme-shadow';
-    if (univ === 'pinwheel' || univ === 'abil') return 'theme-pinwheel';
+    if (univ === 'pinwheel' || univ === 'abil' || univ === 'syma') return 'theme-pinwheel';
     if (univ === 'yawn' || univ === 'akhira') return 'theme-yawn';
     if (univ === 'us_again' || univ === 'usagain' || univ === 'ela') return 'theme-usagain';
     if (univ === 'ash' || univ === 'ruben') return 'theme-ash';
@@ -100,7 +187,7 @@ export function initKotakPosView({
   function getUniverseTitle(univ) {
     if (univ === 'to_you' || univ === 'toyou') return "TO YOU · LALA'S UNIVERSE";
     if (univ === 'shadow') return "SHADOW · LELE'S UNIVERSE";
-    if (univ === 'pinwheel' || univ === 'abil') return "PINWHEEL · SYMA'S UNIVERSE";
+    if (univ === 'pinwheel' || univ === 'abil' || univ === 'syma') return "PINWHEEL · SYMA'S UNIVERSE";
     if (univ === 'yawn' || univ === 'akhira') return "YAWN · AKHIRA'S UNIVERSE";
     if (univ === 'us_again' || univ === 'usagain' || univ === 'ela') return "US AGAIN · ELA'S UNIVERSE 🪷";
     if (univ === 'ash' || univ === 'ruben') return "ASH · RUBEN'S UNIVERSE 🐉";
@@ -108,64 +195,94 @@ export function initKotakPosView({
     return "KIDULT · NYANYA'S UNIVERSE";
   }
 
-  function openKotakPos(originUniverse = 'kidult', fromCharKey = null, initialTab = 'inbox') {
-    activeOriginUniverse = originUniverse || 'kidult';
-    const normalizedFromChar = fromCharKey === 'ash'
-      ? 'ruben'
-      : (fromCharKey === 'hot' ? 'royan' : fromCharKey);
-    const verifiedAuthChar = auth?.currentUser
-      ? (getVerifiedCharacterKey(auth.currentUser) || identifyUserCharacter(auth.currentUser))
+  function formatUniverseDisplayLabel(univOrChar) {
+    const normalizedUniv = normalizeMailboxUniverseId(univOrChar) || String(univOrChar || 'kidult').toLowerCase();
+    const labels = {
+      kidult: 'KIDULT',
+      to_you: 'TO YOU',
+      shadow: 'SHADOW',
+      pinwheel: 'PINWHEEL',
+      yawn: 'YAWN',
+      us_again: 'US AGAIN',
+      ash: 'ASH',
+      hot: 'HOT'
+    };
+    return labels[normalizedUniv] || String(univOrChar || 'KIDULT').toUpperCase();
+  }
+
+  function openKotakPos(originUniverse = 'kidult', fromCharKey = null, initialTab = 'inbox', prefillOptions = null) {
+    const normalizedOrigin = normalizeMailboxUniverseId(originUniverse) || 'kidult';
+    activeOriginUniverse = normalizedOrigin;
+    activeAuthUser = auth?.currentUser || null;
+
+    const verifiedAuthChar = activeAuthUser
+      ? normalizeMailboxCharacterKey(getVerifiedCharacterKey(activeAuthUser) || identifyUserCharacter(activeAuthUser))
       : null;
 
     if (verifiedAuthChar) {
       activeUserCharKey = verifiedAuthChar;
-    } else if (normalizedFromChar) {
-      activeUserCharKey = normalizedFromChar;
-    } else if (originUniverse === 'pinwheel' || originUniverse === 'abil') {
-      activeUserCharKey = 'abil';
-    } else if (originUniverse === 'yawn' || originUniverse === 'akhira') {
-      activeUserCharKey = 'akhira';
-    } else if (originUniverse === 'shadow') {
-      activeUserCharKey = 'lele';
-    } else if (originUniverse === 'to_you' || originUniverse === 'toyou') {
-      activeUserCharKey = 'lala';
-    } else if (originUniverse === 'us_again' || originUniverse === 'usagain' || originUniverse === 'ela') {
-      activeUserCharKey = 'ela';
-    } else if (originUniverse === 'ash' || originUniverse === 'ruben') {
-      activeUserCharKey = 'ruben';
-    } else if (originUniverse === 'hot' || originUniverse === 'royan') {
-      activeUserCharKey = 'royan';
     } else {
-      activeUserCharKey = 'nyanya';
+      activeUserCharKey = normalizeMailboxCharacterKey(fromCharKey)
+        || normalizeMailboxCharacterKey(normalizedOrigin)
+        || 'nyanya';
     }
-    activeAuthUser = auth?.currentUser || null;
 
     // Apply theme
-    viewKotakPos.classList.remove('theme-kidult', 'theme-toyou', 'theme-to_you', 'theme-shadow', 'theme-pinwheel', 'theme-yawn', 'theme-usagain', 'theme-ash', 'theme-hot', 'theme-royan');
+    viewKotakPos.classList.remove(
+      'theme-kidult', 'theme-toyou', 'theme-to_you', 'theme-shadow',
+      'theme-pinwheel', 'theme-yawn', 'theme-usagain', 'theme-ash', 'theme-hot', 'theme-royan'
+    );
     viewKotakPos.classList.add(getOriginClass(activeOriginUniverse));
 
     if (mailboxUnivTag) {
       mailboxUnivTag.textContent = getUniverseTitle(activeOriginUniverse);
     }
 
-    // Default paper theme to match universe
-    if (activeOriginUniverse === 'to_you' || activeOriginUniverse === 'toyou') {
+    // Default paper theme to match current universe visual
+    if (normalizedOrigin === 'to_you') {
       selectPaperTheme('morning');
-    } else if (activeOriginUniverse === 'shadow') {
+    } else if (normalizedOrigin === 'shadow') {
       selectPaperTheme('crystal');
-    } else if (activeOriginUniverse === 'pinwheel' || activeOriginUniverse === 'abil') {
+    } else if (normalizedOrigin === 'pinwheel') {
       selectPaperTheme('pinwheel');
-    } else if (activeOriginUniverse === 'yawn' || activeOriginUniverse === 'akhira') {
+    } else if (normalizedOrigin === 'yawn') {
       selectPaperTheme('lightning');
-    } else if (activeOriginUniverse === 'us_again' || activeOriginUniverse === 'usagain' || activeOriginUniverse === 'ela') {
+    } else if (normalizedOrigin === 'us_again') {
       selectPaperTheme('lotus');
-    } else if (activeOriginUniverse === 'ash' || activeOriginUniverse === 'ruben') {
+    } else if (normalizedOrigin === 'ash') {
       selectPaperTheme('dragon');
-    } else if (activeOriginUniverse === 'hot' || activeOriginUniverse === 'royan') {
+    } else if (normalizedOrigin === 'hot') {
       selectPaperTheme('elven');
     } else {
       selectPaperTheme('dreamy');
     }
+
+    // Smart default recipient: if user is visiting another character's universe, pre-select that host character
+    const visitedHostChar = normalizeMailboxCharacterKey(normalizedOrigin);
+    if (prefillOptions?.recipientCharacter) {
+      const normRec = normalizeMailboxCharacterKey(prefillOptions.recipientCharacter);
+      if (normRec && normRec !== activeUserCharKey) {
+        selectedRecipientChar = normRec;
+      }
+    } else if (visitedHostChar && visitedHostChar !== activeUserCharKey) {
+      selectedRecipientChar = visitedHostChar;
+    }
+
+    if (prefillOptions && typeof prefillOptions.body === 'string' && prefillOptions.body.trim()) {
+      if (inputBody) {
+        inputBody.value = prefillOptions.body.trim().slice(0, 4000);
+        if (bodyCounter) bodyCounter.textContent = `${inputBody.value.length} / 4000`;
+      }
+      if (typeof prefillOptions.title === 'string' && prefillOptions.title.trim() && inputTitle) {
+        inputTitle.value = prefillOptions.title.trim().slice(0, 120);
+        if (titleCounter) titleCounter.textContent = `${inputTitle.value.length} / 120`;
+      }
+      pendingClientRequestId = null;
+    }
+
+    ensureDynamicControls();
+    showComposeError('');
+    renderReplyBanner();
 
     // Show View
     viewKotakPos.classList.add('active');
@@ -176,7 +293,7 @@ export function initKotakPosView({
     renderRecipientCards();
     switchTab(initialTab || 'inbox');
 
-    // Subscribe to live letters
+    // Subscribe strictly to authenticated user's own letters
     syncLettersData();
   }
 
@@ -212,17 +329,22 @@ export function initKotakPosView({
   }
 
   function syncKotakPosActiveCharacter(charKey, user = null) {
-    const normalized = charKey === 'ash'
-      ? 'ruben'
-      : (charKey === 'hot' ? 'royan' : charKey);
-    activeUserCharKey = normalized || 'nyanya';
-    activeAuthUser = user || auth?.currentUser || null;
+    const authUser = user || auth?.currentUser || null;
+    const verifiedChar = authUser
+      ? normalizeMailboxCharacterKey(getVerifiedCharacterKey(authUser) || identifyUserCharacter(authUser))
+      : null;
+
+    activeAuthUser = authUser && verifiedChar ? authUser : null;
+    activeUserCharKey = verifiedChar || normalizeMailboxCharacterKey(charKey) || 'nyanya';
+
     if (!activeAuthUser) {
       if (unsubscribeRealtime) {
         try { unsubscribeRealtime(); } catch (_) {}
         unsubscribeRealtime = null;
       }
       allLetters = [];
+      activeReplyContext = null;
+      pendingClientRequestId = null;
     }
     updateUserChip();
     renderRecipientCards();
@@ -276,6 +398,8 @@ export function initKotakPosView({
 
       card.addEventListener('click', () => {
         selectedRecipientChar = k;
+        pendingClientRequestId = null;
+        showComposeError('');
         recipientCardsContainer.querySelectorAll('.recipient-option-card').forEach(c => {
           c.classList.toggle('selected', c.getAttribute('data-recipient') === k);
         });
@@ -339,19 +463,26 @@ export function initKotakPosView({
   if (btnEmptySentCompose) btnEmptySentCompose.addEventListener('click', () => switchTab('compose'));
   if (btnMailboxReturn) btnMailboxReturn.addEventListener('click', closeKotakPos);
 
-  // Form Character Counters
+  // Form Character Counters & Draft Change Tracking
   if (inputTitle && titleCounter) {
     inputTitle.addEventListener('input', () => {
       titleCounter.textContent = `${inputTitle.value.length} / 120`;
+      pendingClientRequestId = null;
+      showComposeError('');
     });
   }
   if (inputBody && bodyCounter) {
     inputBody.addEventListener('input', () => {
       bodyCounter.textContent = `${inputBody.value.length} / 4000`;
+      pendingClientRequestId = null;
+      showComposeError('');
     });
   }
   if (btnCancelCompose) {
-    btnCancelCompose.addEventListener('click', () => switchTab('inbox'));
+    btnCancelCompose.addEventListener('click', () => {
+      showComposeError('');
+      switchTab('inbox');
+    });
   }
 
   // ==========================================================================
@@ -359,7 +490,16 @@ export function initKotakPosView({
   // ==========================================================================
 
   function syncLettersData() {
-    activeAuthUser = auth?.currentUser || null;
+    const authUser = auth?.currentUser || null;
+    const verifiedChar = authUser
+      ? normalizeMailboxCharacterKey(getVerifiedCharacterKey(authUser) || identifyUserCharacter(authUser))
+      : null;
+
+    activeAuthUser = authUser && verifiedChar ? authUser : null;
+    if (verifiedChar) {
+      activeUserCharKey = verifiedChar;
+    }
+
     allLetters = [];
     if (!activeAuthUser || !activeAuthUser.uid) {
       if (unsubscribeRealtime) {
@@ -370,11 +510,13 @@ export function initKotakPosView({
       return;
     }
 
-    // Load cached letters immediately for instant UI responsiveness
+    // Load cached letters strictly for this authenticated UID
     try {
       const cached = JSON.parse(localStorage.getItem(`olu_letters_${activeAuthUser.uid}`) || '[]');
       if (Array.isArray(cached) && cached.length > 0) {
-        allLetters = cached;
+        allLetters = cached
+          .map(normalizeLetterRecord)
+          .filter(l => l && (l.senderUid === activeAuthUser.uid || l.recipientUid === activeAuthUser.uid));
       }
     } catch (_) {}
     renderLetters();
@@ -387,16 +529,42 @@ export function initKotakPosView({
 
     // Subscribe realtime
     unsubscribeRealtime = dbSubscribeLetters(activeAuthUser, (letters) => {
-      allLetters = letters || [];
+      allLetters = (letters || []).map(normalizeLetterRecord).filter(Boolean);
       renderLetters();
     }, (err) => {
       console.warn('Realtime letters error:', err);
       // Fallback one-time fetch
       dbFetchLetters(activeAuthUser).then(letters => {
-        allLetters = letters || [];
+        allLetters = (letters || []).map(normalizeLetterRecord).filter(Boolean);
         renderLetters();
       }).catch(() => {});
     });
+  }
+
+  async function forceRefreshInbox() {
+    const authUser = auth?.currentUser || null;
+    if (!authUser || !authUser.uid) {
+      if (onShowToast) onShowToast('Silakan login dengan akun karaktermu terlebih dahulu.');
+      return;
+    }
+    if (btnRefreshInbox) {
+      btnRefreshInbox.disabled = true;
+      btnRefreshInbox.innerHTML = '<span>⏳</span><span>Menyegarkan...</span>';
+    }
+    try {
+      const letters = await dbFetchLetters(authUser);
+      allLetters = (letters || []).map(normalizeLetterRecord).filter(Boolean);
+      renderLetters();
+      if (onShowToast) onShowToast('🔄 Kotak Pos telah disegarkan dengan data terbaru.');
+    } catch (err) {
+      console.warn('Refresh inbox failed:', err);
+      if (onShowToast) onShowToast('Gagal menyegarkan kotak pos. Coba lagi saat koneksi stabil.');
+    } finally {
+      if (btnRefreshInbox) {
+        btnRefreshInbox.disabled = false;
+        btnRefreshInbox.innerHTML = '<span>🔄</span><span>Segarkan</span>';
+      }
+    }
   }
 
   function formatDate(timestamp) {
@@ -469,46 +637,55 @@ export function initKotakPosView({
   }
 
   function createLetterCard(letter, mode = 'inbox') {
+    const normalized = normalizeLetterRecord(letter) || letter;
     const card = document.createElement('article');
-    const isUnread = mode === 'inbox' && !letter.read;
+    const isUnread = mode === 'inbox' && !normalized.read;
     card.className = `letter-card ${isUnread ? 'is-unread' : ''}`;
-    card.setAttribute('data-letter-id', letter.id);
+    card.setAttribute('data-letter-id', normalized.id);
 
     const isInbox = mode === 'inbox';
-    const otherAvatar = isInbox ? letter.senderAvatar : letter.recipientAvatar;
-    const otherName = isInbox ? letter.senderName : letter.recipientName;
-    const otherUniv = isInbox ? (letter.universeOrigin || letter.senderCharacter) : letter.recipientCharacter;
+    const otherAvatar = isInbox ? normalized.senderAvatar : normalized.recipientAvatar;
+    const otherName = isInbox ? normalized.senderName : normalized.recipientName;
+    const otherUniv = isInbox
+      ? (normalized.senderUniverseId || normalized.universeOrigin || normalized.senderCharacter)
+      : (normalized.recipientUniverseId || normalized.recipientCharacter);
     const prefix = isInbox ? 'Dari:' : 'Untuk:';
 
     const statusBadgeHtml = isInbox
-      ? (letter.read
+      ? (normalized.read
           ? '<span class="letter-status-badge read">✓ Sudah Dibaca</span>'
           : '<span class="letter-status-badge unread">💌 Surat Baru</span>')
-      : (letter.read
-          ? '<span class="letter-status-badge read">✓ Dibaca Sahabat</span>'
-          : '<span class="letter-status-badge unread">✉ Terkirim</span>');
+      : (normalized.read
+          ? '<span class="letter-status-badge read">✓✓ Dibaca Sahabat</span>'
+          : '<span class="letter-status-badge unread">📬 Tersampaikan</span>');
 
-    const paperName = LETTER_PAPER_THEMES[letter.paperTheme]?.name || 'Surat Klasik';
+    const replyTagHtml = normalized.replyToMessageId
+      ? '<span class="letter-paper-pill" style="opacity:0.9;">↩ Balasan</span>'
+      : '';
+    const paperName = LETTER_PAPER_THEMES[normalized.paperTheme]?.name || 'Surat Klasik';
 
     card.innerHTML = `
       <div class="letter-card-header">
         <div class="letter-author-info">
-          <img src="${otherAvatar || '/assets/avatar_nyanya_hd.png'}" alt="${otherName}" class="letter-author-avatar">
+          <img src="${otherAvatar || '/assets/avatar_nyanya_hd.png'}" alt="${escapeHtml(otherName || 'Sahabat')}" class="letter-author-avatar">
           <div>
-            <div class="letter-author-name">${prefix} ${otherName || 'Sahabat'}</div>
-            <div class="letter-author-univ">UNIVERSE ${String(otherUniv || 'KIDULT').toUpperCase()}</div>
+            <div class="letter-author-name">${prefix} ${escapeHtml(otherName || 'Sahabat')}</div>
+            <div class="letter-author-univ">UNIVERSE ${escapeHtml(formatUniverseDisplayLabel(otherUniv))}</div>
           </div>
         </div>
         ${statusBadgeHtml}
       </div>
 
-      <h3 class="letter-card-title">${escapeHtml(letter.title || 'Surat Tanpa Judul')}</h3>
-      <p class="letter-card-snippet">${escapeHtml(letter.body || '')}</p>
+      <h3 class="letter-card-title">${escapeHtml(normalized.title || 'Surat Tanpa Judul')}</h3>
+      <p class="letter-card-snippet">${escapeHtml(normalized.body || '')}</p>
 
       <div class="letter-card-footer">
-        <span class="letter-paper-pill">📜 ${paperName}</span>
+        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+          <span class="letter-paper-pill">📜 ${escapeHtml(paperName)}</span>
+          ${replyTagHtml}
+        </div>
         <div class="letter-actions-group">
-          <span>${formatDate(letter.createdAt)}</span>
+          <span>${formatDate(normalized.createdAt)}</span>
           <button type="button" class="btn-letter-icon-action btn-delete-card" title="Hapus Surat" aria-label="Hapus Surat">
             🗑️
           </button>
@@ -519,14 +696,14 @@ export function initKotakPosView({
     // Click card to read
     card.addEventListener('click', (e) => {
       if (e.target.closest('.btn-delete-card')) return;
-      openReadModal(letter);
+      openReadModal(normalized);
     });
 
     // Delete card button
     const btnDel = card.querySelector('.btn-delete-card');
     btnDel?.addEventListener('click', (e) => {
       e.stopPropagation();
-      handleDeleteLetter(letter);
+      handleDeleteLetter(normalized);
     });
 
     return card;
@@ -547,29 +724,64 @@ export function initKotakPosView({
   // ==========================================================================
 
   function openReadModal(letter) {
-    activeModalLetter = letter;
+    const normalized = normalizeLetterRecord(letter) || letter;
+    // Enforce client-side participant boundary before rendering modal
+    if (!activeAuthUser || (normalized.senderUid !== activeAuthUser.uid && normalized.recipientUid !== activeAuthUser.uid)) {
+      if (onShowToast) onShowToast('🔒 Akses ditolak: surat ini bukan ditujukan untuk akunmu.');
+      return;
+    }
+
+    activeModalLetter = normalized;
     if (!readModal || !sheetCard) return;
 
-    // Apply paper theme class
-    sheetCard.className = `letter-sheet-card paper-${letter.paperTheme || 'dreamy'}`;
+    const isRecipient = normalized.recipientUid === activeAuthUser.uid;
+    sheetCard.className = `letter-sheet-card paper-${normalized.paperTheme || 'dreamy'}`;
 
-    if (sheetAvatar) sheetAvatar.src = letter.senderAvatar || '/assets/avatar_nyanya_hd.png';
-    if (sheetName) sheetName.textContent = letter.senderName || 'Sahabat';
+    if (sheetAvatar) sheetAvatar.src = normalized.senderAvatar || '/assets/avatar_nyanya_hd.png';
+    if (sheetName) sheetName.textContent = normalized.senderName || 'Sahabat';
     if (sheetSub) {
-      sheetSub.textContent = `DARI UNIVERSE ${String(letter.universeOrigin || letter.senderCharacter || 'KIDULT').toUpperCase()}`;
+      const originLabel = formatUniverseDisplayLabel(normalized.senderUniverseId || normalized.universeOrigin || normalized.senderCharacter);
+      const replySuffix = normalized.replyToMessageId ? ' · ↩ Surat Balasan' : '';
+      sheetSub.textContent = `DARI UNIVERSE ${originLabel}${replySuffix}`;
     }
-    if (sheetDate) sheetDate.textContent = formatDate(letter.createdAt);
-    if (sheetTitle) sheetTitle.textContent = letter.title || 'Surat Tanpa Judul';
-    if (sheetBody) sheetBody.textContent = letter.body || '';
+    if (sheetDate) {
+      const statusText = normalized.read && normalized.readAt
+        ? ` · Dibaca ${formatDate(normalized.readAt)}`
+        : (!isRecipient ? ' · Menunggu dibaca' : '');
+      sheetDate.textContent = `${formatDate(normalized.createdAt)}${statusText}`;
+    }
+    if (sheetTitle) sheetTitle.textContent = normalized.title || 'Surat Tanpa Judul';
+    if (sheetBody) sheetBody.textContent = normalized.body || '';
+
+    // Show Reply button strictly for incoming letters so recipient replies to original sender
+    if (btnSheetReply) {
+      btnSheetReply.style.display = isRecipient ? 'inline-flex' : 'none';
+    }
 
     // Mark as read if user is the recipient and it's unread
-    if (activeAuthUser && letter.recipientUid === activeAuthUser.uid && !letter.read) {
-      letter.read = true;
-      letter.readAt = Date.now();
-      dbMarkLetterRead(letter.id, activeAuthUser).catch(err => {
-        console.warn('Error marking letter read in Firestore:', err);
-      });
+    if (isRecipient && !normalized.read) {
+      const prevRead = normalized.read;
+      const prevReadAt = normalized.readAt;
+      const now = Date.now();
+      normalized.read = true;
+      normalized.readAt = now;
+      normalized.deliveryStatus = 'read';
+      const idx = allLetters.findIndex(l => l.id === normalized.id);
+      if (idx !== -1) {
+        allLetters[idx] = { ...allLetters[idx], read: true, readAt: now, deliveryStatus: 'read' };
+      }
       renderLetters();
+
+      dbMarkLetterRead(normalized.id, activeAuthUser).catch(err => {
+        console.warn('Error marking letter read in Firestore:', err);
+        normalized.read = prevRead;
+        normalized.readAt = prevReadAt;
+        normalized.deliveryStatus = 'delivered';
+        if (idx !== -1) {
+          allLetters[idx] = { ...allLetters[idx], read: prevRead, readAt: prevReadAt, deliveryStatus: 'delivered' };
+        }
+        renderLetters();
+      });
     }
 
     readModal.classList.add('open');
@@ -599,14 +811,33 @@ export function initKotakPosView({
   if (btnSheetReply) {
     btnSheetReply.addEventListener('click', () => {
       if (!activeModalLetter) return;
-      const targetChar = activeModalLetter.senderCharacter;
-      closeReadModal();
-      if (targetChar && targetChar !== activeUserCharKey) {
-        selectedRecipientChar = targetChar;
-        renderRecipientCards();
+      const targetChar = normalizeMailboxCharacterKey(activeModalLetter.senderCharacter)
+        || normalizeMailboxCharacterKey(activeModalLetter.senderUniverseId || activeModalLetter.universeOrigin);
+      if (!targetChar || targetChar === activeUserCharKey) {
+        if (onShowToast) onShowToast('Tidak dapat membalas ke diri sendiri.');
+        return;
       }
+
+      const originalTitle = activeModalLetter.title || 'Surat';
+      const originalId = activeModalLetter.id || activeModalLetter.messageId;
+      const targetCfg = CANONICAL_CHARACTERS[targetChar] || {};
+
+      activeReplyContext = {
+        messageId: originalId,
+        recipientCharacter: targetChar,
+        recipientName: targetCfg.name || activeModalLetter.senderName || targetChar,
+        originalTitle
+      };
+      pendingClientRequestId = null;
+
+      closeReadModal();
+      selectedRecipientChar = targetChar;
+      renderRecipientCards();
+      renderReplyBanner();
+      showComposeError('');
+
       if (inputTitle) {
-        inputTitle.value = `Balasan: ${activeModalLetter.title.replace(/^Balasan:\s*/i, '')}`;
+        inputTitle.value = `Balasan: ${originalTitle.replace(/^Balasan:\s*/i, '')}`.slice(0, 120);
         if (titleCounter) titleCounter.textContent = `${inputTitle.value.length} / 120`;
       }
       switchTab('compose');
@@ -670,9 +901,36 @@ export function initKotakPosView({
   }
 
   async function handleSendLetter() {
+    if (isSendingLetter) return;
+
     activeAuthUser = auth?.currentUser || null;
     if (!activeAuthUser || !activeAuthUser.uid) {
-      if (onShowToast) onShowToast('Silakan login terlebih dahulu untuk mengirim surat.');
+      const msg = 'Silakan login terlebih dahulu dengan akun karaktermu untuk mengirim surat.';
+      showComposeError(msg);
+      if (onShowToast) onShowToast(msg);
+      return;
+    }
+
+    const verifiedSender = normalizeMailboxCharacterKey(getVerifiedCharacterKey(activeAuthUser) || identifyUserCharacter(activeAuthUser));
+    if (!verifiedSender) {
+      const msg = 'Identitas akun pengirim belum terverifikasi sebagai karakter resmi Our Little Universe.';
+      showComposeError(msg);
+      if (onShowToast) onShowToast(msg);
+      return;
+    }
+    activeUserCharKey = verifiedSender;
+
+    const targetChar = normalizeMailboxCharacterKey(selectedRecipientChar);
+    if (!targetChar || !CANONICAL_CHARACTERS[targetChar]) {
+      const msg = 'Pilih sahabat penerima yang valid terlebih dahulu.';
+      showComposeError(msg);
+      if (onShowToast) onShowToast(msg);
+      return;
+    }
+    if (targetChar === verifiedSender) {
+      const msg = 'Kamu tidak bisa mengirim surat ke dirimu sendiri. Pilih sahabat lain sebagai penerima.';
+      showComposeError(msg);
+      if (onShowToast) onShowToast(msg);
       return;
     }
 
@@ -680,57 +938,88 @@ export function initKotakPosView({
     const body = inputBody ? inputBody.value.trim() : '';
 
     if (!title) {
-      if (onShowToast) onShowToast('Mohon isi judul surat terlebih dahulu.');
+      const msg = 'Mohon isi judul surat terlebih dahulu.';
+      showComposeError(msg);
+      if (onShowToast) onShowToast(msg);
       inputTitle?.focus();
       return;
     }
     if (!body) {
-      if (onShowToast) onShowToast('Mohon tulis isi surat sebelum mengirim.');
+      const msg = 'Mohon tulis isi surat sebelum mengirim.';
+      showComposeError(msg);
+      if (onShowToast) onShowToast(msg);
       inputBody?.focus();
       return;
     }
 
-    btnSubmit.disabled = true;
-    btnSubmit.innerHTML = '<span>⏳ Mengirim Surat...</span>';
+    showComposeError('');
+    isSendingLetter = true;
+    if (btnSubmit) {
+      btnSubmit.disabled = true;
+      btnSubmit.innerHTML = '<span>⏳ Mengirim Surat...</span>';
+    }
 
+    // Generate/reuse idempotent request ID so retries NEVER create duplicate messages
+    if (!pendingClientRequestId) {
+      pendingClientRequestId = `req-${activeAuthUser.uid.slice(0, 8)}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    let sendSucceeded = false;
     try {
       const sentPayload = await dbSendLetter({
-        recipientCharacter: selectedRecipientChar,
+        recipientCharacter: targetChar,
         title,
         body,
         paperTheme: selectedPaperTheme,
-        universeOrigin: activeOriginUniverse
+        universeOrigin: activeOriginUniverse,
+        replyToMessageId: activeReplyContext?.messageId || null,
+        clientRequestId: pendingClientRequestId
       });
 
-      // Optimistically add to allLetters if not already present
-      if (!allLetters.some(l => l.id === sentPayload.id)) {
+      sendSucceeded = true;
+
+      // Upsert idempotently into allLetters
+      const existingIdx = allLetters.findIndex(l => l.id === sentPayload.id);
+      if (existingIdx !== -1) {
+        allLetters[existingIdx] = sentPayload;
+      } else {
         allLetters.unshift(sentPayload);
       }
 
-      // Reset form
+      // Reset draft & idempotency state ONLY after confirmed save
+      pendingClientRequestId = null;
+      activeReplyContext = null;
+      renderReplyBanner();
+
       if (inputTitle) inputTitle.value = '';
       if (inputBody) inputBody.value = '';
       if (titleCounter) titleCounter.textContent = '0 / 120';
       if (bodyCounter) bodyCounter.textContent = '0 / 4000';
 
-      const targetCfg = CANONICAL_CHARACTERS[selectedRecipientChar] || {};
+      const targetCfg = CANONICAL_CHARACTERS[targetChar] || {};
       if (onShowToast) {
-        onShowToast(`✉✨ Surat berhasil dikirimkan ke Kotak Pos ${targetCfg.name || selectedRecipientChar}!`);
+        onShowToast(`✉✨ Surat berhasil dikirimkan ke Kotak Pos ${targetCfg.name || targetChar}!`);
       }
       if (onTriggerSparkle) {
         onTriggerSparkle(window.innerWidth / 2, window.innerHeight / 2);
       }
 
-      // Switch to Sent tab to view the letter
       switchTab('sent');
     } catch (err) {
       console.error('Error sending letter:', err);
+      const errMsg = err?.message || 'Gagal mengirim surat ke server. Draft suratmu masih aman dan bisa dicoba kirim ulang.';
+      showComposeError(errMsg);
       if (onShowToast) {
-        onShowToast(`Gagal mengirim surat: ${err.message || 'Permission denied'}`);
+        onShowToast(`Gagal mengirim surat: ${errMsg}`);
       }
     } finally {
-      btnSubmit.disabled = false;
-      btnSubmit.innerHTML = '<span>✉✨</span><span>Kirim Surat</span>';
+      isSendingLetter = false;
+      if (btnSubmit) {
+        btnSubmit.disabled = false;
+        btnSubmit.innerHTML = sendSucceeded
+          ? '<span>✉✨</span><span>Kirim Surat</span>'
+          : '<span>🔁</span><span>Coba Kirim Ulang</span>';
+      }
     }
   }
 
@@ -742,7 +1031,7 @@ export function initKotakPosView({
     openKotakPos,
     closeKotakPos,
     syncKotakPosActiveCharacter,
-    refreshKotakPos: syncLettersData,
+    refreshKotakPos: forceRefreshInbox,
     switchTab
   };
 }

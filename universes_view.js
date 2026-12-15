@@ -690,9 +690,13 @@ export function initUniversesView({
       if (yawnCtrl) yawnCtrl.closeYawnWorld();
       if (azurePalaceCtrl) azurePalaceCtrl.openAzurePalace(activeAuthUser);
     },
-    onOpenKotakPos: () => {
+    onOpenKotakPos: (initialTab = 'inbox', prefillOptions = null) => {
       if (typeof onNavigateKotakPos === 'function') {
-        onNavigateKotakPos('yawn');
+        if (!prefillOptions && (!initialTab || initialTab === 'inbox')) {
+          onNavigateKotakPos('yawn');
+        } else {
+          onNavigateKotakPos('yawn', null, initialTab, prefillOptions);
+        }
       }
     },
     onOpenGazebo: () => {
@@ -2273,6 +2277,10 @@ export function initUniversesView({
   function closeToYouWorld() {
     flushPendingUniverseSave();
     closeToYouLocationPanel();
+    if (typeof toyouMailboxUnsub === 'function') {
+      try { toyouMailboxUnsub(); } catch (_) { }
+      toyouMailboxUnsub = null;
+    }
     if (bloomCottageCtrl && typeof bloomCottageCtrl.closeBloomCottage === 'function') {
       bloomCottageCtrl.closeBloomCottage();
     }
@@ -2645,16 +2653,22 @@ export function initUniversesView({
       try { toyouMailboxUnsub(); } catch (_) { }
       toyouMailboxUnsub = null;
     }
-    const targetUid = uid || (activeAuthUser?.uid) || 'EqByKA8FXoTEt0OmIsSDPfnxMDB3';
+    const LALA_CANONICAL_UID = 'EqByKA8FXoTEt0OmIsSDPfnxMDB3';
+    const currentUid = uid || activeAuthUser?.uid || null;
+    // Strict recipient isolation: only subscribe to Lala's unread count when authenticated as Lala
+    if (!currentUid || currentUid !== LALA_CANONICAL_UID) {
+      updateToYouMailboxBadge(0);
+      return;
+    }
     try {
-      toyouMailboxUnsub = dbSubscribeLetters({ uid: targetUid }, (letters) => {
-        const incoming = (letters || []).filter(l => l.recipientUid === targetUid);
+      toyouMailboxUnsub = dbSubscribeLetters({ uid: currentUid }, (letters) => {
+        const incoming = (letters || []).filter(l => l.recipientUid === currentUid && !l.deletedByRecipient);
         const unread = incoming.filter(l => !l.read).length;
         updateToYouMailboxBadge(unread);
       }, (err) => {
         console.warn('Notice subscribing TO YOU mailbox unread:', err);
-        dbFetchLetters({ uid: targetUid }).then(letters => {
-          const incoming = (letters || []).filter(l => l.recipientUid === targetUid);
+        dbFetchLetters({ uid: currentUid }).then(letters => {
+          const incoming = (letters || []).filter(l => l.recipientUid === currentUid && !l.deletedByRecipient);
           const unread = incoming.filter(l => !l.read).length;
           updateToYouMailboxBadge(unread);
         }).catch(() => { });

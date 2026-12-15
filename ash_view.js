@@ -598,30 +598,31 @@ export function initAshWorld(options = {}) {
       unsubAshMailboxUnread = null;
     }
 
-    const currentUser = activeUser || auth?.currentUser;
-    if (!currentUser || !currentUser.uid) {
+    const currentUser = auth?.currentUser || activeUser;
+    // Strict recipient isolation: only subscribe to Ruben's unread count when authenticated as Ruben
+    if (!auth?.currentUser?.uid || !currentUser || currentUser.uid !== RUBEN_UID) {
       updateAshMailboxUnreadBadge(0);
       return;
     }
 
     const computeUnread = (letters = []) => {
       return (letters || []).filter(
-        l => l.recipientUid === currentUser.uid && !l.deletedByRecipient && !l.read
+        l => l.recipientUid === RUBEN_UID && !l.deletedByRecipient && !l.read
       ).length;
     };
 
     try {
-      const cached = JSON.parse(localStorage.getItem(`olu_letters_${currentUser.uid}`) || '[]');
+      const cached = JSON.parse(localStorage.getItem(`olu_letters_${RUBEN_UID}`) || '[]');
       updateAshMailboxUnreadBadge(computeUnread(cached));
     } catch (_) {}
 
     if (typeof dbSubscribeLetters === 'function') {
       unsubAshMailboxUnread = dbSubscribeLetters(
-        currentUser,
+        { uid: RUBEN_UID },
         (letters) => updateAshMailboxUnreadBadge(computeUnread(letters)),
         () => {
           if (typeof dbFetchLetters === 'function') {
-            dbFetchLetters(currentUser)
+            dbFetchLetters({ uid: RUBEN_UID })
               .then(letters => updateAshMailboxUnreadBadge(computeUnread(letters)))
               .catch(() => {});
           }
@@ -630,7 +631,7 @@ export function initAshWorld(options = {}) {
     }
   }
 
-  function openAshMailbox(e, initialTab = 'inbox') {
+  function openAshMailbox(e, initialTab = 'inbox', prefillOptions = null) {
     if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
     playTone(523.25, 0.4, 'sine', 0.12);
     if (onTriggerSparkle) {
@@ -647,13 +648,17 @@ export function initAshWorld(options = {}) {
     const targetChar = verifiedChar || 'ruben';
 
     if (typeof onNavigateKotakPos === 'function') {
-      onNavigateKotakPos('ash', targetChar, initialTab || 'inbox');
+      if (!prefillOptions) {
+        onNavigateKotakPos('ash', targetChar, initialTab || 'inbox');
+      } else {
+        onNavigateKotakPos('ash', targetChar, initialTab || 'inbox', prefillOptions);
+      }
     } else if (typeof window.kotakPosController?.openKotakPos === 'function') {
-      window.kotakPosController.openKotakPos('ash', targetChar, initialTab || 'inbox');
+      window.kotakPosController.openKotakPos('ash', targetChar, initialTab || 'inbox', prefillOptions);
     } else if (typeof window.ensureKotakPosController === 'function') {
       window.ensureKotakPosController().then(ctrl => {
         if (ctrl && typeof ctrl.openKotakPos === 'function') {
-          ctrl.openKotakPos('ash', targetChar, initialTab || 'inbox');
+          ctrl.openKotakPos('ash', targetChar, initialTab || 'inbox', prefillOptions);
         }
       });
     } else {
@@ -696,24 +701,13 @@ export function initAshWorld(options = {}) {
 
   function sendDragonLetter() {
     const input = document.getElementById('ash-input-letter-body');
-    if (!input || !input.value.trim()) {
+    const draftBody = input?.value?.trim() || '';
+    if (!draftBody) {
       if (onShowToast) onShowToast('⚠️ Tuliskan pesan sebelum mengirim!');
       return;
     }
-    try {
-      const existing = JSON.parse(localStorage.getItem(KEY_MAILBOX) || '[]');
-      existing.unshift({
-        title: 'Surat Terkirim ke Angkasa',
-        body: input.value.trim(),
-        dateStr: new Date().toLocaleDateString('id-ID', { hour: '2-digit', minute: '2-digit' })
-      });
-      localStorage.setItem(KEY_MAILBOX, JSON.stringify(existing));
-      input.value = '';
-      if (onShowToast) onShowToast('💌 Surat berhasil dikirim melintasi langit naga!');
-      renderMailboxLetters();
-    } catch {
-      // Storage fallback
-    }
+    input.value = '';
+    openAshMailbox(null, 'compose', { recipientCharacter: 'ruben', body: draftBody });
   }
 
   /* ==========================================================================
