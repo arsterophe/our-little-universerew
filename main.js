@@ -275,6 +275,8 @@ export async function ensureUniversesController() {
               charFallback = activeCharacterKey || 'lala';
             } else if (originUniverse === 'ash' || originUniverse === 'ruben') {
               charFallback = activeCharacterKey || 'ruben';
+            } else if (originUniverse === 'hot' || originUniverse === 'royan') {
+              charFallback = activeCharacterKey || 'royan';
             } else if (originUniverse === 'us_again' || originUniverse === 'usagain' || originUniverse === 'ela') {
               charFallback = activeCharacterKey || 'ela';
             }
@@ -297,6 +299,8 @@ export async function ensureUniversesController() {
               charFallback = explicitChar || (activeCharacterKey === 'lala' ? activeCharacterKey : 'lala');
             } else if (originUniverse === 'ash' || originUniverse === 'ruben') {
               charFallback = activeCharacterKey || explicitChar || 'ruben';
+            } else if (originUniverse === 'hot' || originUniverse === 'royan') {
+              charFallback = explicitChar || (activeCharacterKey === 'royan' ? activeCharacterKey : 'royan');
             }
             ctrl.openKotakPos(originUniverse, charFallback, initialTab || 'inbox');
           }
@@ -508,6 +512,10 @@ export async function ensureStarMessagesController() {
               if (typeof univCtrl.openAshWorld === 'function') {
                 univCtrl.openAshWorld();
               }
+            } else if (originUniverse === 'hot' || originUniverse === 'royan') {
+              if (typeof univCtrl.openHotWorld === 'function') {
+                univCtrl.openHotWorld();
+              }
             } else {
               univCtrl.openKidultWorld();
             }
@@ -551,6 +559,10 @@ export async function ensureKotakPosController() {
             } else if (originUniverse === 'ash' || originUniverse === 'ruben') {
               if (typeof univCtrl.openAshWorld === 'function') {
                 univCtrl.openAshWorld();
+              }
+            } else if (originUniverse === 'hot' || originUniverse === 'royan') {
+              if (typeof univCtrl.openHotWorld === 'function') {
+                univCtrl.openHotWorld();
               }
             } else {
               univCtrl.openKidultWorld();
@@ -1077,7 +1089,7 @@ function returnToSelection() {
     viewPhotobooth.classList.remove('active');
     viewPhotobooth.setAttribute('aria-hidden', 'true');
   }
-  ['view-our-stories', 'view-story-workspace', 'view-story-reading', 'view-messages', 'view-games', 'view-star-messages', 'view-kotak-pos', 'view-shadow-gazebo', 'view-shadow-garden', 'view-moonlight-pond', 'view-shadow-art-gallery', 'view-pinwheel-world', 'view-pinwheel-haven', 'view-yawn-world', 'view-yawn-gazebo', 'view-yawn-cinema', 'view-azure-palace', 'view-ash-world', 'view-dragon-den', 'view-ash-engineering-lab', 'view-usagain-world', 'view-silent-lotus', 'view-hot-world', 'view-moonpetal-manor', 'view-everdream-house', 'view-enchanted-greenhouse', 'view-kidult-gazebo', 'view-toyou-gazebo', 'view-bloom-cottage', 'view-fairy-atelier', 'view-eclipse'].forEach((id) => {
+  ['view-our-stories', 'view-story-workspace', 'view-story-reading', 'view-messages', 'view-games', 'view-star-messages', 'view-kotak-pos', 'view-shadow-gazebo', 'view-shadow-garden', 'view-moonlight-pond', 'view-shadow-art-gallery', 'view-pinwheel-world', 'view-pinwheel-haven', 'view-yawn-world', 'view-yawn-gazebo', 'view-yawn-cinema', 'view-azure-palace', 'view-ash-world', 'view-dragon-den', 'view-ash-engineering-lab', 'view-usagain-world', 'view-silent-lotus', 'view-hot-world', 'view-hot-gazebo', 'view-moonpetal-manor', 'view-everdream-house', 'view-enchanted-greenhouse', 'view-kidult-gazebo', 'view-toyou-gazebo', 'view-bloom-cottage', 'view-fairy-atelier', 'view-eclipse'].forEach((id) => {
     const el = document.getElementById(id);
     if (el) {
       el.classList.remove('active');
@@ -1397,7 +1409,7 @@ async function renderPrivateUniverse(user, characterConfig, autoOpenOwnWorld = f
   }
 
   // Fallback to three universes selection page if autoOpenOwnWorld is false
-  ['view-kidult-world', 'view-toyou-world', 'view-shadow-world', 'view-pinwheel-world', 'view-pinwheel-haven', 'view-yawn-world', 'view-yawn-gazebo', 'view-yawn-cinema', 'view-azure-palace', 'view-ash-world', 'view-dragon-den', 'view-ash-engineering-lab', 'view-usagain-world', 'view-silent-lotus', 'view-hot-world', 'view-moonpetal-manor', 'view-everdream-house', 'view-enchanted-greenhouse', 'view-kidult-gazebo', 'view-toyou-gazebo', 'view-bloom-cottage', 'view-fairy-atelier', 'view-eclipse'].forEach((id) => {
+  ['view-kidult-world', 'view-toyou-world', 'view-shadow-world', 'view-pinwheel-world', 'view-pinwheel-haven', 'view-yawn-world', 'view-yawn-gazebo', 'view-yawn-cinema', 'view-azure-palace', 'view-ash-world', 'view-dragon-den', 'view-ash-engineering-lab', 'view-usagain-world', 'view-silent-lotus', 'view-hot-world', 'view-hot-gazebo', 'view-moonpetal-manor', 'view-everdream-house', 'view-enchanted-greenhouse', 'view-kidult-gazebo', 'view-toyou-gazebo', 'view-bloom-cottage', 'view-fairy-atelier', 'view-eclipse'].forEach((id) => {
     const el = document.getElementById(id);
     if (el) {
       el.classList.remove('active');
@@ -1456,7 +1468,7 @@ export async function showUniversesView() {
     viewPhotobooth.classList.remove('active');
     viewPhotobooth.setAttribute('aria-hidden', 'true');
   }
-  ['view-our-stories', 'view-story-workspace', 'view-story-reading', 'view-messages', 'view-games', 'view-star-messages', 'view-kotak-pos', 'view-shadow-gazebo', 'view-shadow-garden', 'view-moonlight-pond', 'view-shadow-art-gallery', 'view-pinwheel-world', 'view-pinwheel-haven', 'view-yawn-world', 'view-yawn-gazebo', 'view-yawn-cinema', 'view-azure-palace', 'view-ash-world', 'view-dragon-den', 'view-ash-engineering-lab', 'view-usagain-world', 'view-silent-lotus', 'view-hot-world', 'view-moonpetal-manor', 'view-everdream-house', 'view-enchanted-greenhouse', 'view-kidult-gazebo', 'view-toyou-gazebo', 'view-bloom-cottage', 'view-fairy-atelier', 'view-eclipse'].forEach((id) => {
+  ['view-our-stories', 'view-story-workspace', 'view-story-reading', 'view-messages', 'view-games', 'view-star-messages', 'view-kotak-pos', 'view-shadow-gazebo', 'view-shadow-garden', 'view-moonlight-pond', 'view-shadow-art-gallery', 'view-pinwheel-world', 'view-pinwheel-haven', 'view-yawn-world', 'view-yawn-gazebo', 'view-yawn-cinema', 'view-azure-palace', 'view-ash-world', 'view-dragon-den', 'view-ash-engineering-lab', 'view-usagain-world', 'view-silent-lotus', 'view-hot-world', 'view-hot-gazebo', 'view-moonpetal-manor', 'view-everdream-house', 'view-enchanted-greenhouse', 'view-kidult-gazebo', 'view-toyou-gazebo', 'view-bloom-cottage', 'view-fairy-atelier', 'view-eclipse'].forEach((id) => {
     const el = document.getElementById(id);
     if (el) {
       el.classList.remove('active');

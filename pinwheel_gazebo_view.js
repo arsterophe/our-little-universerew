@@ -18,6 +18,8 @@ import {
   saveReadingProgress,
   getReadingProgress
 } from './stories.js';
+import { openSongsWeShareModal } from './songs_we_share.js';
+import { getVerifiedCharacterKey } from './firebase.js';
 
 export const SYMA_CANONICAL_UID = 'Euc0JLt3kWMveUEIjBwXHfOfvQD3';
 
@@ -25,7 +27,8 @@ export function initPinwheelGazeboView(options = {}) {
   const {
     onShowToast,
     onTriggerSparkle,
-    onNavigateBack
+    onNavigateBack,
+    getAuthUser = null
   } = options;
 
   const viewGazebo = document.getElementById('view-pinwheel-gazebo');
@@ -40,13 +43,13 @@ export function initPinwheelGazeboView(options = {}) {
   const sliderMusicVol = document.getElementById('slider-pinwheel-gazebo-music-vol');
   const musicNoteIcon = document.getElementById('pinwheel-gazebo-music-icon');
 
-  // DOM Elements - Main Activity Cards
+  // DOM Elements - Main Activity Cards & Bottom-Left Quick Shortcuts
   const cardTeaTime = document.getElementById('pinwheel-gazebo-card-tea');
   const cardLibrary = document.getElementById('pinwheel-gazebo-card-library');
   const cardJournal = document.getElementById('pinwheel-gazebo-card-journal');
   const cardQuiet = document.getElementById('pinwheel-gazebo-card-quiet');
-  const tableTeaIndicator = document.getElementById('pinwheel-gazebo-table-tea-indicator');
-  const tableTeaText = document.getElementById('pinwheel-gazebo-table-tea-text');
+  const btnQuickTea = document.getElementById('btn-pinwheel-gazebo-quick-tea');
+  const btnSongsWeShare = document.getElementById('btn-pinwheel-gazebo-songs-we-share');
 
   // DOM Elements - Modal Dialog
   const modalBackdrop = document.getElementById('pinwheel-gazebo-modal-backdrop');
@@ -420,9 +423,7 @@ export function initPinwheelGazeboView(options = {}) {
   }
 
   function updateTableTeaIndicator() {
-    if (tableTeaText && currentTea) {
-      tableTeaText.textContent = `${currentTea.name} · Sedang Disajikan 🍵`;
-    }
+    // Tea status pill removed cleanly from bottom-right per UI revision
   }
 
   // ---------------------------------------------------------------------------
@@ -959,8 +960,20 @@ export function initPinwheelGazeboView(options = {}) {
     cardJournal?.addEventListener('click', () => openModal('journal'));
     cardQuiet?.addEventListener('click', () => openModal('quiet'));
 
-    // Table tea indicator click
-    tableTeaIndicator?.addEventListener('click', () => openModal('tea'));
+    // Bottom-Left Icon Shortcuts (Tea Time + Songs We Share; Birthday Gift bound in birthday_workshop.js)
+    btnQuickTea?.addEventListener('click', () => openModal('tea'));
+    btnSongsWeShare?.addEventListener('click', () => {
+      if (isMusicPlaying) stopPinwheelMelody();
+      if (activeAmbient !== 'none') stopAmbientSound();
+      const authUser = typeof getAuthUser === 'function' ? getAuthUser() : null;
+      const resolvedChar = (authUser && typeof getVerifiedCharacterKey === 'function' && getVerifiedCharacterKey(authUser))
+        || (currentUid === SYMA_CANONICAL_UID ? 'abil' : 'abil');
+      openSongsWeShareModal({
+        activeChar: resolvedChar,
+        onShowToast,
+        onTriggerSparkle
+      });
+    });
 
     // Modal close button & backdrop click
     btnModalClose?.addEventListener('click', closeModal);

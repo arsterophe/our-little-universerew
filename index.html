@@ -3,7 +3,7 @@
 
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Our Little Universe — Choose Your Universe</title>
   <meta name="description"
     content="Our Little Universe: Tiga dunia kecil, satu galaksi persahabatan privat untuk Nyanya, Lala, dan Lele.">
@@ -40,6 +40,7 @@
   <link rel="stylesheet" href="/usagain_gazebo.css">
   <link rel="stylesheet" href="/ash.css">
   <link rel="stylesheet" href="/hot.css">
+  <link rel="stylesheet" href="/hot_gazebo.css">
   <link rel="stylesheet" href="/everdream_house.css">
   <link rel="stylesheet" href="/kidult_house.css">
   <link rel="stylesheet" href="/kidult_gazebo.css">
@@ -53,6 +54,7 @@
   <link rel="stylesheet" href="/songs_we_share.css">
   <link rel="stylesheet" href="/pinwheel_haven.css">
   <link rel="stylesheet" href="/moonpetal_manor.css">
+  <link rel="stylesheet" href="/gecko_sanctuary.css">
   <link rel="stylesheet" href="/kidult_behind.css">
   <link rel="stylesheet" href="/toyou_behind.css">
   <link rel="stylesheet" href="/shadow_behind.css">
@@ -63,6 +65,7 @@
   <link rel="stylesheet" href="/ash_behind.css">
   <link rel="stylesheet" href="/fairy_atelier.css">
   <link rel="stylesheet" href="/toyou_gazebo.css">
+  <link rel="stylesheet" href="/responsive.css">
   <script type="module" src="/main.js"></script>
 </head>
 
@@ -4994,6 +4997,10 @@
               <div class="pinwheel-header-titles">
                 <h1 class="pinwheel-header-main-title">SYMA'S UNIVERSE</h1>
                 <p class="pinwheel-header-sub-title">The Nine Tailed Sanctuary ✧</p>
+                <div class="pinwheel-profile-mood-pill" id="pinwheel-profile-mood-wrap" title="Mood Syma hari ini">
+                  <span class="pinwheel-profile-mood-dot" aria-hidden="true"></span>
+                  <span id="pinwheel-profile-mood">🌸 Tenang</span>
+                </div>
               </div>
             </div>
 
@@ -5004,19 +5011,20 @@
                 <span class="pill-icon">🧭</span>
                 <span>Explore Universe</span>
               </button>
-              <button type="button" class="pinwheel-nav-pill-btn" id="btn-pinwheel-nav-orbit"
-                aria-label="Our Little Orbit">
-                <span class="pill-icon">📅</span>
-                <span>Orbit</span>
-              </button>
               <button type="button" class="pinwheel-nav-pill-btn" id="btn-pinwheel-top-story" aria-label="Story">
                 <span class="pill-icon">📖</span>
                 <span>Story</span>
               </button>
             </nav>
 
-            <!-- C. Right: Settings Button & Behind the Pinwheel Pill -->
+            <!-- C. Right: Author Workshop (Lele Only), Settings Button & Behind the Pinwheel Pill -->
             <div class="pinwheel-header-right">
+              <button type="button" class="pinwheel-nav-pill-btn pinwheel-author-workshop-pill"
+                id="btn-pinwheel-author-workshop" style="display:none;" aria-hidden="true"
+                aria-label="Ruang Pengelolaan Author Lele" title="The Author's Workshop (Lele Only)">
+                <span class="pill-icon">🪶</span>
+                <span>Author Workshop</span>
+              </button>
               <button type="button" class="pinwheel-behind-pill" id="btn-pinwheel-behind"
                 title="Buka Cerita Rahasia: BEHIND THE PINWHEEL">
                 <span class="pinwheel-behind-icon" aria-hidden="true">🎐</span>
@@ -5089,52 +5097,117 @@
 
           </div>
 
-          <!-- 5. BOTTOM BAR (Music Player, Center Tagline, Gallery & Collection) -->
+          <!-- 5. SYMA MOOD PICKER WIDGET (PINWHEEL Mood System) -->
+          <div class="pinwheel-mood-container" id="pinwheel-mood-container">
+            <div class="pinwheel-mood-card" id="pinwheel-mood-card">
+              <div class="pinwheel-mood-icon-wrap" aria-hidden="true">
+                <span class="pinwheel-mood-icon" id="pinwheel-mood-icon">🌸</span>
+              </div>
+              <div class="pinwheel-mood-details">
+                <span class="pinwheel-mood-header-text">Mood Hari Ini</span>
+                <div class="pinwheel-mood-state-row">
+                  <span class="pinwheel-mood-state-text" id="pinwheel-mood-text">Tenang</span>
+                  <button type="button" class="pinwheel-btn-toggle-mood-picker" id="btn-pinwheel-toggle-mood-picker"
+                    aria-label="Pilih Mood Hari Ini" aria-expanded="false" title="Ubah Mood Syma">
+                    <span class="pinwheel-picker-caret" id="pinwheel-picker-caret">▾</span>
+                  </button>
+                </div>
+                <span class="pinwheel-mood-song-title" id="pinwheel-mood-song">♫ Pinwheel Sakura Breeze ♫</span>
+              </div>
+              <button type="button" class="pinwheel-mood-play-btn" id="btn-pinwheel-mood-play"
+                aria-label="Putar Rekomendasi Musik Mood" title="Putar Rekomendasi Lagu">
+                <span id="pinwheel-mood-play-icon">▶</span>
+              </button>
+            </div>
+
+            <div class="pinwheel-mood-options-bar" id="pinwheel-mood-options-bar" role="radiogroup"
+              aria-label="Pilihan Mood Syma Hari Ini">
+              <button type="button" class="pinwheel-mood-option-pill" data-mood="bahagia" role="radio"
+                aria-checked="false">
+                <span class="mood-opt-icon">😊</span>
+                <span class="mood-opt-label">Bahagia</span>
+              </button>
+              <button type="button" class="pinwheel-mood-option-pill" data-mood="bersemangat" role="radio"
+                aria-checked="false">
+                <span class="mood-opt-icon">🥰</span>
+                <span class="mood-opt-label">Bersemangat</span>
+              </button>
+              <button type="button" class="pinwheel-mood-option-pill active" data-mood="tenang" role="radio"
+                aria-checked="true">
+                <span class="mood-opt-icon">🌸</span>
+                <span class="mood-opt-label">Tenang</span>
+              </button>
+              <button type="button" class="pinwheel-mood-option-pill" data-mood="sedih" role="radio"
+                aria-checked="false">
+                <span class="mood-opt-icon">🌧️</span>
+                <span class="mood-opt-label">Sedih</span>
+              </button>
+              <button type="button" class="pinwheel-mood-option-pill" data-mood="lelah" role="radio"
+                aria-checked="false">
+                <span class="mood-opt-icon">🌙</span>
+                <span class="mood-opt-label">Lelah</span>
+              </button>
+              <button type="button" class="pinwheel-mood-option-pill" data-mood="bersyukur" role="radio"
+                aria-checked="false">
+                <span class="mood-opt-icon">✨</span>
+                <span class="mood-opt-label">Bersyukur</span>
+              </button>
+              <button type="button" class="pinwheel-mood-option-pill" data-mood="melamun" role="radio"
+                aria-checked="false">
+                <span class="mood-opt-icon">💭</span>
+                <span class="mood-opt-label">Melamun</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 6. BOTTOM BAR (Bottom-Left Cluster: Music Player + Gallery & Collection, Center Tagline) -->
           <div class="pinwheel-bottom-bar">
 
-            <!-- Bottom Left: Music Player -->
-            <div class="pinwheel-music-player" id="pinwheel-music-player" aria-label="Pemutar Musik PINWHEEL">
-              <div class="pinwheel-music-vinyl" id="pinwheel-music-vinyl" title="Piringan Hitam Moonlight Whispers">
-                <span>🌸</span>
-              </div>
-              <div class="pinwheel-music-info">
-                <span class="pinwheel-music-title" id="pinwheel-music-title">Moonlight Whispers</span>
-                <span class="pinwheel-music-sub" id="pinwheel-music-sub">Now Playing ♫</span>
-                <div class="pinwheel-music-progress-bar">
-                  <div class="pinwheel-music-progress-fill" id="pinwheel-music-progress-fill"></div>
+            <!-- Bottom Left Cluster: Music Player + Compact Icon-Only Gallery & Collection -->
+            <div class="pinwheel-bottom-left-cluster">
+              <div class="pinwheel-music-player" id="pinwheel-music-player" aria-label="Pemutar Musik PINWHEEL">
+                <div class="pinwheel-music-vinyl" id="pinwheel-music-vinyl" title="Piringan Hitam Moonlight Whispers">
+                  <span>🌸</span>
+                </div>
+                <div class="pinwheel-music-info">
+                  <span class="pinwheel-music-title" id="pinwheel-music-title">Moonlight Whispers</span>
+                  <span class="pinwheel-music-sub" id="pinwheel-music-sub">Now Playing ♫</span>
+                  <div class="pinwheel-music-progress-bar">
+                    <div class="pinwheel-music-progress-fill" id="pinwheel-music-progress-fill"></div>
+                  </div>
+                </div>
+                <div class="pinwheel-music-controls">
+                  <button type="button" class="pinwheel-music-ctrl-btn" id="btn-music-prev" aria-label="Lagu Sebelumnya"
+                    title="Previous">⏮</button>
+                  <button type="button" class="pinwheel-music-ctrl-btn pinwheel-play-btn" id="btn-music-play"
+                    aria-label="Putar Musik" title="Play / Pause">
+                    <span id="pinwheel-play-icon">▶</span>
+                  </button>
+                  <button type="button" class="pinwheel-music-ctrl-btn" id="btn-music-next" aria-label="Lagu Berikutnya"
+                    title="Next">⏭</button>
                 </div>
               </div>
-              <div class="pinwheel-music-controls">
-                <button type="button" class="pinwheel-music-ctrl-btn" id="btn-music-prev" aria-label="Lagu Sebelumnya"
-                  title="Previous">⏮</button>
-                <button type="button" class="pinwheel-music-ctrl-btn pinwheel-play-btn" id="btn-music-play"
-                  aria-label="Putar Musik" title="Play / Pause">
-                  <span id="pinwheel-play-icon">▶</span>
+
+              <!-- Compact Icon-Only Gallery & Collection (Grouped in Bottom-Left) -->
+              <div class="pinwheel-bottom-actions" aria-label="Aksi Cepat Gallery & Collection">
+                <button type="button" class="pinwheel-big-action-btn pinwheel-icon-action-btn" id="btn-pinwheel-gallery"
+                  aria-label="Buka Galeri Foto Syma" title="Gallery">
+                  <span class="pinwheel-big-action-circle" aria-hidden="true">🖼</span>
                 </button>
-                <button type="button" class="pinwheel-music-ctrl-btn" id="btn-music-next" aria-label="Lagu Berikutnya"
-                  title="Next">⏭</button>
+                <button type="button" class="pinwheel-big-action-btn pinwheel-icon-action-btn"
+                  id="btn-pinwheel-collection" aria-label="Buka Koleksi Ikan & Barang Unik" title="Collection">
+                  <span class="pinwheel-big-action-circle" aria-hidden="true">🧰</span>
+                </button>
               </div>
             </div>
 
-            <!-- Bottom Center: Tagline -->
-            <div class="pinwheel-tagline-panel">
-              <span class="pinwheel-tagline-diamond">✦</span>
-              <span class="pinwheel-tagline-text">A quiet world, filled with endless possibilities.</span>
-              <span class="pinwheel-tagline-diamond">✦</span>
-            </div>
-
-            <!-- Bottom Right: Gallery & Collection Big Round Buttons -->
-            <div class="pinwheel-bottom-actions">
-              <button type="button" class="pinwheel-big-action-btn" id="btn-pinwheel-gallery"
-                aria-label="Buka Galeri Foto Syma">
-                <div class="pinwheel-big-action-circle">🖼</div>
-                <span class="pinwheel-big-action-label">Gallery</span>
-              </button>
-              <button type="button" class="pinwheel-big-action-btn" id="btn-pinwheel-collection"
-                aria-label="Buka Koleksi Ikan & Barang Unik">
-                <div class="pinwheel-big-action-circle">🧰</div>
-                <span class="pinwheel-big-action-label">Collection</span>
-              </button>
+            <!-- Bottom Right: Tagline -->
+            <div class="pinwheel-bottom-right-wrap">
+              <div class="pinwheel-tagline-panel">
+                <span class="pinwheel-tagline-diamond">✦</span>
+                <span class="pinwheel-tagline-text">A quiet world, filled with endless possibilities.</span>
+                <span class="pinwheel-tagline-diamond">✦</span>
+              </div>
             </div>
 
           </div>
@@ -5303,7 +5376,7 @@
           </div>
         </div>
 
-        <!-- MODAL 6: CAT GARDEN -->
+        <!-- MODAL 6: CAT GARDEN (Quick Info Fallback + Enter Overlay) -->
         <div class="pinwheel-modal-overlay" id="pinwheel-catgarden-modal" role="dialog" aria-modal="true"
           aria-hidden="true">
           <div class="pinwheel-modal-card">
@@ -5319,9 +5392,1466 @@
                 aria-label="Tutup">✕</button>
             </div>
             <p style="color:#cbd5e1; font-size:0.86rem; line-height:1.5;">
-              Taman bunga hydrangea ungu di mana kucing-kucing putih penunggu kuil bermain riang, mendengkur di atas
-              jembatan, dan menemani hari Syma.
+              <em>"Ten Little Souls, Ten Stories, One Place to Call Home."</em> — Sepuluh jiwa kecil menanti kisah
+              hangat bersama Syma di taman bunga hydrangea PINWHEEL.
             </p>
+            <div style="display:flex; justify-content:flex-end; margin-top:14px;">
+              <button type="button" class="pinwheel-action-btn primary" id="btn-enter-catcare-simulator">
+                🐾 Masuk ke Cat Garden PINWHEEL
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- OVERLAY: SYMA'S CAT GARDEN (10 BACKGROUND STORIES, 5-STAGE JOURNEY & CARE SANCTUARY) -->
+        <div class="pinwheel-catgarden-overlay" id="pinwheel-catgarden-overlay" role="dialog" aria-modal="true"
+          aria-hidden="true" aria-label="Syma's Cat Garden — Ten Little Souls, Ten Stories, One Place to Call Home">
+          <div class="pinwheel-catgarden-particles" aria-hidden="true">
+            <span class="particle p1">🌸</span>
+            <span class="particle p2">✨</span>
+            <span class="particle p3">🐾</span>
+            <span class="particle p4">🌸</span>
+            <span class="particle p5">🌙</span>
+            <span class="particle p6">✧</span>
+          </div>
+
+          <div class="pinwheel-catgarden-container">
+            <header class="pinwheel-catgarden-header">
+              <div class="pinwheel-catgarden-header-brand">
+                <div class="catgarden-header-icon" aria-hidden="true">🐱</div>
+                <div>
+                  <div class="catgarden-header-badge">SYMA'S CAT GARDEN · TEN LITTLE SOULS</div>
+                  <h2 class="catgarden-header-title">
+                    <span>Taman Penyelamatan:</span>
+                    <span class="catgarden-header-catname" id="cat-garden-active-name">Bab 1 · Tamu Kecil</span>
+                  </h2>
+                </div>
+              </div>
+
+              <nav class="catgarden-nav-tabs" aria-label="Navigasi Cat Garden">
+                <button type="button" class="catgarden-tab-btn active" id="cat-tab-btn-story">📖 Cerita &amp;
+                  Misi</button>
+                <button type="button" class="catgarden-tab-btn" id="cat-tab-btn-care">🌿 Taman &amp; Rawat</button>
+                <button type="button" class="catgarden-tab-btn" id="cat-tab-btn-profile">🐾 Profil Kucing</button>
+                <button type="button" class="catgarden-tab-btn" id="cat-tab-btn-collection">📚 10 Kucing</button>
+                <button type="button" class="catgarden-tab-btn" id="cat-tab-btn-daily">📅 Harian</button>
+              </nav>
+
+              <button type="button" class="pinwheel-catgarden-close-btn" id="btn-close-catgarden-overlay"
+                aria-label="Kembali ke Universe PINWHEEL" title="Tutup Cat Garden">✕</button>
+            </header>
+
+            <div class="cat-access-banner visitor-mode" id="cat-garden-access-banner" role="status">
+              👁️ Memeriksa hak akses Cat Garden...
+            </div>
+
+            <main class="pinwheel-catgarden-main">
+              <!-- TAB 1: 10 BACKGROUND STORIES & 5-STAGE JOURNEY -->
+              <section class="catgarden-panel active" id="cat-panel-story" style="display:block;">
+                <div class="cat-story-hero-card">
+                  <div class="cat-story-hero-visual" id="cat-story-avatar-box"></div>
+                  <div class="cat-story-hero-meta">
+                    <span class="cat-story-chapter-tag" id="cat-story-chapter-tag">Bab 1 dari 10</span>
+                    <h3 class="cat-story-main-title" id="cat-story-main-title">🌧️ The Little Visitor</h3>
+                    <p class="cat-story-epithet" id="cat-story-epithet">Belum Bernama · Tamu Kecil di Tengah Hujan</p>
+                    <div class="cat-journey-stepper" id="cat-story-stepper" aria-label="5 Tahap Perjalanan"></div>
+                  </div>
+                </div>
+
+                <div id="cat-story-mission-box"></div>
+
+                <div class="cat-story-book-card">
+                  <div class="cat-story-book-header">
+                    <h4>📜 Buku Kisah Hidupnya</h4>
+                    <span>Ten Little Souls, Ten Stories, One Place to Call Home</span>
+                  </div>
+                  <div class="cat-story-full-narrative" id="cat-story-full-narrative"></div>
+                </div>
+              </section>
+
+              <!-- TAB 2: SANCTUARY STAGE & CARE -->
+              <section class="catgarden-panel" id="cat-panel-care" style="display:none;">
+                <div class="cat-care-story-banner" id="cat-care-story-banner" style="display:none;"></div>
+
+                <div class="cat-sanctuary-stage" id="cat-sanctuary-stage">
+                  <div class="cat-stage-sky-fx">
+                    <span class="cat-stage-cloud c1">☁️</span>
+                    <span class="cat-stage-cloud c2">🌙</span>
+                  </div>
+                  <div class="cat-scenery-props">
+                    <span class="cat-prop-house" title="Pondok Kucing Sanctuary">🏡</span>
+                    <span class="cat-prop-cushion" title="Bantal Lavender">🛋️</span>
+                    <span class="cat-prop-foodbowl" title="Mangkuk Makan">🥣</span>
+                    <span class="cat-prop-fountain" title="Pancuran Embun">⛲</span>
+                    <span class="cat-prop-pinwheel" title="Kincir Angin PINWHEEL">🎐</span>
+                    <button type="button" class="cat-prop-aquarium" id="cat-garden-aquarium-prop"
+                      title="Akuarium dari The Whispering Pond"
+                      style="position:absolute; right:215px; bottom:32px; background:rgba(15,23,42,0.7); border:1px solid rgba(56,189,248,0.5); border-radius:50%; width:46px; height:46px; z-index:4;">
+                      <span>🫧</span>
+                      <span class="cat-aquarium-fish" id="cat-garden-aquarium-fish-icon">🐟</span>
+                    </button>
+                  </div>
+                  <div class="cat-speech-bubble-wrap">
+                    <div class="cat-speech-bubble" id="cat-sanctuary-speech">"Meww..."</div>
+                  </div>
+                  <div class="cat-center-avatar-wrap" id="cat-sanctuary-center-cat" title="Sentuh untuk menyapa"></div>
+                  <div class="cat-garden-residents-layer" id="cat-garden-residents-layer"></div>
+                  <div class="cat-stage-ground">
+                    <span class="flower-dec">🌸</span>
+                    <span class="flower-dec">🌿</span>
+                    <span class="flower-dec">🌸</span>
+                    <span class="flower-dec">✨</span>
+                    <span class="flower-dec">🌸</span>
+                  </div>
+                </div>
+
+                <div class="cat-growth-tracker-card">
+                  <div class="cat-growth-header">
+                    <div class="cat-growth-info">
+                      <span class="cat-growth-stage-badge" id="cat-garden-stage-badge">🍼 BABY KITTEN</span>
+                      <span class="cat-growth-breed-tag" id="cat-garden-breed-tag">🌧️ The Little Visitor</span>
+                    </div>
+                    <span class="cat-growth-pct" id="cat-growth-progress-text">0 / 100 EXP</span>
+                  </div>
+                  <div class="cat-growth-bar-track">
+                    <div class="cat-growth-bar-fill" id="cat-growth-progress-fill" style="width:0%;"></div>
+                  </div>
+                </div>
+
+                <div class="cat-needs-gauges-grid">
+                  <div class="cat-need-item">
+                    <div class="cat-need-header"><span>🐟 Kenyang</span><span id="cat-need-hunger-val">75%</span></div>
+                    <div class="cat-need-track">
+                      <div class="cat-need-fill" id="cat-need-hunger-fill" style="width:75%; background:#f59e0b;"></div>
+                    </div>
+                  </div>
+                  <div class="cat-need-item">
+                    <div class="cat-need-header"><span>💧 Segar</span><span id="cat-need-thirst-val">80%</span></div>
+                    <div class="cat-need-track">
+                      <div class="cat-need-fill" id="cat-need-thirst-fill" style="width:80%; background:#38bdf8;"></div>
+                    </div>
+                  </div>
+                  <div class="cat-need-item">
+                    <div class="cat-need-header"><span>⚡ Energi</span><span id="cat-need-energy-val">85%</span></div>
+                    <div class="cat-need-track">
+                      <div class="cat-need-fill" id="cat-need-energy-fill" style="width:85%; background:#a855f7;"></div>
+                    </div>
+                  </div>
+                  <div class="cat-need-item">
+                    <div class="cat-need-header"><span>🌸 Ceria</span><span id="cat-need-happiness-val">75%</span></div>
+                    <div class="cat-need-track">
+                      <div class="cat-need-fill" id="cat-need-happiness-fill" style="width:75%; background:#f472b6;">
+                      </div>
+                    </div>
+                  </div>
+                  <div class="cat-need-item">
+                    <div class="cat-need-header"><span>✨ Bersih</span><span id="cat-need-cleanliness-val">85%</span>
+                    </div>
+                    <div class="cat-need-track">
+                      <div class="cat-need-fill" id="cat-need-cleanliness-fill" style="width:85%; background:#34d399;">
+                      </div>
+                    </div>
+                  </div>
+                  <div class="cat-need-item">
+                    <div class="cat-need-header"><span>🤍 Kasih</span><span id="cat-need-affection-val">55%</span></div>
+                    <div class="cat-need-track">
+                      <div class="cat-need-fill" id="cat-need-affection-fill" style="width:55%; background:#fb7185;">
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="cat-actions-panel">
+                  <div class="cat-actions-title">🐾 Aktivitas Perawatan Sanctuary (Khusus Syma setelah Adopsi)</div>
+                  <div class="cat-actions-grid">
+                    <button type="button" class="cat-action-btn"
+                      id="btn-cat-act-feed"><span>🐟</span><small>Makan</small></button>
+                    <button type="button" class="cat-action-btn"
+                      id="btn-cat-act-drink"><span>💧</span><small>Minum</small></button>
+                    <button type="button" class="cat-action-btn"
+                      id="btn-cat-act-bath"><span>🛁</span><small>Mandi</small></button>
+                    <button type="button" class="cat-action-btn"
+                      id="btn-cat-act-brush"><span>🪮</span><small>Sisir</small></button>
+                    <button type="button" class="cat-action-btn"
+                      id="btn-cat-act-play"><span>🧶</span><small>Main</small></button>
+                    <button type="button" class="cat-action-btn"
+                      id="btn-cat-act-pet"><span>🤍</span><small>Elus</small></button>
+                    <button type="button" class="cat-action-btn"
+                      id="btn-cat-act-sleep"><span>💤</span><small>Tidur</small></button>
+                    <button type="button" class="cat-action-btn"
+                      id="btn-cat-act-clean"><span>🧹</span><small>Bersih</small></button>
+                  </div>
+                </div>
+              </section>
+
+              <!-- TAB 3: PROFILE & MEMORIES -->
+              <section class="catgarden-panel" id="cat-panel-profile" style="display:none;">
+                <div class="cat-profile-container">
+                  <div class="cat-profile-card">
+                    <div class="cat-prof-avatar-box" id="cat-prof-avatar-box"></div>
+                    <div class="cat-prof-meta">
+                      <div
+                        style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+                        <h3 class="cat-prof-title" id="cat-prof-title">Bab 1 · Tamu Kecil</h3>
+                        <button type="button" class="pinwheel-action-btn" id="btn-cat-prof-rename"
+                          style="display:none;">✏️ Ganti Nama</button>
+                      </div>
+                      <div class="cat-prof-breed" id="cat-prof-breed">🌧️ The Little Visitor</div>
+                      <div class="cat-prof-badge-row">
+                        <span class="cat-prof-badge" id="cat-prof-stage">📖 Perjalanan Tahap 1/5</span>
+                      </div>
+                      <div class="cat-prof-details-grid">
+                        <div><strong>Kepribadian:</strong> <span id="cat-prof-trait">-</span></div>
+                        <div><strong>Mainan Favorit:</strong> <span id="cat-prof-favtoy">-</span></div>
+                        <div><strong>Sajian Favorit:</strong> <span id="cat-prof-favfood">-</span></div>
+                        <div><strong>Total Perawatan:</strong> <span id="cat-prof-totalcare">0</span></div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="cat-memory-album-card" id="cat-prof-story-summary"></div>
+
+                  <div class="cat-memory-album-card">
+                    <div class="cat-memory-header">
+                      <h3>✧ Album Kenangan &amp; Perjalanan</h3>
+                    </div>
+                    <div class="cat-memory-timeline" id="cat-prof-memory-timeline"></div>
+                  </div>
+                </div>
+              </section>
+
+              <!-- TAB 4: 10 CATS CHAPTER COLLECTION -->
+              <section class="catgarden-panel" id="cat-panel-collection" style="display:none;">
+                <div class="cat-collection-header-row">
+                  <h3>📚 10 Bab Jiwa Kecil — Cat Garden</h3>
+                  <span class="cat-collection-adult-badge" id="cat-collection-adult-count">0 / 10 Terbuka &amp;
+                    Diadopsi</span>
+                </div>
+                <div class="cat-collection-10-grid" id="cat-collection-10-grid"></div>
+              </section>
+
+              <!-- TAB 5: DAILY CARE CHECKLIST -->
+              <section class="catgarden-panel" id="cat-panel-daily" style="display:none;">
+                <div class="cat-daily-container">
+                  <div class="cat-daily-card">
+                    <div class="cat-daily-header">
+                      <span class="daily-icon">☀️</span>
+                      <div>
+                        <h3>Rutinitas Kasih Sayang Harian</h3>
+                        <p>Selesaikan rutinitas perawatan bersama kucing yang sudah diadopsi untuk bonus EXP.</p>
+                      </div>
+                    </div>
+                    <div class="cat-daily-quest-list" id="cat-daily-quest-list"></div>
+                    <button type="button" class="pinwheel-action-btn primary" id="btn-claim-daily-bonus"
+                      style="width:100%; margin-top:14px;" disabled>Selesaikan Seluruh Rutinitas untuk Membuka
+                      Bonus</button>
+                  </div>
+                </div>
+              </section>
+            </main>
+          </div>
+
+          <!-- NAMING MOMENT CEREMONY MODAL -->
+          <div class="cat-modal-dialog-overlay" id="cat-naming-modal" role="dialog" aria-modal="true"
+            aria-hidden="true">
+            <div class="cat-modal-dialog-card">
+              <div class="cat-naming-ribbon">🏷️ Tahap 5 · Naming Moment Syma</div>
+              <div class="cat-naming-avatar" id="cat-naming-avatar"></div>
+              <h3 class="cat-naming-breed-title" id="cat-naming-breed-title"></h3>
+              <p class="cat-naming-breed-desc" id="cat-naming-breed-desc"></p>
+              <div class="cat-naming-trait-pill" id="cat-naming-trait"></div>
+              <div class="cat-naming-form-box">
+                <label class="cat-naming-label" for="cat-naming-input">Berikan Nama Pilihanmu Sendiri:</label>
+                <input type="text" class="cat-naming-input" id="cat-naming-input" maxlength="32"
+                  placeholder="Ketik nama pilihan Syma sendiri..." autocomplete="off">
+                <p class="cat-naming-tip">✧ Nama ini diberikan langsung oleh Syma dan membuka bab kisah kucing
+                  berikutnya.</p>
+                <div style="display:flex; gap:8px; margin-top:10px;">
+                  <button type="button" class="pinwheel-action-btn" id="btn-cat-cancel-naming"
+                    style="flex:0 0 auto;">Tutup</button>
+                  <button type="button" class="pinwheel-action-btn primary" id="btn-cat-confirm-naming"
+                    style="flex:1;">🌸 Simpan Nama &amp; Buka Bab Berikutnya</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- GROWTH CELEBRATION MODAL -->
+          <div class="cat-modal-dialog-overlay" id="cat-growth-modal" role="dialog" aria-modal="true"
+            aria-hidden="true">
+            <div class="cat-modal-dialog-card">
+              <div class="cat-growth-modal-sparkles">✨🌸👑🌸✨</div>
+              <h3 class="cat-growth-modal-title" id="cat-growth-title">Bertumbuh!</h3>
+              <div class="cat-growth-stage-pill" id="cat-growth-badge"></div>
+              <div class="cat-growth-modal-visual" id="cat-growth-visual"></div>
+              <p class="cat-growth-modal-desc" id="cat-growth-desc"></p>
+              <div id="cat-growth-next-banner" style="display:none;"></div>
+              <button type="button" class="pinwheel-action-btn primary" id="btn-close-growth-modal"
+                style="width:100%; margin-top:12px;">✨ Lanjutkan</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- SECRET BIRTHDAY PREPARATION MODAL (SYMA BEFORE SCHEDULE — ZERO SPOILERS) -->
+        <div class="pinwheel-modal-overlay" id="pinwheel-birthday-prep-modal" role="dialog" aria-modal="true"
+          aria-hidden="true">
+          <div class="pinwheel-modal-card pinwheel-blue-prep-card">
+            <div class="pinwheel-modal-header">
+              <div class="pinwheel-modal-header-left">
+                <span class="pinwheel-modal-icon-badge pinwheel-blue-seal-badge">✉️</span>
+                <div>
+                  <span class="pinwheel-modal-tag pinwheel-blue-prep-tag">SEGEL BIRU · DALAM PERSIAPAN</span>
+                  <h3 class="pinwheel-modal-title">A Little Surprise Is Being Prepared...</h3>
+                </div>
+              </div>
+              <button type="button" class="pinwheel-modal-close-btn" id="btn-close-birthday-prep-modal"
+                aria-label="Tutup">✕</button>
+            </div>
+            <p style="color:#dbeafe; font-size:0.9rem; line-height:1.65; margin:8px 0 12px;">
+              Sesuatu yang lembut sedang dipersiapkan perlahan di sudut langit biru PINWHEEL khusus untukmu.
+              Saat ini bingkisan ini masih tersegel rapi dalam tahap persiapan dan belum dapat dibuka.
+            </p>
+            <div class="pinwheel-prep-status-pill">
+              <span>🔵</span>
+              <span>Status: Dalam Persiapan · Belum Dapat Dibuka</span>
+            </div>
+            <div style="display:flex; justify-content:flex-end; margin-top:16px;">
+              <button type="button" class="pinwheel-action-btn primary" id="btn-dismiss-birthday-prep-modal">
+                💙 Kembali ke Taman
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- SECRET BIRTHDAY UNLOCKED FRAME MODAL (POST-SCHEDULE PLACEHOLDER — NO LETTER WRITTEN YET) -->
+        <div class="pinwheel-modal-overlay" id="pinwheel-birthday-unlocked-modal" role="dialog" aria-modal="true"
+          aria-hidden="true">
+          <div class="pinwheel-modal-card pinwheel-blue-prep-card">
+            <div class="pinwheel-modal-header">
+              <div class="pinwheel-modal-header-left">
+                <span class="pinwheel-modal-icon-badge pinwheel-blue-seal-badge">🩵</span>
+                <div>
+                  <span class="pinwheel-modal-tag pinwheel-blue-prep-tag">PINWHEEL · SURPRISE FRAME READY</span>
+                  <h3 class="pinwheel-modal-title">Segel Biru Telah Terbuka</h3>
+                </div>
+              </div>
+              <button type="button" class="pinwheel-modal-close-btn" id="btn-close-birthday-unlocked-modal"
+                aria-label="Tutup">✕</button>
+            </div>
+            <p style="color:#dbeafe; font-size:0.9rem; line-height:1.65;">
+              Waktu pembukaan resmi telah tercapai. Ruang kejutan ini siap menampilkan seluruh rangkai adegan yang
+              disiapkan khusus untuk Syma.
+            </p>
+          </div>
+        </div>
+
+        <!-- PRIVATE OVERLAY: THE AUTHOR'S WORKSHOP (STRICTLY AUTHENTICATED LELE ONLY) -->
+        <div class="author-workshop-overlay" id="author-workshop-overlay" role="dialog" aria-modal="true"
+          aria-hidden="true" aria-label="The Author's Workshop — Lele">
+          <div class="author-workshop-container">
+            <header class="aw-header">
+              <div class="aw-header-left">
+                <span class="aw-badge-icon" aria-hidden="true">🪶</span>
+                <div>
+                  <div class="aw-kicker">PRIVATE AUTHOR'S WORKSHOP · HANYA LELE</div>
+                  <h2 class="aw-title">The Letter That Never Asked for a Reply</h2>
+                  <div class="aw-meta-row">
+                    <span>Pengirim: <strong>The Author — Lele</strong></span>
+                    <span>•</span>
+                    <span>Penerima: <strong>Syma (PINWHEEL)</strong></span>
+                    <span>•</span>
+                    <span>Jadwal Resmi: <strong>20 Januari 2027, 00.00 WIB</strong></span>
+                  </div>
+                </div>
+              </div>
+              <button type="button" class="aw-close-btn" id="btn-close-author-workshop"
+                aria-label="Tutup Workshop">✕</button>
+            </header>
+
+            <div class="aw-readiness-bar-card">
+              <div class="aw-readiness-top">
+                <strong id="aw-readiness-text">Kesiapan Proyek: 0%</strong>
+                <div class="aw-readiness-stats" id="aw-readiness-stats"></div>
+              </div>
+              <div class="aw-readiness-track">
+                <div class="aw-readiness-fill" id="aw-readiness-fill" style="width:0%;"></div>
+              </div>
+              <div class="aw-letter-shortcut-row">
+                <span class="aw-letter-shortcut-note">Ruang penulisan pribadi Lele (tersinkronisasi &amp; terpisah dari
+                  Syma)</span>
+                <button type="button" class="aw-btn-primary" id="btn-aw-open-letter-editor">✒️ Buka Editor Surat Pribadi
+                  (Lele)</button>
+              </div>
+            </div>
+
+            <div class="aw-main-grid">
+              <aside class="aw-scenes-panel">
+                <h3 class="aw-panel-heading">🌌 Struktur 6 Scene Kejutan</h3>
+                <div class="aw-scenes-list" id="aw-scenes-list"></div>
+              </aside>
+              <section class="aw-editor-panel" id="aw-scene-editor"></section>
+            </div>
+          </div>
+
+          <!-- SCENE & ENVELOPE PREVIEW MODAL (LELE AUTHOR ONLY) -->
+          <div class="author-preview-modal-overlay" id="author-scene-preview-modal" role="dialog" aria-modal="true"
+            aria-hidden="true">
+            <div class="author-preview-modal-card">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                <span style="font-size:0.78rem; font-weight:700; color:#7dd3fc; letter-spacing:0.06em;">PREVIEW KHUSUS
+                  THE AUTHOR (TIDAK MENGUBAH STATUS SYMA)</span>
+                <button type="button" class="aw-close-btn" id="btn-close-author-scene-preview"
+                  aria-label="Tutup Preview">✕</button>
+              </div>
+              <div id="author-scene-preview-stage"></div>
+            </div>
+          </div>
+
+          <!-- PRIVATE AUTHOR LETTER EDITOR MODAL (STRICTLY LELE ONLY) -->
+          <div class="author-letter-editor-overlay" id="author-letter-editor-modal" role="dialog" aria-modal="true"
+            aria-hidden="true" aria-label="Editor Surat Pribadi The Author">
+            <div class="aw-letter-editor-card">
+              <header class="aw-le-header">
+                <div>
+                  <span class="aw-le-kicker">PRIVATE LETTER EDITOR · KHUSUS LELE</span>
+                  <h3 class="aw-le-title">Lembar Surat Pribadi</h3>
+                </div>
+                <button type="button" class="aw-close-btn" id="btn-close-author-letter-editor"
+                  aria-label="Tutup Editor Surat">✕</button>
+              </header>
+
+              <div class="aw-le-toolbar">
+                <div class="aw-le-mode-tabs" role="tablist">
+                  <button type="button" class="aw-le-tab-btn active" id="btn-aw-letter-mode-edit" role="tab">✒️ Tulis
+                    &amp; Edit</button>
+                  <button type="button" class="aw-le-tab-btn" id="btn-aw-letter-mode-preview" role="tab">📄 Preview
+                    Surat</button>
+                </div>
+                <span class="aw-le-save-status" id="aw-letter-save-status">Lembar masih kosong</span>
+              </div>
+
+              <div class="aw-le-meta-bar">
+                <span class="aw-le-stats" id="aw-letter-stats">0 paragraf · 0 kata · 0 karakter (0 B)</span>
+                <div class="aw-le-jump-group">
+                  <button type="button" class="aw-le-jump-btn" id="btn-aw-letter-jump-top"
+                    title="Ke bagian awal naskah">↑ Awal</button>
+                  <button type="button" class="aw-le-jump-btn" id="btn-aw-letter-jump-bottom"
+                    title="Ke bagian akhir naskah">↓ Akhir</button>
+                </div>
+              </div>
+
+              <div class="aw-le-capacity-warning" id="aw-letter-capacity-warning" style="display:none;"
+                role="status"></div>
+
+              <div class="aw-le-pane" id="aw-letter-edit-pane">
+                <textarea id="aw-letter-draft-textarea" class="aw-le-textarea" placeholder="Tulis suratmu di sini..."
+                  aria-label="Area penulisan surat pribadi"></textarea>
+                <div class="aw-le-signature-field">
+                  <label class="aw-le-sig-label" for="aw-letter-signature-input">Tanda tangan / identitas pengirim
+                    (opsional)</label>
+                  <input type="text" id="aw-letter-signature-input" class="aw-le-sig-input"
+                    placeholder="Kosongkan jika tidak ingin menampilkan tanda tangan..."
+                    aria-label="Tanda tangan atau identitas pengirim opsional">
+                </div>
+              </div>
+
+              <div class="aw-le-pane aw-le-preview-pane" id="aw-letter-preview-pane" style="display:none;">
+                <div class="aw-le-paper-sheet" id="aw-letter-paper-preview-sheet">
+                  <div class="aw-le-paper-ornament" aria-hidden="true">✦ · ✦</div>
+                  <div class="aw-le-paper-empty" id="aw-letter-paper-empty-hint">(Lembar surat masih kosong — belum ada
+                    tulisan.)</div>
+                  <div class="aw-le-paper-body" id="aw-letter-paper-preview-body"></div>
+                  <div class="aw-le-paper-signature" id="aw-letter-paper-preview-signature" style="display:none;"></div>
+                  <div class="aw-le-paper-ornament aw-le-paper-ornament-bottom" aria-hidden="true">✦</div>
+                </div>
+              </div>
+
+              <div class="aw-le-footer">
+                <label class="aw-le-ready-label">
+                  <input type="checkbox" id="aw-letter-ready-checkbox">
+                  <span>Tandai surat siap dirilis sesuai jadwal (20 Januari 2027, 00.00 WIB)</span>
+                </label>
+                <div class="aw-le-actions">
+                  <button type="button" class="aw-btn-secondary" id="btn-aw-reload-letter-draft">↻ Muat Ulang
+                    Draft</button>
+                  <button type="button" class="aw-btn-primary" id="btn-aw-save-letter-draft">💾 Simpan Draft</button>
+                  <button type="button" class="aw-btn-secondary" id="btn-aw-preview-letter-in-scene4">✨ Preview di Scene
+                    4</button>
+                  <button type="button" class="aw-btn-secondary" id="btn-aw-preview-letter-in-scene5">📖 Preview di Scene
+                    5</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- PLAYABLE CINEMATIC SCENE 1: THE QUIET MIDNIGHT (SECRET BIRTHDAY PROJECT) -->
+        <div class="scene1-midnight-overlay" id="birthday-scene1-overlay" role="dialog" aria-modal="true"
+          aria-hidden="true" aria-label="Scene 1: The Quiet Midnight">
+          <!-- Initial dark veil that fades smoothly as the night sky awakens -->
+          <div class="scene1-dark-veil" aria-hidden="true"></div>
+
+          <!-- Parallax & slow-zoom camera container -->
+          <div class="scene1-camera-layer" id="scene1-camera-layer">
+            <div class="scene1-sky-backdrop" aria-hidden="true"></div>
+            <div class="scene1-blue-aurora-glow" aria-hidden="true"></div>
+            <div class="scene1-stars-far" aria-hidden="true"></div>
+
+            <!-- Glowing soft moon -->
+            <div class="scene1-moon-wrap" aria-hidden="true">
+              <div class="scene1-moon-halo"></div>
+              <div class="scene1-moon-orb"></div>
+            </div>
+
+            <!-- Twinkling stars & drifting particles canvas -->
+            <canvas class="scene1-particles-canvas" id="scene1-particles-canvas" aria-hidden="true"></canvas>
+
+            <!-- Quiet dreamy fantasy landscape silhouette -->
+            <div class="scene1-silhouette-wrap" aria-hidden="true">
+              <svg class="scene1-silhouette-svg" viewBox="0 0 1440 420" preserveAspectRatio="none"
+                xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <linearGradient id="s1-hill-back" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#0b1736" stop-opacity="0.72" />
+                    <stop offset="100%" stop-color="#04091a" stop-opacity="0.96" />
+                  </linearGradient>
+                  <linearGradient id="s1-hill-front" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#060d24" stop-opacity="0.92" />
+                    <stop offset="100%" stop-color="#020511" stop-opacity="1" />
+                  </linearGradient>
+                  <radialGradient id="s1-water-glow" cx="72%" cy="62%" r="36%">
+                    <stop offset="0%" stop-color="#93c5fd" stop-opacity="0.22" />
+                    <stop offset="60%" stop-color="#3b82f6" stop-opacity="0.06" />
+                    <stop offset="100%" stop-color="#020511" stop-opacity="0" />
+                  </radialGradient>
+                </defs>
+                <!-- Distant quiet mountain ridge -->
+                <path d="M0,295 Q210,225 430,275 T910,255 T1440,280 L1440,420 L0,420 Z" fill="url(#s1-hill-back)" />
+                <!-- Distant pine silhouettes & tranquil ridge pavilion -->
+                <g fill="#050b1d" opacity="0.88">
+                  <path d="M165,274 L177,236 L189,274 Z" />
+                  <path d="M192,277 L202,248 L212,277 Z" />
+                  <path d="M250,268 L264,226 L278,268 Z" />
+                  <path d="M1210,272 L1224,234 L1238,272 Z" />
+                  <path d="M1245,276 L1257,246 L1269,276 Z" />
+                  <!-- Minimal sanctuary ridge silhouette -->
+                  <path d="M1018,262 L1068,242 L1118,262 L1106,262 L1106,284 L1030,284 L1030,262 Z" />
+                  <rect x="1044" y="264" width="4" height="20" />
+                  <rect x="1088" y="264" width="4" height="20" />
+                </g>
+                <!-- Foreground dark hillside -->
+                <path d="M0,335 Q280,290 610,338 T1180,322 T1440,342 L1440,420 L0,420 Z" fill="url(#s1-hill-front)" />
+                <!-- Moonlit water shimmer -->
+                <ellipse cx="1030" cy="368" rx="340" ry="38" fill="url(#s1-water-glow)" />
+                <g stroke="#bae6fd" stroke-opacity="0.22" stroke-linecap="round">
+                  <line x1="945" y1="358" x2="1085" y2="358" stroke-width="1.4" />
+                  <line x1="975" y1="370" x2="1055" y2="370" stroke-width="1.1" />
+                  <line x1="992" y1="382" x2="1040" y2="382" stroke-width="0.9" />
+                </g>
+              </svg>
+            </div>
+
+            <!-- Thin moving mist layers -->
+            <div class="scene1-mist-layer mist-1" aria-hidden="true"></div>
+            <div class="scene1-mist-layer mist-2" aria-hidden="true"></div>
+          </div>
+
+          <!-- Top minimal controls (Audio toggle + Close) -->
+          <div class="scene1-top-hud">
+            <button type="button" class="scene1-hud-btn" id="btn-scene1-audio" aria-pressed="true">
+              🔊 Suara Malam Aktif
+            </button>
+            <button type="button" class="scene1-hud-btn scene1-close-btn" id="btn-scene1-close"
+              aria-label="Tutup Scene 1">
+              ✕ Keluar
+            </button>
+          </div>
+
+          <!-- Author-only workshop preview bar (verified author only) -->
+          <div class="scene1-author-bar" id="scene1-author-bar" style="display:none;" aria-hidden="true">
+            <span class="scene1-author-badge">🪶 Author Preview · Scene 1</span>
+            <label class="scene1-author-status-label">
+              <span>Status:</span>
+              <select id="scene1-author-status-select" class="scene1-author-select"
+                aria-label="Status pengerjaan Scene 1">
+                <option value="Not Started">Not Started</option>
+                <option value="In Progress">In Progress</option>
+                <option value="Ready for Review">Ready for Review</option>
+                <option value="Completed">Completed</option>
+              </select>
+            </label>
+            <button type="button" class="scene1-author-btn" id="btn-scene1-replay-author">↻ Replay</button>
+            <button type="button" class="scene1-author-btn" id="btn-scene1-test-transition-author">⏭ Uji Transisi Scene
+              2</button>
+            <button type="button" class="scene1-author-btn" id="btn-scene1-close-author">✕ Kembali ke Workshop</button>
+          </div>
+
+          <!-- Center poetic story line & Scene 2 transition button -->
+          <div class="scene1-narrative-layer">
+            <span class="scene1-chapter-kicker">SCENE I · THE QUIET MIDNIGHT</span>
+            <p class="scene1-opening-line" id="scene1-opening-line">
+              Somewhere beneath the quiet midnight sky, a little story is waiting to unfold.
+            </p>
+            <button type="button" class="scene1-continue-btn" id="btn-scene1-continue">
+              <span>Lanjutkan ke Scene 2</span>
+              <span class="scene1-continue-arrow" aria-hidden="true">→</span>
+            </button>
+          </div>
+
+          <!-- Cinematic transition curtain into Scene 2 (The Little Pinwheel) -->
+          <div class="scene1-transition-curtain" id="scene1-transition-curtain" aria-hidden="true">
+            <div class="scene1-curtain-card">
+              <span class="scene1-curtain-badge">✦ TRANSISI SCENE BERIKUTNYA</span>
+              <h3 class="scene1-curtain-title">Scene 2 — The Little Pinwheel</h3>
+              <p class="scene1-curtain-desc">
+                Langkah kaki perlahan berhenti di sebuah taman malam yang sunyi, di mana kincir biru kecil menanti...
+              </p>
+              <div class="scene1-curtain-actions">
+                <button type="button" class="scene1-hud-btn" id="btn-scene1-curtain-replay">↻ Putar Ulang Scene
+                  1</button>
+                <button type="button" class="scene1-hud-btn scene1-close-btn" id="btn-scene1-curtain-back">←
+                  Kembali</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- PLAYABLE CINEMATIC SCENE 2: THE LITTLE PINWHEEL (SECRET BIRTHDAY PROJECT) -->
+        <div class="scene2-midnight-overlay" id="birthday-scene2-overlay" role="dialog" aria-modal="true"
+          aria-hidden="true" aria-label="Scene 2: The Little Pinwheel">
+          <div class="scene2-dark-veil" aria-hidden="true"></div>
+
+          <!-- Gentle push-in camera & pointer parallax layer -->
+          <div class="scene2-camera-layer" id="scene2-camera-layer">
+            <div class="scene2-sky-backdrop" aria-hidden="true"></div>
+            <div class="scene2-moon-orb" aria-hidden="true"></div>
+            <div class="scene2-moonbeam" id="scene2-moonbeam" aria-hidden="true"></div>
+
+            <!-- Starlight & circling firefly particles canvas -->
+            <canvas class="scene2-particles-canvas" id="scene2-particles-canvas" aria-hidden="true"></canvas>
+
+            <!-- Quiet midnight garden hills silhouette -->
+            <div class="scene2-garden-hills" aria-hidden="true">
+              <svg class="scene2-hills-svg" viewBox="0 0 1440 420" preserveAspectRatio="none"
+                xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <linearGradient id="s2-hill-far" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#0b1838" stop-opacity="0.72" />
+                    <stop offset="100%" stop-color="#04091b" stop-opacity="0.96" />
+                  </linearGradient>
+                  <linearGradient id="s2-hill-near" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#081330" stop-opacity="0.95" />
+                    <stop offset="100%" stop-color="#020614" stop-opacity="1" />
+                  </linearGradient>
+                  <radialGradient id="s2-garden-pool" cx="50%" cy="62%" r="38%">
+                    <stop offset="0%" stop-color="#60a5fa" stop-opacity="0.22" />
+                    <stop offset="55%" stop-color="#1e40af" stop-opacity="0.08" />
+                    <stop offset="100%" stop-color="#020614" stop-opacity="0" />
+                  </radialGradient>
+                </defs>
+                <path d="M0,260 Q320,205 690,255 T1440,242 L1440,420 L0,420 Z" fill="url(#s2-hill-far)" />
+                <path d="M0,310 Q380,255 720,278 T1440,304 L1440,420 L0,420 Z" fill="url(#s2-hill-near)" />
+                <ellipse cx="720" cy="316" rx="460" ry="62" fill="url(#s2-garden-pool)" />
+              </svg>
+            </div>
+
+            <!-- Swaying night garden grass & glowing blue blooms (left & right clusters) -->
+            <div class="scene2-flora-cluster scene2-flora-left" aria-hidden="true">
+              <svg viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg">
+                <g class="scene2-grass-sway">
+                  <path d="M36,200 Q30,130 14,96" stroke="#1e3a6d" stroke-width="4" fill="none"
+                    stroke-linecap="round" />
+                  <path d="M56,200 Q62,118 82,78" stroke="#1e40af" stroke-width="3.5" fill="none"
+                    stroke-linecap="round" />
+                  <path d="M90,200 Q84,132 72,102" stroke="#172554" stroke-width="4.5" fill="none"
+                    stroke-linecap="round" />
+                  <path d="M132,200 Q144,128 164,90" stroke="#1e3a8a" stroke-width="3.2" fill="none"
+                    stroke-linecap="round" />
+                </g>
+                <g class="scene2-bloom-sway">
+                  <path d="M114,200 Q110,145 122,108" stroke="#3b82f6" stroke-width="2.4" fill="none"
+                    stroke-linecap="round" />
+                  <circle cx="122" cy="104" r="7" fill="#93c5fd" opacity="0.88" />
+                  <circle cx="122" cy="104" r="14" fill="#60a5fa" opacity="0.24" />
+                  <path d="M188,200 Q194,155 182,126" stroke="#2563eb" stroke-width="2.2" fill="none"
+                    stroke-linecap="round" />
+                  <circle cx="182" cy="122" r="5.5" fill="#bfdbfe" opacity="0.82" />
+                  <circle cx="182" cy="122" r="11" fill="#3b82f6" opacity="0.22" />
+                </g>
+              </svg>
+            </div>
+            <div class="scene2-flora-cluster scene2-flora-right" aria-hidden="true">
+              <svg viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg">
+                <g class="scene2-grass-sway delay-alt">
+                  <path d="M284,200 Q290,126 306,88" stroke="#1e3a6d" stroke-width="4" fill="none"
+                    stroke-linecap="round" />
+                  <path d="M254,200 Q246,120 226,82" stroke="#1e40af" stroke-width="3.5" fill="none"
+                    stroke-linecap="round" />
+                  <path d="M214,200 Q222,135 236,104" stroke="#172554" stroke-width="4.5" fill="none"
+                    stroke-linecap="round" />
+                  <path d="M174,200 Q162,134 146,98" stroke="#1e3a8a" stroke-width="3.2" fill="none"
+                    stroke-linecap="round" />
+                </g>
+                <g class="scene2-bloom-sway delay-alt">
+                  <path d="M196,200 Q202,146 188,112" stroke="#3b82f6" stroke-width="2.4" fill="none"
+                    stroke-linecap="round" />
+                  <circle cx="188" cy="108" r="6.8" fill="#93c5fd" opacity="0.88" />
+                  <circle cx="188" cy="108" r="14" fill="#60a5fa" opacity="0.24" />
+                  <path d="M132,200 Q126,156 138,128" stroke="#2563eb" stroke-width="2.2" fill="none"
+                    stroke-linecap="round" />
+                  <circle cx="138" cy="124" r="5.2" fill="#bfdbfe" opacity="0.82" />
+                  <circle cx="138" cy="124" r="11" fill="#3b82f6" opacity="0.22" />
+                </g>
+              </svg>
+            </div>
+
+            <!-- Central Interactive Little Blue Pinwheel -->
+            <div class="scene2-pinwheel-stage">
+              <div class="scene2-pinwheel-actor" id="scene2-pinwheel-actor" role="button" tabindex="0"
+                aria-label="Kincir Angin Biru Kecil — sentuh atau klik untuk memberi hembusan angin">
+                <div class="scene2-pinwheel-aura" aria-hidden="true"></div>
+                <svg class="scene2-pinwheel-svg" viewBox="0 0 220 320" xmlns="http://www.w3.org/2000/svg">
+                  <defs>
+                    <linearGradient id="s2-stem-grad" x1="0" y1="0" x2="1" y2="0">
+                      <stop offset="0%" stop-color="#1e293b" />
+                      <stop offset="45%" stop-color="#475569" />
+                      <stop offset="100%" stop-color="#0f172a" />
+                    </linearGradient>
+                    <linearGradient id="s2-vane-front" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stop-color="#bae6fd" stop-opacity="0.95" />
+                      <stop offset="55%" stop-color="#60a5fa" stop-opacity="0.9" />
+                      <stop offset="100%" stop-color="#1d4ed8" stop-opacity="0.92" />
+                    </linearGradient>
+                    <linearGradient id="s2-vane-fold" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.82" />
+                      <stop offset="100%" stop-color="#1e3a8a" stop-opacity="0.94" />
+                    </linearGradient>
+                    <radialGradient id="s2-hub-glow" cx="50%" cy="50%" r="50%">
+                      <stop offset="0%" stop-color="#f0f9ff" />
+                      <stop offset="55%" stop-color="#7dd3fc" />
+                      <stop offset="100%" stop-color="#2563eb" />
+                    </radialGradient>
+                  </defs>
+
+                  <!-- Stem & base mound grass tufts -->
+                  <rect x="106.5" y="108" width="7" height="194" rx="3.5" fill="url(#s2-stem-grad)" />
+                  <path d="M84,304 Q96,282 104,298 Q112,276 122,299 Q132,282 142,304 Z" fill="#0f2554" opacity="0.9" />
+                  <path d="M98,298 Q95,274 86,265" stroke="#3b82f6" stroke-width="2" fill="none" stroke-linecap="round"
+                    opacity="0.7" />
+                  <circle cx="85" cy="263" r="3.5" fill="#bae6fd" opacity="0.85" />
+
+                  <!-- Rotating 4-blade Blue Pinwheel Rotor -->
+                  <g class="scene2-pinwheel-rotor" id="scene2-pinwheel-rotor" style="transform-origin: 110px 108px;">
+                    <!-- Blade North -->
+                    <g transform="translate(110, 108) rotate(0)">
+                      <path d="M0,0 L-10,-72 Q12,-82 32,-52 Q24,-22 0,0 Z" fill="url(#s2-vane-front)"
+                        stroke="rgba(224,242,254,0.45)" stroke-width="1" />
+                      <path d="M0,0 L-10,-72 L0,-44 Z" fill="url(#s2-vane-fold)" opacity="0.72" />
+                    </g>
+                    <!-- Blade East -->
+                    <g transform="translate(110, 108) rotate(90)">
+                      <path d="M0,0 L-10,-72 Q12,-82 32,-52 Q24,-22 0,0 Z" fill="url(#s2-vane-front)"
+                        stroke="rgba(224,242,254,0.45)" stroke-width="1" />
+                      <path d="M0,0 L-10,-72 L0,-44 Z" fill="url(#s2-vane-fold)" opacity="0.72" />
+                    </g>
+                    <!-- Blade South -->
+                    <g transform="translate(110, 108) rotate(180)">
+                      <path d="M0,0 L-10,-72 Q12,-82 32,-52 Q24,-22 0,0 Z" fill="url(#s2-vane-front)"
+                        stroke="rgba(224,242,254,0.45)" stroke-width="1" />
+                      <path d="M0,0 L-10,-72 L0,-44 Z" fill="url(#s2-vane-fold)" opacity="0.72" />
+                    </g>
+                    <!-- Blade West -->
+                    <g transform="translate(110, 108) rotate(270)">
+                      <path d="M0,0 L-10,-72 Q12,-82 32,-52 Q24,-22 0,0 Z" fill="url(#s2-vane-front)"
+                        stroke="rgba(224,242,254,0.45)" stroke-width="1" />
+                      <path d="M0,0 L-10,-72 L0,-44 Z" fill="url(#s2-vane-fold)" opacity="0.72" />
+                    </g>
+                    <!-- Center Luminous Hub -->
+                    <circle cx="110" cy="108" r="9.5" fill="url(#s2-hub-glow)" stroke="#e0f2fe" stroke-width="1.4" />
+                    <circle cx="110" cy="108" r="16" fill="rgba(125,211,252,0.22)" />
+                  </g>
+                </svg>
+                <span class="scene2-pinwheel-hint">✦ Sentuh kincir biru</span>
+              </div>
+            </div>
+
+            <!-- Thin drifting bottom mist consistent with Scene 1 -->
+            <div class="scene2-mist-layer mist-1" aria-hidden="true"></div>
+            <div class="scene2-mist-layer mist-2" aria-hidden="true"></div>
+          </div>
+
+          <!-- Top minimal HUD -->
+          <div class="scene1-top-hud scene2-top-hud">
+            <button type="button" class="scene1-hud-btn" id="btn-scene2-audio" aria-pressed="true">
+              🔊 Suara Malam Aktif
+            </button>
+            <button type="button" class="scene1-hud-btn scene1-close-btn" id="btn-scene2-close"
+              aria-label="Tutup Scene 2">
+              ✕ Keluar
+            </button>
+          </div>
+
+          <!-- Author-only workshop preview bar -->
+          <div class="scene1-author-bar scene2-author-bar" id="scene2-author-bar" style="display:none;"
+            aria-hidden="true">
+            <span class="scene1-author-badge">🪶 Author Preview · Scene 2</span>
+            <label class="scene1-author-status-label">
+              <span>Status:</span>
+              <select id="scene2-author-status-select" class="scene1-author-select"
+                aria-label="Status pengerjaan Scene 2">
+                <option value="Not Started">Not Started</option>
+                <option value="In Progress">In Progress</option>
+                <option value="Ready for Review">Ready for Review</option>
+                <option value="Completed">Completed</option>
+              </select>
+            </label>
+            <button type="button" class="scene1-author-btn" id="btn-scene2-replay-author">↻ Replay</button>
+            <button type="button" class="scene1-author-btn" id="btn-scene2-test-spin-author">✦ Uji Kincir</button>
+            <button type="button" class="scene1-author-btn" id="btn-scene2-test-transition-author">⏭ Uji Transisi Scene
+              3</button>
+            <button type="button" class="scene1-author-btn" id="btn-scene2-close-author">✕ Kembali ke Workshop</button>
+          </div>
+
+          <!-- Top-center subtle poetic opener & bottom-center continue CTA -->
+          <div class="scene2-narrative-layer">
+            <div class="scene2-text-group">
+              <span class="scene2-chapter-kicker">SCENE II · THE LITTLE PINWHEEL</span>
+              <p class="scene2-opening-line" id="scene2-opening-line">
+                Even the smallest things can hold the most beautiful stories.
+              </p>
+            </div>
+            <button type="button" class="scene2-continue-btn" id="btn-scene2-continue">
+              <span>Lanjutkan ke Scene 3</span>
+              <span aria-hidden="true">→</span>
+            </button>
+          </div>
+
+          <!-- Cinematic transition curtain into Scene 3 (A Letter Arrives) -->
+          <div class="scene1-transition-curtain scene2-transition-curtain" id="scene2-transition-curtain"
+            aria-hidden="true">
+            <div class="scene1-curtain-card">
+              <span class="scene1-curtain-badge">✦ TRANSISI SCENE BERIKUTNYA</span>
+              <h3 class="scene1-curtain-title">Scene 3 — A Letter Arrives</h3>
+              <p class="scene1-curtain-desc">
+                Angin malam perlahan membawa sepucuk amplop biru kecil menuju taman...
+              </p>
+              <div class="scene1-curtain-actions">
+                <button type="button" class="scene1-hud-btn" id="btn-scene2-curtain-replay">↻ Putar Ulang Scene
+                  2</button>
+                <button type="button" class="scene1-hud-btn scene1-close-btn" id="btn-scene2-curtain-back">←
+                  Kembali</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- PLAYABLE CINEMATIC SCENE 3: A LETTER ARRIVES (SECRET BIRTHDAY PROJECT) -->
+        <div class="scene3-midnight-overlay" id="birthday-scene3-overlay" role="dialog" aria-modal="true"
+          aria-hidden="true" aria-label="Scene 3: A Letter Arrives">
+          <div class="scene3-dark-veil" aria-hidden="true"></div>
+
+          <!-- Soft pan + zoom + parallax camera container -->
+          <div class="scene3-camera-layer" id="scene3-camera-layer">
+            <div class="scene3-sky-backdrop" aria-hidden="true"></div>
+            <div class="scene3-moon-orb" aria-hidden="true"></div>
+            <div class="scene3-moonbeam" aria-hidden="true"></div>
+
+            <!-- Wind particles, stars & landing fireflies canvas -->
+            <canvas class="scene3-particles-canvas" id="scene3-particles-canvas" aria-hidden="true"></canvas>
+
+            <!-- Garden hills silhouette consistent with Scene 2 -->
+            <div class="scene3-garden-hills" aria-hidden="true">
+              <svg class="scene2-hills-svg" viewBox="0 0 1440 420" preserveAspectRatio="none"
+                xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <linearGradient id="s3-hill-far" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#0b1838" stop-opacity="0.72" />
+                    <stop offset="100%" stop-color="#04091b" stop-opacity="0.96" />
+                  </linearGradient>
+                  <linearGradient id="s3-hill-near" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#081330" stop-opacity="0.95" />
+                    <stop offset="100%" stop-color="#020614" stop-opacity="1" />
+                  </linearGradient>
+                  <radialGradient id="s3-clearing-glow" cx="50%" cy="64%" r="36%">
+                    <stop offset="0%" stop-color="#93c5fd" stop-opacity="0.24" />
+                    <stop offset="55%" stop-color="#1d4ed8" stop-opacity="0.08" />
+                    <stop offset="100%" stop-color="#020614" stop-opacity="0" />
+                  </radialGradient>
+                </defs>
+                <path d="M0,262 Q340,210 700,256 T1440,244 L1440,420 L0,420 Z" fill="url(#s3-hill-far)" />
+                <path d="M0,310 Q420,258 760,280 T1440,305 L1440,420 L0,420 Z" fill="url(#s3-hill-near)" />
+                <ellipse cx="720" cy="316" rx="440" ry="60" fill="url(#s3-clearing-glow)" />
+              </svg>
+            </div>
+
+            <!-- Background Little Blue Pinwheel continuing its gentle spin -->
+            <div class="scene3-bg-pinwheel-wrap" aria-hidden="true">
+              <svg viewBox="0 0 180 260" xmlns="http://www.w3.org/2000/svg">
+                <rect x="87" y="88" width="6" height="162" rx="3" fill="#273552" />
+                <g id="scene3-bg-pinwheel-rotor" style="transform-origin: 90px 88px;">
+                  <g transform="translate(90, 88) rotate(0)">
+                    <path d="M0,0 L-8,-54 Q10,-62 24,-39 Q18,-17 0,0 Z" fill="#60a5fa" opacity="0.72" />
+                  </g>
+                  <g transform="translate(90, 88) rotate(90)">
+                    <path d="M0,0 L-8,-54 Q10,-62 24,-39 Q18,-17 0,0 Z" fill="#60a5fa" opacity="0.72" />
+                  </g>
+                  <g transform="translate(90, 88) rotate(180)">
+                    <path d="M0,0 L-8,-54 Q10,-62 24,-39 Q18,-17 0,0 Z" fill="#60a5fa" opacity="0.72" />
+                  </g>
+                  <g transform="translate(90, 88) rotate(270)">
+                    <path d="M0,0 L-8,-54 Q10,-62 24,-39 Q18,-17 0,0 Z" fill="#60a5fa" opacity="0.72" />
+                  </g>
+                  <circle cx="90" cy="88" r="7" fill="#bae6fd" opacity="0.88" />
+                </g>
+              </svg>
+            </div>
+
+            <!-- Swaying night garden grass tufts -->
+            <div class="scene2-flora-cluster scene2-flora-left" aria-hidden="true">
+              <svg viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg">
+                <g class="scene3-grass-sway">
+                  <path d="M38,200 Q30,130 14,96" stroke="#1e3a6d" stroke-width="4" fill="none"
+                    stroke-linecap="round" />
+                  <path d="M62,200 Q68,120 88,80" stroke="#1e40af" stroke-width="3.5" fill="none"
+                    stroke-linecap="round" />
+                  <path d="M126,200 Q120,148 132,110" stroke="#3b82f6" stroke-width="2.4" fill="none"
+                    stroke-linecap="round" />
+                  <circle cx="132" cy="106" r="6.5" fill="#93c5fd" opacity="0.82" />
+                </g>
+              </svg>
+            </div>
+            <div class="scene2-flora-cluster scene2-flora-right" aria-hidden="true">
+              <svg viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg">
+                <g class="scene3-grass-sway delay-alt">
+                  <path d="M284,200 Q290,126 306,88" stroke="#1e3a6d" stroke-width="4" fill="none"
+                    stroke-linecap="round" />
+                  <path d="M248,200 Q242,122 222,86" stroke="#1e40af" stroke-width="3.5" fill="none"
+                    stroke-linecap="round" />
+                  <path d="M196,200 Q202,148 188,112" stroke="#3b82f6" stroke-width="2.4" fill="none"
+                    stroke-linecap="round" />
+                  <circle cx="188" cy="108" r="6.5" fill="#93c5fd" opacity="0.82" />
+                </g>
+              </svg>
+            </div>
+
+            <!-- Wind-carried & Landed Sealed Blue Envelope Stage -->
+            <div class="scene3-envelope-stage">
+              <div class="scene3-envelope-flight-wrap">
+                <div class="scene3-envelope-actor" id="scene3-envelope-actor" role="button" tabindex="0"
+                  aria-label="Amplop biru kecil tersegel — sentuh untuk melihat cahaya lembut">
+                  <div class="scene3-envelope-aura" aria-hidden="true"></div>
+                  <div class="scene3-envelope-ripple" aria-hidden="true"></div>
+                  <svg class="scene3-envelope-svg" viewBox="0 0 180 124" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                      <linearGradient id="s3-env-body" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stop-color="#bae6fd" />
+                        <stop offset="48%" stop-color="#60a5fa" />
+                        <stop offset="100%" stop-color="#1e40af" />
+                      </linearGradient>
+                      <linearGradient id="s3-env-flap" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#e0f2fe" />
+                        <stop offset="100%" stop-color="#3b82f6" />
+                      </linearGradient>
+                      <radialGradient id="s3-wax-seal" cx="38%" cy="35%" r="60%">
+                        <stop offset="0%" stop-color="#f0f9ff" />
+                        <stop offset="45%" stop-color="#38bdf8" />
+                        <stop offset="100%" stop-color="#1d4ed8" />
+                      </radialGradient>
+                    </defs>
+                    <!-- Soft ground shadow -->
+                    <ellipse cx="90" cy="112" rx="68" ry="8" fill="rgba(2, 6, 23, 0.55)" />
+                    <!-- Main sealed envelope body -->
+                    <rect x="14" y="16" width="152" height="92" rx="11" fill="url(#s3-env-body)"
+                      stroke="rgba(224, 242, 254, 0.72)" stroke-width="1.6" />
+                    <!-- Inner pocket fold lines -->
+                    <path d="M18,104 L76,60 M162,104 L104,60" stroke="rgba(15, 35, 78, 0.28)" stroke-width="1.4" />
+                    <!-- Closed top flap (strictly sealed in Scene 3) -->
+                    <path d="M16,20 L90,74 L164,20 Q160,16 154,16 L26,16 Q20,16 16,20 Z" fill="url(#s3-env-flap)"
+                      stroke="rgba(240, 249, 255, 0.8)" stroke-width="1.3" />
+                    <!-- Blue wax star seal keeping mystery closed -->
+                    <circle cx="90" cy="70" r="14" fill="url(#s3-wax-seal)" stroke="#e0f2fe" stroke-width="1.4" />
+                    <path
+                      d="M90,61 L92.6,66.6 L98.6,67.4 L94.2,71.5 L95.3,77.4 L90,74.5 L84.7,77.4 L85.8,71.5 L81.4,67.4 L87.4,66.6 Z"
+                      fill="#f8fafc" opacity="0.94" />
+                  </svg>
+                  <span class="scene3-envelope-hint">✦ Amplop biru tersegel menanti</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Consistent bottom mist layers -->
+            <div class="scene3-mist-layer mist-1" aria-hidden="true"></div>
+            <div class="scene3-mist-layer mist-2" aria-hidden="true"></div>
+          </div>
+
+          <!-- Top minimal HUD -->
+          <div class="scene1-top-hud scene3-top-hud">
+            <button type="button" class="scene1-hud-btn" id="btn-scene3-audio" aria-pressed="true">
+              🔊 Suara Malam Aktif
+            </button>
+            <button type="button" class="scene1-hud-btn scene1-close-btn" id="btn-scene3-close"
+              aria-label="Tutup Scene 3">
+              ✕ Keluar
+            </button>
+          </div>
+
+          <!-- Author-only workshop preview bar -->
+          <div class="scene1-author-bar scene3-author-bar" id="scene3-author-bar" style="display:none;"
+            aria-hidden="true">
+            <span class="scene1-author-badge">🪶 Author Preview · Scene 3</span>
+            <label class="scene1-author-status-label">
+              <span>Status:</span>
+              <select id="scene3-author-status-select" class="scene1-author-select"
+                aria-label="Status pengerjaan Scene 3">
+                <option value="Not Started">Not Started</option>
+                <option value="In Progress">In Progress</option>
+                <option value="Ready for Review">Ready for Review</option>
+                <option value="Completed">Completed</option>
+              </select>
+            </label>
+            <button type="button" class="scene1-author-btn" id="btn-scene3-replay-author">↻ Replay</button>
+            <button type="button" class="scene1-author-btn" id="btn-scene3-test-envelope-author">✦ Uji Amplop</button>
+            <button type="button" class="scene1-author-btn" id="btn-scene3-test-transition-author">⏭ Uji Transisi Scene
+              4</button>
+            <button type="button" class="scene1-author-btn" id="btn-scene3-close-author">✕ Kembali ke Workshop</button>
+          </div>
+
+          <!-- Upper subtle opener & lower continue CTA -->
+          <div class="scene3-narrative-layer">
+            <div class="scene3-text-group">
+              <span class="scene3-chapter-kicker">SCENE III · A LETTER ARRIVES</span>
+              <p class="scene3-opening-line" id="scene3-opening-line">
+                Carried softly by the midnight wind, something quiet has finally arrived.
+              </p>
+            </div>
+            <button type="button" class="scene3-continue-btn" id="btn-scene3-continue">
+              <span>Lanjutkan ke Scene 4</span>
+              <span aria-hidden="true">→</span>
+            </button>
+          </div>
+
+          <!-- Transition curtain into Scene 4 (The Letter Opens — placeholder only) -->
+          <div class="scene1-transition-curtain scene3-transition-curtain" id="scene3-transition-curtain"
+            aria-hidden="true">
+            <div class="scene1-curtain-card">
+              <span class="scene1-curtain-badge">✦ TRANSISI SCENE BERIKUTNYA</span>
+              <h3 class="scene1-curtain-title">Scene 4 — The Letter Opens</h3>
+              <p class="scene1-curtain-desc">
+                Segel biru perlahan mulai memancarkan cahaya hangat saat amplop bersiap terbuka...
+              </p>
+              <div class="scene1-curtain-actions">
+                <button type="button" class="scene1-hud-btn" id="btn-scene3-curtain-replay">↻ Putar Ulang Scene
+                  3</button>
+                <button type="button" class="scene1-hud-btn scene1-close-btn" id="btn-scene3-curtain-back">←
+                  Kembali</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- PLAYABLE CINEMATIC SCENE 4: THE LETTER OPENS (SECRET BIRTHDAY PROJECT) -->
+        <div class="scene4-midnight-overlay" id="birthday-scene4-overlay" role="dialog" aria-modal="true"
+          aria-hidden="true" aria-label="Scene 4: The Letter Opens">
+          <div class="scene4-dark-veil" aria-hidden="true"></div>
+
+          <div class="scene4-camera-layer" id="scene4-camera-layer">
+            <div class="scene4-sky-backdrop" aria-hidden="true"></div>
+            <div class="scene4-moonlight-pool" aria-hidden="true"></div>
+            <canvas class="scene4-particles-canvas" id="scene4-particles-canvas" aria-hidden="true"></canvas>
+
+            <!-- Opening Envelope + Emerging Blank Letter Sheet Ritual -->
+            <div class="scene4-opening-stage">
+              <div class="scene4-envelope-wrap" id="scene4-envelope-wrap">
+                <div class="scene4-env-glow-ring" aria-hidden="true"></div>
+
+                <!-- Back pocket & emerging blank letter sheet -->
+                <div class="scene4-env-back" aria-hidden="true"></div>
+                <div class="scene4-letter-emerge-sheet" aria-hidden="true">
+                  <div class="scene4-emerge-line"></div>
+                </div>
+
+                <!-- Front folded envelope pocket -->
+                <div class="scene4-env-pocket" aria-hidden="true"></div>
+
+                <!-- Hinged top flap that opens softly -->
+                <div class="scene4-env-flap" aria-hidden="true"></div>
+
+                <!-- Dissolving blue wax seal -->
+                <div class="scene4-env-seal" aria-hidden="true">✦</div>
+              </div>
+
+              <!-- Unfolded Centered Blank Letter Sheet (strictly blank — never pre-written) -->
+              <div class="scene4-letter-sheet" id="scene4-letter-sheet" role="button" tabindex="0"
+                aria-label="Lembar surat kosong — sentuh untuk cahaya lembut">
+                <div class="scene4-sheet-ornament-top" aria-hidden="true">✦ · ✦</div>
+                <div class="scene4-letter-paper-body" id="scene4-letter-paper-body"></div>
+                <div class="scene4-sheet-ornament-bottom" aria-hidden="true">✦</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Top minimal HUD -->
+          <div class="scene1-top-hud scene4-top-hud">
+            <button type="button" class="scene1-hud-btn" id="btn-scene4-audio" aria-pressed="true">
+              🔊 Suara Malam Aktif
+            </button>
+            <button type="button" class="scene1-hud-btn scene1-close-btn" id="btn-scene4-close"
+              aria-label="Tutup Scene 4">
+              ✕ Keluar
+            </button>
+          </div>
+
+          <!-- Author-only workshop preview bar -->
+          <div class="scene1-author-bar scene4-author-bar" id="scene4-author-bar" style="display:none;"
+            aria-hidden="true">
+            <span class="scene1-author-badge">🪶 Author Preview · Scene 4</span>
+            <label class="scene1-author-status-label">
+              <span>Status:</span>
+              <select id="scene4-author-status-select" class="scene1-author-select"
+                aria-label="Status pengerjaan Scene 4">
+                <option value="Not Started">Not Started</option>
+                <option value="In Progress">In Progress</option>
+                <option value="Ready for Review">Ready for Review</option>
+                <option value="Completed">Completed</option>
+              </select>
+            </label>
+            <button type="button" class="scene1-author-btn" id="btn-scene4-open-editor-author">✒️ Buka Editor
+              Surat</button>
+            <button type="button" class="scene1-author-btn" id="btn-scene4-replay-author">↻ Replay</button>
+            <button type="button" class="scene1-author-btn" id="btn-scene4-test-transition-author">⏭ Uji Transisi Scene
+              5</button>
+            <button type="button" class="scene1-author-btn" id="btn-scene4-close-author">✕ Kembali ke Workshop</button>
+          </div>
+
+          <!-- Upper subtitle & lower Scene 5 CTA -->
+          <div class="scene4-narrative-layer">
+            <div class="scene4-text-group">
+              <span class="scene4-chapter-kicker">SCENE IV · THE LETTER OPENS</span>
+              <p class="scene4-opening-line" id="scene4-opening-line">
+                A quiet page awaits, ready to hold whatever words belong to it.
+              </p>
+            </div>
+            <button type="button" class="scene4-continue-btn" id="btn-scene4-continue">
+              <span>Lanjutkan ke Scene 5</span>
+              <span aria-hidden="true">→</span>
+            </button>
+          </div>
+
+          <!-- Transition curtain into Scene 5 (From Your Author — placeholder only) -->
+          <div class="scene1-transition-curtain scene4-transition-curtain" id="scene4-transition-curtain"
+            aria-hidden="true">
+            <div class="scene1-curtain-card">
+              <span class="scene1-curtain-badge">✦ TRANSISI SCENE BERIKUTNYA</span>
+              <h3 class="scene1-curtain-title">Scene 5 — From Your Author</h3>
+              <p class="scene1-curtain-desc">
+                Lembar surat perlahan mendekat di bawah cahaya hangat untuk memasuki Scene 5 — From Your Author...
+              </p>
+              <div class="scene1-curtain-actions">
+                <button type="button" class="scene1-hud-btn" id="btn-scene4-curtain-replay">↻ Putar Ulang Scene
+                  4</button>
+                <button type="button" class="scene1-hud-btn scene1-close-btn" id="btn-scene4-curtain-back">←
+                  Kembali</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- PLAYABLE CINEMATIC SCENE 5: FROM YOUR AUTHOR (SECRET BIRTHDAY PROJECT) -->
+        <div class="scene5-midnight-overlay" id="birthday-scene5-overlay" role="dialog" aria-modal="true"
+          aria-hidden="true" aria-label="Scene 5: From Your Author">
+          <div class="scene5-dark-veil" aria-hidden="true"></div>
+
+          <div class="scene5-camera-layer" id="scene5-camera-layer">
+            <div class="scene5-sky-backdrop" aria-hidden="true"></div>
+            <div class="scene5-moonlight-aura" aria-hidden="true"></div>
+            <canvas class="scene5-particles-canvas" id="scene5-particles-canvas" aria-hidden="true"></canvas>
+
+            <main class="scene5-reading-stage">
+              <div class="scene5-stage-header">
+                <span class="scene5-chapter-kicker">SCENE V · FROM YOUR AUTHOR</span>
+              </div>
+
+              <!-- Empty draft status indicator kept outside the paper so blank sheet remains purely untouched -->
+              <p class="scene5-empty-status" id="scene5-letter-empty-status" style="display:none;"></p>
+
+              <!-- Warm open stationery sheet -->
+              <article class="scene5-letter-sheet" aria-label="Lembar Surat">
+                <div class="scene5-paper-glow" aria-hidden="true"></div>
+                <div class="scene5-sheet-ornament-top" aria-hidden="true">✦ · ✦</div>
+
+                <div class="scene5-paper-scroll" id="scene5-paper-scroll" tabindex="0"
+                  aria-label="Isi Surat">
+                  <div class="scene5-letter-body" id="scene5-letter-body"></div>
+                  <div class="scene5-letter-signature" id="scene5-letter-signature" style="display:none;"></div>
+                </div>
+
+                <div class="scene5-sheet-ornament-bottom" aria-hidden="true">✦</div>
+              </article>
+
+              <div class="scene5-footer-controls">
+                <button type="button" class="scene5-scroll-btn" id="btn-scene5-scroll-top" style="display:none;">
+                  ↑ Kembali ke Atas
+                </button>
+                <button type="button" class="scene5-scroll-btn" id="btn-scene5-scroll-down" style="display:none;">
+                  ↓ Gulir ke Bawah
+                </button>
+                <button type="button" class="scene5-continue-btn" id="btn-scene5-continue">
+                  <span>Lanjutkan ke Scene 6</span>
+                  <span aria-hidden="true">→</span>
+                </button>
+              </div>
+            </main>
+          </div>
+
+          <!-- Top HUD controls (Audio toggle + Safe Close) -->
+          <div class="scene1-hud-controls scene5-hud-controls">
+            <button type="button" class="scene1-hud-btn" id="btn-scene5-audio" aria-label="Aktifkan/Matikan Suara">
+              <span class="scene1-audio-icon" id="scene5-audio-icon">🔊</span>
+              <span id="scene5-audio-label">Suara Aktif</span>
+            </button>
+            <button type="button" class="scene1-hud-btn scene1-close-btn" id="btn-scene5-close"
+              aria-label="Tutup Surat">✕ Tutup</button>
+          </div>
+
+          <!-- Author-Only Floating Control Bar (strictly Lele) -->
+          <div class="scene1-author-bar scene5-author-bar" id="scene5-author-bar" style="display:none;"
+            aria-hidden="true">
+            <span class="scene1-author-badge">✒️ Author Preview</span>
+            <select class="scene1-author-select" id="scene5-author-status-select" aria-label="Status Scene 5">
+              <option value="Not Started">Not Started</option>
+              <option value="In Progress">In Progress</option>
+              <option value="Ready for Review">Ready for Review</option>
+              <option value="Completed">Completed</option>
+            </select>
+            <button type="button" class="scene1-author-btn" id="btn-scene5-open-editor-author">✒️ Edit di Editor
+              Surat</button>
+            <button type="button" class="scene1-author-btn" id="btn-scene5-replay-author">↻ Replay</button>
+            <button type="button" class="scene1-author-btn" id="btn-scene5-test-transition-author">⏭ Uji Transisi Scene
+              6</button>
+            <button type="button" class="scene1-author-btn" id="btn-scene5-close-author">✕ Kembali ke Workshop</button>
+          </div>
+
+          <!-- Transition curtain into Scene 6 (The Letter Awaits — placeholder only) -->
+          <div class="scene1-transition-curtain scene5-transition-curtain" id="scene5-transition-curtain"
+            aria-hidden="true">
+            <div class="scene1-curtain-card">
+              <span class="scene1-curtain-badge">✦ TRANSISI SCENE BERIKUTNYA</span>
+              <h3 class="scene1-curtain-title">Scene 6 — The Letter Awaits</h3>
+              <p class="scene1-curtain-desc">
+                Cahaya hangat perlahan meredup bersama ketenangan malam, membawa surat beristirahat menuju taman kecil di Scene 6 — The Letter Awaits...
+              </p>
+              <div class="scene1-curtain-actions">
+                <button type="button" class="scene1-hud-btn" id="btn-scene5-curtain-replay">↻ Putar Ulang Scene
+                  5</button>
+                <button type="button" class="scene1-hud-btn scene1-close-btn" id="btn-scene5-curtain-back">←
+                  Kembali</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- PLAYABLE CINEMATIC SCENE 6: THE LETTER AWAITS (OFFICIAL CLOSING SCENE) -->
+        <div class="scene6-midnight-overlay" id="birthday-scene6-overlay" role="dialog" aria-modal="true"
+          aria-hidden="true" aria-label="Scene 6: The Letter Awaits">
+          <div class="scene6-dark-veil" aria-hidden="true"></div>
+
+          <!-- Camera layer: opens on quiet garden -> gently pulls back into the eternal final frame -->
+          <div class="scene6-camera-layer" id="scene6-camera-layer">
+            <div class="scene6-sky-backdrop" aria-hidden="true"></div>
+            <div class="scene6-moon-orb" aria-hidden="true"></div>
+            <div class="scene6-moonbeam" aria-hidden="true"></div>
+
+            <!-- Twinkling stars & drifting fireflies -->
+            <canvas class="scene6-particles-canvas" id="scene6-particles-canvas" aria-hidden="true"></canvas>
+
+            <!-- Quiet moonlit garden silhouettes & soft night mist -->
+            <div class="scene6-garden-hills" aria-hidden="true">
+              <svg class="scene6-hills-svg" viewBox="0 0 1440 420" preserveAspectRatio="none"
+                xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <linearGradient id="s6-hill-far" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#0b1838" stop-opacity="0.72" />
+                    <stop offset="100%" stop-color="#04091b" stop-opacity="0.96" />
+                  </linearGradient>
+                  <linearGradient id="s6-hill-near" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#081330" stop-opacity="0.95" />
+                    <stop offset="100%" stop-color="#020614" stop-opacity="1" />
+                  </linearGradient>
+                  <radialGradient id="s6-garden-pool" cx="50%" cy="62%" r="40%">
+                    <stop offset="0%" stop-color="#93c5fd" stop-opacity="0.2" />
+                    <stop offset="55%" stop-color="#1e40af" stop-opacity="0.08" />
+                    <stop offset="100%" stop-color="#020614" stop-opacity="0" />
+                  </radialGradient>
+                </defs>
+                <path d="M0,256 Q340,204 710,254 T1440,240 L1440,420 L0,420 Z" fill="url(#s6-hill-far)" />
+                <path d="M0,308 Q390,254 730,276 T1440,302 L1440,420 L0,420 Z" fill="url(#s6-hill-near)" />
+                <ellipse cx="720" cy="316" rx="480" ry="64" fill="url(#s6-garden-pool)" />
+              </svg>
+            </div>
+
+            <!-- Swaying night flora clusters -->
+            <div class="scene6-flora-cluster scene6-flora-left" aria-hidden="true">
+              <svg viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg">
+                <g class="scene6-grass-sway">
+                  <path d="M36,200 Q30,130 14,96" stroke="#1e3a6d" stroke-width="4" fill="none"
+                    stroke-linecap="round" />
+                  <path d="M56,200 Q62,118 82,78" stroke="#1e40af" stroke-width="3.5" fill="none"
+                    stroke-linecap="round" />
+                  <path d="M132,200 Q144,128 164,90" stroke="#1e3a8a" stroke-width="3.2" fill="none"
+                    stroke-linecap="round" />
+                </g>
+                <g class="scene6-bloom-sway">
+                  <path d="M114,200 Q110,145 122,108" stroke="#3b82f6" stroke-width="2.4" fill="none"
+                    stroke-linecap="round" />
+                  <circle cx="122" cy="104" r="7" fill="#93c5fd" opacity="0.86" />
+                  <circle cx="122" cy="104" r="14" fill="#60a5fa" opacity="0.22" />
+                </g>
+              </svg>
+            </div>
+            <div class="scene6-flora-cluster scene6-flora-right" aria-hidden="true">
+              <svg viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg">
+                <g class="scene6-grass-sway delay-alt">
+                  <path d="M284,200 Q290,126 306,88" stroke="#1e3a6d" stroke-width="4" fill="none"
+                    stroke-linecap="round" />
+                  <path d="M254,200 Q246,120 226,82" stroke="#1e40af" stroke-width="3.5" fill="none"
+                    stroke-linecap="round" />
+                  <path d="M174,200 Q162,134 146,98" stroke="#1e3a8a" stroke-width="3.2" fill="none"
+                    stroke-linecap="round" />
+                </g>
+                <g class="scene6-bloom-sway delay-alt">
+                  <path d="M196,200 Q202,146 188,112" stroke="#3b82f6" stroke-width="2.4" fill="none"
+                    stroke-linecap="round" />
+                  <circle cx="188" cy="108" r="6.8" fill="#93c5fd" opacity="0.86" />
+                  <circle cx="188" cy="108" r="14" fill="#60a5fa" opacity="0.22" />
+                </g>
+              </svg>
+            </div>
+
+            <!-- Central Vignette: Little Blue Pinwheel + Resting Opened Blue Letter -->
+            <div class="scene6-garden-vignette">
+              <div class="scene6-sanctuary-composition">
+                <!-- Spinning Little Blue Pinwheel -->
+                <div class="scene6-pinwheel-actor" id="scene6-pinwheel-actor" role="button" tabindex="0"
+                  aria-label="Kincir angin biru kecil di taman malam">
+                  <div class="scene6-pinwheel-aura" aria-hidden="true"></div>
+                  <svg class="scene6-pinwheel-svg" viewBox="0 0 220 320" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                      <linearGradient id="s6-stem-grad" x1="0" y1="0" x2="1" y2="0">
+                        <stop offset="0%" stop-color="#1e293b" />
+                        <stop offset="45%" stop-color="#475569" />
+                        <stop offset="100%" stop-color="#0f172a" />
+                      </linearGradient>
+                      <linearGradient id="s6-vane-front" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stop-color="#bae6fd" stop-opacity="0.95" />
+                        <stop offset="55%" stop-color="#60a5fa" stop-opacity="0.9" />
+                        <stop offset="100%" stop-color="#1d4ed8" stop-opacity="0.92" />
+                      </linearGradient>
+                      <linearGradient id="s6-vane-fold" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.82" />
+                        <stop offset="100%" stop-color="#1e3a8a" stop-opacity="0.94" />
+                      </linearGradient>
+                      <radialGradient id="s6-hub-glow" cx="50%" cy="50%" r="50%">
+                        <stop offset="0%" stop-color="#f0f9ff" />
+                        <stop offset="55%" stop-color="#7dd3fc" />
+                        <stop offset="100%" stop-color="#2563eb" />
+                      </radialGradient>
+                    </defs>
+                    <rect x="106.5" y="108" width="7" height="194" rx="3.5" fill="url(#s6-stem-grad)" />
+                    <path d="M84,304 Q96,282 104,298 Q112,276 122,299 Q132,282 142,304 Z" fill="#0f2554" opacity="0.9" />
+                    <g class="scene6-pinwheel-rotor" id="scene6-pinwheel-rotor" style="transform-origin: 110px 108px;">
+                      <g transform="translate(110, 108) rotate(0)">
+                        <path d="M0,0 L-10,-72 Q12,-82 32,-52 Q24,-22 0,0 Z" fill="url(#s6-vane-front)"
+                          stroke="rgba(224,242,254,0.45)" stroke-width="1" />
+                        <path d="M0,0 L-10,-72 L0,-44 Z" fill="url(#s6-vane-fold)" opacity="0.72" />
+                      </g>
+                      <g transform="translate(110, 108) rotate(90)">
+                        <path d="M0,0 L-10,-72 Q12,-82 32,-52 Q24,-22 0,0 Z" fill="url(#s6-vane-front)"
+                          stroke="rgba(224,242,254,0.45)" stroke-width="1" />
+                        <path d="M0,0 L-10,-72 L0,-44 Z" fill="url(#s6-vane-fold)" opacity="0.72" />
+                      </g>
+                      <g transform="translate(110, 108) rotate(180)">
+                        <path d="M0,0 L-10,-72 Q12,-82 32,-52 Q24,-22 0,0 Z" fill="url(#s6-vane-front)"
+                          stroke="rgba(224,242,254,0.45)" stroke-width="1" />
+                        <path d="M0,0 L-10,-72 L0,-44 Z" fill="url(#s6-vane-fold)" opacity="0.72" />
+                      </g>
+                      <g transform="translate(110, 108) rotate(270)">
+                        <path d="M0,0 L-10,-72 Q12,-82 32,-52 Q24,-22 0,0 Z" fill="url(#s6-vane-front)"
+                          stroke="rgba(224,242,254,0.45)" stroke-width="1" />
+                        <path d="M0,0 L-10,-72 L0,-44 Z" fill="url(#s6-vane-fold)" opacity="0.72" />
+                      </g>
+                      <circle cx="110" cy="108" r="9.5" fill="url(#s6-hub-glow)" stroke="#e0f2fe" stroke-width="1.4" />
+                      <circle cx="110" cy="108" r="16" fill="rgba(125,211,252,0.22)" />
+                    </g>
+                  </svg>
+                </div>
+
+                <!-- Resting Already-Opened Blue Letter Safely Kept -->
+                <div class="scene6-kept-letter" id="scene6-kept-letter" role="button" tabindex="0"
+                  aria-label="Surat biru yang tersimpan dengan tenang di taman">
+                  <div class="scene6-letter-sanctuary-aura" aria-hidden="true"></div>
+                  <div class="scene6-kept-env-flap" aria-hidden="true"></div>
+                  <div class="scene6-kept-sheet" aria-hidden="true">
+                    <span class="scene6-kept-star">✦</span>
+                    <span class="scene6-kept-stroke"></span>
+                    <span class="scene6-kept-stroke short"></span>
+                  </div>
+                  <div class="scene6-kept-env-pocket" aria-hidden="true">
+                    <span class="scene6-kept-seal">✦</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="scene6-mist-layer mist-1" aria-hidden="true"></div>
+            <div class="scene6-mist-layer mist-2" aria-hidden="true"></div>
+          </div>
+
+          <!-- Peaceful Closing Framing & Non-Pressuring Actions -->
+          <div class="scene6-closing-stage">
+            <div class="scene6-closing-text-group">
+              <span class="scene6-chapter-kicker">SCENE VI · THE LETTER AWAITS</span>
+              <p class="scene6-closing-line" id="scene6-closing-line">
+                The night stays still, keeping every word right here for whenever you wish to return.
+              </p>
+            </div>
+            <div class="scene6-final-actions" id="scene6-final-actions">
+              <button type="button" class="scene6-action-btn scene6-action-primary" id="btn-scene6-reread-letter">
+                📖 Baca Kembali Surat
+              </button>
+              <button type="button" class="scene6-action-btn" id="btn-scene6-return-garden">
+                🎐 Kembali ke Taman PINWHEEL
+              </button>
+              <button type="button" class="scene6-action-btn scene6-action-muted" id="btn-scene6-close-stage">
+                ✕ Tutup
+              </button>
+            </div>
+          </div>
+
+          <!-- Top HUD controls (Audio toggle + Safe Close) -->
+          <div class="scene1-hud-controls scene6-hud-controls">
+            <button type="button" class="scene1-hud-btn" id="btn-scene6-audio" aria-pressed="true"
+              aria-label="Aktifkan/Matikan Suara">
+              <span class="scene1-audio-icon" id="scene6-audio-icon">🔊</span>
+              <span id="scene6-audio-label">Suara Malam Aktif</span>
+            </button>
+            <button type="button" class="scene1-hud-btn scene1-close-btn" id="btn-scene6-close"
+              aria-label="Tutup Scene 6">✕ Tutup</button>
+          </div>
+
+          <!-- Author-Only Floating Control Bar (strictly Lele) -->
+          <div class="scene1-author-bar scene6-author-bar" id="scene6-author-bar" style="display:none;"
+            aria-hidden="true">
+            <span class="scene1-author-badge">✒️ Author Preview</span>
+            <select class="scene1-author-select" id="scene6-author-status-select" aria-label="Status Scene 6">
+              <option value="Not Started">Not Started</option>
+              <option value="In Progress">In Progress</option>
+              <option value="Ready for Review">Ready for Review</option>
+              <option value="Completed">Completed</option>
+            </select>
+            <button type="button" class="scene1-author-btn" id="btn-scene6-replay-author">↻ Replay</button>
+            <button type="button" class="scene1-author-btn" id="btn-scene6-back-scene5-author">← Kembali ke Scene
+              5</button>
+            <button type="button" class="scene1-author-btn" id="btn-scene6-close-author">✕ Kembali ke Workshop</button>
           </div>
         </div>
 
@@ -6465,22 +7995,30 @@
           </div>
         </main>
 
-        <!-- 3. BOTTOM FOOTER & BADGES -->
-        <footer class="pinwheel-gazebo-bottom-bar">
-          <!-- Bottom Left: Personal Quote of Syma -->
-          <div class="pinwheel-gazebo-quote-card">
-            <span class="quote-star-icon">✦</span>
-            <div class="quote-text-wrap">
-              <p class="quote-phrase">"Even when the wind changes, a little heart can still find its way home."</p>
-              <span class="quote-author">— Syma · PINWHEEL</span>
-            </div>
-          </div>
+        <!-- 3. BOTTOM QUICK ACTIONS (POJOK KIRI BAWAH — IKON SAJA) -->
+        <footer class="pinwheel-gazebo-bottom-bar" id="pinwheel-gazebo-bottom-bar">
+          <div class="pinwheel-gazebo-quick-actions" id="pinwheel-gazebo-quick-actions">
+            <!-- 🫖 Quick Action: Tea Time -->
+            <button type="button" class="btn-pinwheel-gazebo-circle-action" id="btn-pinwheel-gazebo-quick-tea"
+              data-tooltip="Tea Time — Sajian Teh Hangat" title="Tea Time — Sajian Teh Hangat"
+              aria-label="Buka Tea Time">
+              <span class="circle-action-icon" aria-hidden="true">🫖</span>
+            </button>
 
-          <!-- Bottom Right: Table Tea Indicator -->
-          <div class="pinwheel-gazebo-table-tea-indicator" id="pinwheel-gazebo-table-tea-indicator" role="button"
-            tabindex="0" title="Klik untuk mengganti sajian teh">
-            <span>🌸</span>
-            <span id="pinwheel-gazebo-table-tea-text">Sakura Tea · Sedang Disajikan 🍵</span>
+            <!-- 🎵 Quick Action: Songs We Share -->
+            <button type="button" class="btn-pinwheel-gazebo-circle-action" id="btn-pinwheel-gazebo-songs-we-share"
+              data-tooltip="Songs We Share — Lagu Bersama" title="Songs We Share — Lagu Bersama"
+              aria-label="Buka Songs We Share">
+              <span class="circle-action-icon" aria-hidden="true">🎵</span>
+            </button>
+
+            <!-- ✉️ Secret Birthday Gift (dipindahkan ke kiri bawah, mempertahankan fungsi & kunci jadwal asli) -->
+            <button type="button"
+              class="btn-pinwheel-gazebo-circle-action pinwheel-secret-gift-btn pinwheel-gazebo-gift-shortcut"
+              id="btn-pinwheel-secret-gift" data-tooltip="A Little Surprise..." title="A Little Surprise..."
+              aria-label="Kejutan Tersembunyi">
+              <span class="secret-gift-icon" aria-hidden="true">✉️</span>
+            </button>
           </div>
         </footer>
 
@@ -10507,8 +12045,10 @@
                 </div>
               </div>
               <div class="ash-lab-hud-right">
-                <button type="button" class="ash-lab-stat-pill" id="ash-lab-xp-badge" title="Lihat Papan Pencapaian & XP">⚡ 0 XP</button>
-                <button type="button" class="ash-lab-stat-pill projects-pill" id="ash-lab-projects-badge" title="Buka Project Archive">📁 0/12 Proyek</button>
+                <button type="button" class="ash-lab-stat-pill" id="ash-lab-xp-badge"
+                  title="Lihat Papan Pencapaian & XP">⚡ 0 XP</button>
+                <button type="button" class="ash-lab-stat-pill projects-pill" id="ash-lab-projects-badge"
+                  title="Buka Project Archive">📁 0/12 Proyek</button>
               </div>
             </header>
 
@@ -10566,22 +12106,29 @@
             <!-- Touch Controls (Mobile) -->
             <div class="ash-lab-touch-controls">
               <div class="dragon-den-dpad">
-                <button type="button" class="dragon-den-dpad-btn dragon-den-dpad-up" id="ash-lab-dpad-up" aria-label="Atas">▲</button>
-                <button type="button" class="dragon-den-dpad-btn dragon-den-dpad-down" id="ash-lab-dpad-down" aria-label="Bawah">▼</button>
-                <button type="button" class="dragon-den-dpad-btn dragon-den-dpad-left" id="ash-lab-dpad-left" aria-label="Kiri">◀</button>
-                <button type="button" class="dragon-den-dpad-btn dragon-den-dpad-right" id="ash-lab-dpad-right" aria-label="Kanan">▶</button>
+                <button type="button" class="dragon-den-dpad-btn dragon-den-dpad-up" id="ash-lab-dpad-up"
+                  aria-label="Atas">▲</button>
+                <button type="button" class="dragon-den-dpad-btn dragon-den-dpad-down" id="ash-lab-dpad-down"
+                  aria-label="Bawah">▼</button>
+                <button type="button" class="dragon-den-dpad-btn dragon-den-dpad-left" id="ash-lab-dpad-left"
+                  aria-label="Kiri">◀</button>
+                <button type="button" class="dragon-den-dpad-btn dragon-den-dpad-right" id="ash-lab-dpad-right"
+                  aria-label="Kanan">▶</button>
               </div>
             </div>
             <div class="ash-lab-touch-action">
-              <button type="button" class="dragon-den-action-btn" id="ash-lab-touch-action" aria-label="Buka Workstation">✦</button>
+              <button type="button" class="dragon-den-action-btn" id="ash-lab-touch-action"
+                aria-label="Buka Workstation">✦</button>
             </div>
 
             <!-- Workstation Mini-Game Modal -->
-            <div class="ash-lab-modal-backdrop" id="ash-lab-modal-backdrop" role="dialog" aria-modal="true" aria-hidden="true">
+            <div class="ash-lab-modal-backdrop" id="ash-lab-modal-backdrop" role="dialog" aria-modal="true"
+              aria-hidden="true">
               <div class="ash-lab-modal-card">
                 <div class="ash-lab-modal-header">
                   <h3 id="ash-lab-modal-title">Civil Engineering Workstation</h3>
-                  <button type="button" class="btn-dragon-den-modal-close" id="btn-ash-lab-modal-close" aria-label="Tutup">✕</button>
+                  <button type="button" class="btn-dragon-den-modal-close" id="btn-ash-lab-modal-close"
+                    aria-label="Tutup">✕</button>
                 </div>
                 <div class="ash-lab-modal-body" id="ash-lab-modal-body"></div>
               </div>
@@ -12373,44 +13920,23 @@
               </div>
             </div>
 
-            <!-- Center: Global Navigation Bar -->
+            <!-- Top-Right: 3 Main Navigation Menus (Universes, Stories, Behind) -->
             <nav class="hot-top-center-nav" aria-label="Navigasi Utama Elven Sanctuary">
               <button type="button" class="hot-nav-pill-btn" id="btn-hot-nav-universes"
                 aria-label="Jelajahi Universe Lainnya">
                 <span>🪐</span>
                 <span>Universes</span>
               </button>
-              <button type="button" class="hot-nav-pill-btn" id="btn-hot-nav-calendar" aria-label="Buka Kalender Orbit">
-                <span>📅</span>
-                <span>Orbit</span>
-              </button>
               <button type="button" class="hot-nav-pill-btn" id="btn-hot-nav-stories" aria-label="Buka Cerita Universe">
                 <span>📖</span>
                 <span>Stories</span>
               </button>
-              <button type="button" class="hot-nav-pill-btn" id="btn-hot-nav-messages" aria-label="Buka Kotak Pesan">
-                <span>💌</span>
-                <span>Messages</span>
-              </button>
-              <button type="button" class="hot-nav-pill-btn" id="btn-hot-nav-games" aria-label="Buka Mini Games">
-                <span>🎮</span>
-                <span>Games</span>
-              </button>
-              <button type="button" class="hot-nav-pill-btn" id="btn-hot-nav-gallery" aria-label="Buka Galeri Foto">
-                <span>🖼</span>
-                <span>Gallery</span>
+              <button type="button" class="hot-nav-pill-btn" id="btn-hot-nav-behind"
+                aria-label="Buka Behind The Sanctuary">
+                <span>✨</span>
+                <span>Behind</span>
               </button>
             </nav>
-
-            <!-- Right: Character Greeting & Settings -->
-            <div class="hot-top-right-nav">
-              <div class="hot-profile-greeting-pill">
-                <img src="/assets/avatar_royan_hd.jpg" alt="Foto Profil Royan" class="hot-header-avatar">
-                <span class="hot-header-greeting-text">Hello, Royan 🎆</span>
-              </div>
-              <button type="button" class="hot-circle-btn" id="btn-hot-settings" aria-label="Pengaturan Universe"
-                title="Elven Sanctuary Settings">⚙</button>
-            </div>
           </header>
 
           <!-- Left Character Profile Panel (Elven Frosted Glass) -->
@@ -12457,6 +13983,66 @@
             </div>
           </aside>
 
+          <!-- ROYAN MOOD OF THE DAY CARD & PICKER (ALIGNED WITH LELE'S MOOD SYSTEM) -->
+          <div class="hot-mood-container" id="hot-mood-container" aria-label="Sistem Mood Royan (HOT)">
+            <div class="hot-mood-card" id="hot-mood-card">
+              <div class="hot-mood-icon-wrap" id="hot-mood-icon-wrap" title="Pilih Mood Hari Ini">
+                <span id="hot-mood-icon">🌿</span>
+              </div>
+              <div class="hot-mood-details">
+                <span class="hot-mood-tag">MOOD OF THE DAY</span>
+                <div class="hot-mood-state-row">
+                  <strong class="hot-mood-state-text" id="hot-mood-text" title="Klik untuk memilih mood">Tenang</strong>
+                  <button type="button" class="btn-toggle-hot-mood-picker" id="btn-toggle-hot-mood-picker"
+                    title="Pilih Mood Hari Ini" aria-label="Buka Pilihan Mood">
+                    <span>▾</span>
+                  </button>
+                  <button type="button" class="btn-hot-mood-history" id="btn-hot-mood-history"
+                    title="Lihat Riwayat Mood" aria-label="Riwayat Mood">
+                    <span>📜</span>
+                  </button>
+                </div>
+                <span class="hot-mood-song-title" id="hot-mood-song">♫ Elven Sanctuary Breeze ♫</span>
+              </div>
+              <button type="button" class="hot-mood-play-btn" id="btn-hot-mood-play" aria-label="Putar Musik Suasana">
+                <span id="hot-mood-music-icon">▶</span>
+              </button>
+            </div>
+
+            <div class="hot-mood-options-bar" id="hot-mood-options-bar" aria-label="Pilihan Mood Royan">
+              <button type="button" class="hot-mood-option-pill active" data-mood="tenang"
+                title="Tenang — Damai di sanctuary">
+                <span>🌿</span><span>Tenang</span>
+              </button>
+              <button type="button" class="hot-mood-option-pill" data-mood="bahagia"
+                title="Bahagia — Hangat &amp; ceria">
+                <span>🌸</span><span>Bahagia</span>
+              </button>
+              <button type="button" class="hot-mood-option-pill" data-mood="bersemangat"
+                title="Bersemangat — Penuh energi malam">
+                <span>🎆</span><span>Bersemangat</span>
+              </button>
+              <button type="button" class="hot-mood-option-pill" data-mood="santai"
+                title="Santai — Menikmati waktu luang">
+                <span>🍵</span><span>Santai</span>
+              </button>
+              <button type="button" class="hot-mood-option-pill" data-mood="fokus" title="Fokus — Menenangkan pikiran">
+                <span>🔮</span><span>Fokus</span>
+              </button>
+              <button type="button" class="hot-mood-option-pill" data-mood="lelah" title="Lelah — Butuh beristirahat">
+                <span>🌙</span><span>Lelah</span>
+              </button>
+              <button type="button" class="hot-mood-option-pill" data-mood="rindu"
+                title="Rindu — Merindukan sahabat OLU">
+                <span>💌</span><span>Rindu</span>
+              </button>
+              <button type="button" class="hot-mood-option-pill" data-mood="bersyukur"
+                title="Bersyukur — Penuh rasa syukur">
+                <span>✨</span><span>Bersyukur</span>
+              </button>
+            </div>
+          </div>
+
           <!-- 8 Interactive Location Hotspots -->
           <div class="hot-hotspots-container">
             <!-- 1. Elven Residence (Left Wooden House) -->
@@ -12472,6 +14058,7 @@
             <button type="button" class="hot-loc-btn btn-loc-hot-observatory" id="btn-loc-hot-observatory"
               aria-label="Celestial Observatory">
               <div class="hot-loc-pulse" aria-hidden="true"></div>
+              <span class="hot-loc-unread-badge" id="hot-observatory-unread-badge" style="display:none;">0</span>
               <span class="hot-loc-icon">🔭</span>
               <span class="hot-loc-label">Observatory</span>
             </button>
@@ -12488,63 +14075,63 @@
             <button type="button" class="hot-loc-btn btn-loc-hot-mailbox" id="btn-loc-hot-mailbox"
               aria-label="Elven Mailbox">
               <div class="hot-loc-pulse" aria-hidden="true"></div>
+              <span class="hot-loc-unread-badge" id="hot-mailbox-unread-badge" style="display:none;">0</span>
               <span class="hot-loc-icon">💌</span>
               <span class="hot-loc-label">Elven Mailbox</span>
             </button>
 
-            <!-- 5. Mystic Garden (Stair Flowerbed) -->
-            <button type="button" class="hot-loc-btn btn-loc-hot-garden" id="btn-loc-hot-garden"
-              aria-label="Mystic Garden">
-              <div class="hot-loc-pulse" aria-hidden="true"></div>
-              <span class="hot-loc-icon">🌿</span>
-              <span class="hot-loc-label">Mystic Garden</span>
-            </button>
-
-            <!-- 6. Gecko Sanctuary (Bottom-Left Stone Terrace) -->
+            <!-- 5. Gecko Sanctuary (Bottom-Left Stone Terrace) -->
             <button type="button" class="hot-loc-btn btn-loc-hot-gecko" id="btn-loc-hot-gecko"
               aria-label="Gecko Sanctuary">
               <div class="hot-loc-pulse" aria-hidden="true"></div>
               <span class="hot-loc-icon">🦎</span>
               <span class="hot-loc-label">Gecko Sanctuary</span>
             </button>
-
-            <!-- 7. Lotus Pond (Bottom-Right Lily Pond) -->
-            <button type="button" class="hot-loc-btn btn-loc-hot-pond" id="btn-loc-hot-pond" aria-label="Lotus Pond">
-              <div class="hot-loc-pulse" aria-hidden="true"></div>
-              <span class="hot-loc-icon">🪷</span>
-              <span class="hot-loc-label">Lotus Pond</span>
-            </button>
-
-            <!-- 8. Crystal Waterfall (Central Cascade) -->
-            <button type="button" class="hot-loc-btn btn-loc-hot-waterfall" id="btn-loc-hot-waterfall"
-              aria-label="Crystal Waterfall">
-              <div class="hot-loc-pulse" aria-hidden="true"></div>
-              <span class="hot-loc-icon">✨</span>
-              <span class="hot-loc-label">Crystal Waterfall</span>
-            </button>
           </div>
 
           <!-- Bottom Interface Bar -->
           <footer class="hot-bottom-bar">
-            <!-- Left: Web Audio API Music Player -->
-            <div class="hot-music-player" id="hot-music-player">
-              <div class="hot-music-disc" aria-hidden="true">💿</div>
-              <div class="hot-music-info">
-                <span class="hot-music-title" id="hot-music-title">Whispers of the Elven Wood</span>
-                <span class="hot-music-sub" id="hot-music-sub">Gentle Harp &amp; Forest Wind • 58 BPM</span>
-                <div class="hot-music-progress-bar">
-                  <div class="hot-music-progress-fill" id="hot-music-progress-fill"></div>
+            <!-- Bottom-Left Cluster: Music Player + Gallery, Collection & Kip -->
+            <div class="hot-bottom-left-cluster">
+              <!-- Web Audio API Music Player -->
+              <div class="hot-music-player" id="hot-music-player">
+                <div class="hot-music-disc" aria-hidden="true">💿</div>
+                <div class="hot-music-info">
+                  <span class="hot-music-title" id="hot-music-title">Whispers of the Elven Wood</span>
+                  <span class="hot-music-sub" id="hot-music-sub">Gentle Harp &amp; Forest Wind • 58 BPM</span>
+                  <div class="hot-music-progress-bar">
+                    <div class="hot-music-progress-fill" id="hot-music-progress-fill"></div>
+                  </div>
+                </div>
+                <div class="hot-music-controls">
+                  <button type="button" class="hot-music-ctrl-btn" id="btn-hot-music-prev" aria-label="Lagu Sebelumnya"
+                    title="Previous">⏮</button>
+                  <button type="button" class="hot-music-ctrl-btn hot-play-btn" id="btn-hot-music-play"
+                    aria-label="Putar Musik Ambience" title="Play / Pause">
+                    <span id="hot-play-icon">▶</span>
+                  </button>
+                  <button type="button" class="hot-music-ctrl-btn" id="btn-hot-music-next" aria-label="Lagu Berikutnya"
+                    title="Next">⏭</button>
                 </div>
               </div>
-              <div class="hot-music-controls">
-                <button type="button" class="hot-music-ctrl-btn" id="btn-hot-music-prev" aria-label="Lagu Sebelumnya"
-                  title="Previous">⏮</button>
-                <button type="button" class="hot-music-ctrl-btn hot-play-btn" id="btn-hot-music-play"
-                  aria-label="Putar Musik Ambience" title="Play / Pause">
-                  <span id="hot-play-icon">▶</span>
+
+              <!-- Relocated Quick Actions: Gallery, Collection & Kip -->
+              <div class="hot-bottom-actions">
+                <button type="button" class="hot-big-action-btn" id="btn-hot-gallery"
+                  aria-label="Buka Galeri Foto Royan">
+                  <div class="hot-big-action-circle">🖼</div>
+                  <span class="hot-big-action-label">Gallery</span>
                 </button>
-                <button type="button" class="hot-music-ctrl-btn" id="btn-hot-music-next" aria-label="Lagu Berikutnya"
-                  title="Next">⏭</button>
+                <button type="button" class="hot-big-action-btn" id="btn-hot-collection"
+                  aria-label="Buka Koleksi Relik Elven">
+                  <div class="hot-big-action-circle">🎁</div>
+                  <span class="hot-big-action-label">Collection</span>
+                </button>
+                <button type="button" class="hot-big-action-btn" id="btn-hot-pet-corner"
+                  aria-label="Buka Pojok Pet Kip">
+                  <div class="hot-big-action-circle">🦎</div>
+                  <span class="hot-big-action-label">Kip</span>
+                </button>
               </div>
             </div>
 
@@ -12553,24 +14140,21 @@
               <span class="hot-tagline-main">The Gentle Guardian</span>
               <span class="hot-tagline-sub">“Even the quietest souls can make the brightest difference.”</span>
             </div>
-
-            <!-- Right: Gallery, Collection & Pet Shortcuts -->
-            <div class="hot-bottom-actions">
-              <button type="button" class="hot-big-action-btn" id="btn-hot-gallery" aria-label="Buka Galeri Foto Royan">
-                <div class="hot-big-action-circle">🖼</div>
-                <span class="hot-big-action-label">Gallery</span>
-              </button>
-              <button type="button" class="hot-big-action-btn" id="btn-hot-collection"
-                aria-label="Buka Koleksi Relik Elven">
-                <div class="hot-big-action-circle">🎁</div>
-                <span class="hot-big-action-label">Collection</span>
-              </button>
-              <button type="button" class="hot-big-action-btn" id="btn-hot-pet-corner" aria-label="Buka Pojok Pet Kip">
-                <div class="hot-big-action-circle">🦎</div>
-                <span class="hot-big-action-label">Kip</span>
-              </button>
-            </div>
           </footer>
+        </div>
+
+        <!-- MODAL RIWAYAT MOOD ROYAN (HOT) -->
+        <div class="hot-mood-history-modal" id="hot-mood-history-modal" role="dialog" aria-modal="true"
+          aria-hidden="true" aria-label="Riwayat Mood Royan">
+          <div class="hot-mood-history-backdrop" id="hot-mood-history-backdrop"></div>
+          <div class="hot-mood-history-dialog">
+            <div class="hot-mood-history-header">
+              <h3>📜 Riwayat Suasana Hati Royan</h3>
+              <button type="button" class="hot-modal-close-btn" id="btn-close-hot-mood-history"
+                aria-label="Tutup">✕</button>
+            </div>
+            <div class="hot-mood-history-list" id="hot-mood-history-list"></div>
+          </div>
         </div>
 
         <!-- ============================================== -->
@@ -12639,6 +14223,23 @@
                 <button type="button" class="hot-primary-btn" id="btn-log-hot-astronomy">🔭 Teropong Rasi Bintang
                   Baru</button>
               </div>
+              <div
+                style="margin-bottom:0.9rem; background:linear-gradient(135deg, rgba(124, 58, 237, 0.25), rgba(18, 11, 35, 0.88)); border:1px solid rgba(192, 132, 252, 0.45); border-radius:14px; padding:12px 14px; display:flex; flex-direction:column; gap:8px;">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                  <span style="font-size:0.82rem; font-weight:700; color:#e9d5ff;">🌟 Star Messages (Pesan Bintang
+                    Sahabat)</span>
+                  <span id="hot-observatory-modal-unread-count"
+                    style="display:none; background:rgba(168, 85, 247, 0.35); color:#f3e8ff; border:1px solid rgba(216, 180, 254, 0.5); font-size:0.7rem; font-weight:700; padding:2px 9px; border-radius:9999px; white-space:nowrap;">0
+                    baru</span>
+                </div>
+                <p style="margin:0; font-size:0.74rem; color:#d8b4fe; line-height:1.45;">
+                  Jelajahi bintang bersama di langit Our Little Universe, lihat bintang dari Lele dan sahabat lainnya,
+                  serta kirim pesan bintang dari semesta HOT.
+                </p>
+                <button type="button" class="hot-primary-btn" id="btn-hot-open-starmessages">
+                  🔭✨ Buka Star Messages HOT
+                </button>
+              </div>
               <div style="font-size:0.75rem; font-weight:700; color:#34d399; margin-bottom:0.4rem;">Jurnal Pengamatan
                 Langit:</div>
               <div id="hot-astronomy-logs"></div>
@@ -12694,43 +14295,21 @@
               <div
                 style="background:rgba(18,11,35,0.6); padding:0.85rem; border-radius:12px; border:1px solid rgba(192,132,252,0.3); margin-bottom:1rem; text-align:center;">
                 <div style="font-size:2rem; margin-bottom:0.35rem;">📬✨</div>
-                <div style="font-weight:700; color:#34d399; margin-bottom:0.25rem;">Terhubung ke Our Little Messages
+                <div style="font-weight:700; color:#e9d5ff; margin-bottom:0.25rem;">
+                  Terhubung ke Kotak Pos Semesta
+                  <span id="hot-mailbox-modal-unread-count" class="hot-loc-unread-badge"
+                    style="display:none; margin-left:6px;">0 surat baru</span>
                 </div>
-                <div style="font-size:0.75rem; color:#c4b5fd;">Kirim atau baca pesan pribadi antar karakter universe
-                  secara real-time.</div>
+                <div style="font-size:0.75rem; color:#c4b5fd;">Kirim, terima, dan balas surat digital antar 8 karakter
+                  universe secara real-time.</div>
               </div>
-              <button type="button" class="hot-primary-btn" id="btn-hot-open-messages">💌 Buka Our Little
-                Messages</button>
+              <button type="button" class="hot-primary-btn" id="btn-hot-open-messages">💌 Buka Elven Mailbox (Kotak Pos
+                HOT)</button>
             </div>
           </div>
         </div>
 
-        <!-- MODAL 5: MYSTIC GARDEN -->
-        <div class="hot-modal-overlay" id="hot-garden-modal" role="dialog" aria-modal="true" aria-hidden="true">
-          <div class="hot-modal-card">
-            <div class="hot-modal-header">
-              <div class="hot-modal-header-left">
-                <span class="hot-modal-icon-badge">🌿</span>
-                <div>
-                  <span class="hot-modal-tag">TAMAN BOTANI • BUNGA AJAIB</span>
-                  <h3 class="hot-modal-title">Mystic Garden</h3>
-                </div>
-              </div>
-              <button type="button" class="hot-modal-close-btn" aria-label="Tutup">✕</button>
-            </div>
-            <div class="hot-modal-body">
-              <p style="margin-bottom:1rem; color:#f3e8ff;">Taman terasering berbunga hydrangia ungu, mawar merah muda,
-                dan anggrek cahaya bintang yang dipupuk dengan embun rembulan.</p>
-              <div id="hot-garden-status"
-                style="background:rgba(18,11,35,0.6); padding:0.85rem; border-radius:12px; border:1px solid rgba(52,211,153,0.3); margin-bottom:1rem; font-size:0.8rem; line-height:1.6;">
-              </div>
-              <button type="button" class="hot-primary-btn" id="btn-hot-garden-water">💧 Siram Taman dengan Embun
-                Rembulan</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- MODAL 6: GECKO SANCTUARY -->
+        <!-- MODAL 5: GECKO SANCTUARY -->
         <div class="hot-modal-overlay" id="hot-gecko-modal" role="dialog" aria-modal="true" aria-hidden="true">
           <div class="hot-modal-card">
             <div class="hot-modal-header">
@@ -12776,67 +14355,7 @@
           </div>
         </div>
 
-        <!-- MODAL 7: LOTUS POND -->
-        <div class="hot-modal-overlay" id="hot-pond-modal" role="dialog" aria-modal="true" aria-hidden="true">
-          <div class="hot-modal-card">
-            <div class="hot-modal-header">
-              <div class="hot-modal-header-left">
-                <span class="hot-modal-icon-badge">🪷</span>
-                <div>
-                  <span class="hot-modal-tag">DANAU TERATAI • IKAN KOI</span>
-                  <h3 class="hot-modal-title">Lotus Pond</h3>
-                </div>
-              </div>
-              <button type="button" class="hot-modal-close-btn" aria-label="Tutup">✕</button>
-            </div>
-            <div class="hot-modal-body">
-              <p style="margin-bottom:1rem; color:#f3e8ff;">Danau air kristal yang tenang dengan bunga lotus mekar
-                berpendar cahaya merah muda dan kawanan ikan koi emas berenang damai.</p>
-              <div
-                style="background:rgba(18,11,35,0.6); padding:0.85rem; border-radius:12px; border:1px solid rgba(192,132,252,0.3); margin-bottom:1rem; text-align:center;">
-                <div style="font-size:2rem; margin-bottom:0.35rem;">🐟✨🪷</div>
-                <div style="font-weight:700; color:#34d399;">Kawanan Koi Teratai Elven</div>
-                <div style="font-size:0.75rem; color:#c4b5fd; margin-top:0.25rem;">Air jernih mencerminkan rembulan ungu
-                  dan gemericik air terjun.</div>
-              </div>
-              <button type="button" class="hot-primary-btn" id="btn-hot-feed-fish">🪷 Beri Makan Ikan Koi</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- MODAL 8: CRYSTAL WATERFALL -->
-        <div class="hot-modal-overlay" id="hot-waterfall-modal" role="dialog" aria-modal="true" aria-hidden="true">
-          <div class="hot-modal-card">
-            <div class="hot-modal-header">
-              <div class="hot-modal-header-left">
-                <span class="hot-modal-icon-badge">✨</span>
-                <div>
-                  <span class="hot-modal-tag">AIR TERJUN KRISTAL • RESONANSI SUARA</span>
-                  <h3 class="hot-modal-title">Crystal Waterfall</h3>
-                </div>
-              </div>
-              <button type="button" class="hot-modal-close-btn" aria-label="Tutup">✕</button>
-            </div>
-            <div class="hot-modal-body">
-              <p style="margin-bottom:1rem; color:#f3e8ff;">Air terjun kembar yang jatuh dari tebing suaka.
-                Kristal-kristal ungu di tepiannya bergema selaras dengan frekuensi nada alam.</p>
-              <div style="font-size:0.75rem; font-weight:700; color:#c4b5fd; margin-bottom:0.6rem;">Petik Nada Resonansi
-                Kristal:</div>
-              <div style="display:grid; grid-template-columns: repeat(2, 1fr); gap:0.6rem;">
-                <button type="button" class="hot-secondary-btn hot-crystal-tune-btn"
-                  data-crystal-name="Amethyst Whisper">💎 Amethyst (Do - C4)</button>
-                <button type="button" class="hot-secondary-btn hot-crystal-tune-btn"
-                  data-crystal-name="Fluorite Resonance">💎 Fluorite (Mi - E4)</button>
-                <button type="button" class="hot-secondary-btn hot-crystal-tune-btn"
-                  data-crystal-name="Moonstone Chime">💎 Moonstone (Sol - G4)</button>
-                <button type="button" class="hot-secondary-btn hot-crystal-tune-btn"
-                  data-crystal-name="Celestite Harmony">💎 Celestite (Do - C5)</button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- MODAL 9: COLLECTION -->
+        <!-- MODAL 6: COLLECTION -->
         <div class="hot-modal-overlay" id="hot-collection-modal" role="dialog" aria-modal="true" aria-hidden="true">
           <div class="hot-modal-card">
             <div class="hot-modal-header">
@@ -12888,9 +14407,397 @@
           </div>
         </div>
 
+        <!-- MODAL 10: BEHIND THE GENTLE GUARDIAN -->
+        <div class="hot-modal-overlay" id="hot-behind-modal" role="dialog" aria-modal="true" aria-hidden="true">
+          <div class="hot-modal-card">
+            <div class="hot-modal-header">
+              <div class="hot-modal-header-left">
+                <span class="hot-modal-icon-badge">✨</span>
+                <div>
+                  <span class="hot-modal-tag">MANUSKRIP &amp; KISAH SANCTUARY</span>
+                  <h3 class="hot-modal-title">Behind The Gentle Guardian — HOT</h3>
+                </div>
+              </div>
+              <button type="button" class="hot-modal-close-btn" aria-label="Tutup">✕</button>
+            </div>
+            <div class="hot-modal-body">
+              <p style="margin-bottom:0.75rem; color:#f3e8ff; line-height:1.6;">
+                “Even the quietest souls can make the brightest difference.”
+              </p>
+              <p style="margin-bottom:0.75rem; color:#e9d5ff; font-size:0.86rem; line-height:1.65;">
+                Di balik rimbunnya hutan violet The Enchanted Elven Sanctuary, Royan menjaga kehangatan setiap kenangan
+                kecil: cahaya lentera lembut di Moonpetal Manor, suara harpa di Enchanted Gazebo, hingga jejak kecil Kip
+                si leopard gecko di batu hangat teras taman.
+              </p>
+              <div class="hot-items-grid" style="margin-top:0.5rem;">
+                <div class="hot-item-cell">
+                  <div class="hot-item-icon">🎆</div>
+                  <div class="hot-item-name">HOT Sanctuary</div>
+                  <div class="hot-item-desc">Tempat teduh bagi jiwa yang tenang</div>
+                </div>
+                <div class="hot-item-cell">
+                  <div class="hot-item-icon">🦎</div>
+                  <div class="hot-item-name">Penjaga Bersama Kip</div>
+                  <div class="hot-item-desc">Teman setia sepanjang malam berbintang</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- OVERLAY: ROYAN'S GECKO SANCTUARY (THE ENCHANTED ELVEN SANCTUARY) -->
+        <div class="hot-gecko-sanctuary-overlay" id="hot-gecko-sanctuary-overlay" role="dialog" aria-modal="true"
+          aria-hidden="true" aria-label="Royan's Gecko Sanctuary">
+          <div class="hot-gecko-shell">
+            <header class="hot-gecko-header">
+              <div class="hot-gecko-header-left">
+                <button type="button" class="hot-gecko-back-btn" id="btn-close-gecko-sanctuary">
+                  <span>←</span>
+                  <span>Kembali ke Universe</span>
+                </button>
+                <div class="hot-gecko-title-group">
+                  <span class="hot-gecko-eyebrow">HOT • RUMAH GECKO PELIHARAAN ROYAN</span>
+                  <h2 class="hot-gecko-heading">Gecko Sanctuary</h2>
+                </div>
+              </div>
+
+              <div class="hot-gecko-tabs" role="tablist" aria-label="Menu Gecko Sanctuary">
+                <button type="button" class="hot-gecko-tab-btn active" id="btn-gecko-tab-habitat" role="tab"
+                  aria-selected="true">🌿 Sanctuary</button>
+                <button type="button" class="hot-gecko-tab-btn" id="btn-gecko-tab-resting" role="tab"
+                  aria-selected="false">😴 Resting Corner</button>
+                <button type="button" class="hot-gecko-tab-btn" id="btn-gecko-tab-moments" role="tab"
+                  aria-selected="false">📸 Gecko Moments</button>
+              </div>
+
+              <div class="hot-gecko-header-badge" id="hot-gecko-header-badge">
+                🦎 Kip • 0 Momen Interaksi
+              </div>
+            </header>
+
+            <main class="hot-gecko-body">
+              <!-- TAB 1: HABITAT SANCTUARY -->
+              <section class="hot-gecko-panel active" id="hot-gecko-panel-habitat">
+                <div class="hot-gecko-stage" id="hot-gecko-stage">
+                  <!-- Enchanted Elven Garden Scenery SVG -->
+                  <svg class="hot-gecko-scenery-svg" viewBox="0 0 1200 560" preserveAspectRatio="xMidYMid slice"
+                    aria-hidden="true">
+                    <defs>
+                      <radialGradient id="elvenMoonGlow" cx="80%" cy="18%" r="26%">
+                        <stop offset="0%" stop-color="#fde68a" stop-opacity="0.45" />
+                        <stop offset="55%" stop-color="#c084fc" stop-opacity="0.16" />
+                        <stop offset="100%" stop-color="#1b1138" stop-opacity="0" />
+                      </radialGradient>
+                      <linearGradient id="pondWaterGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.48" />
+                        <stop offset="50%" stop-color="#818cf8" stop-opacity="0.42" />
+                        <stop offset="100%" stop-color="#10b981" stop-opacity="0.45" />
+                      </linearGradient>
+                    </defs>
+                    <rect width="1200" height="560" fill="url(#elvenMoonGlow)" />
+                    <!-- Starlight & Crescent Moon -->
+                    <circle cx="965" cy="86" r="36" fill="#fef3c7" opacity="0.88" />
+                    <circle cx="980" cy="78" r="31" fill="#231446" />
+                    <circle cx="140" cy="72" r="2" fill="#fde68a" opacity="0.8" />
+                    <circle cx="310" cy="46" r="2.2" fill="#e9d5ff" opacity="0.7" />
+                    <circle cx="580" cy="58" r="1.8" fill="#fde68a" opacity="0.8" />
+                    <circle cx="770" cy="42" r="2.4" fill="#a7f3d0" opacity="0.75" />
+                    <!-- Mossy Hill & Elven Ground -->
+                    <path d="M0 390 Q240 330 480 375 T960 355 T1200 380 L1200 560 L0 560 Z" fill="#162b2b"
+                      opacity="0.85" />
+                    <path d="M0 430 Q300 395 620 430 T1200 410 L1200 560 L0 560 Z" fill="#102126" />
+                    <!-- Wisteria & Elven Tree Branch (Upper Right Canopy) -->
+                    <path d="M1200 85 Q940 120 710 215 Q620 250 560 225" stroke="#4a315e" stroke-width="18" fill="none"
+                      stroke-linecap="round" />
+                    <path d="M840 165 Q760 215 690 255" stroke="#3c264f" stroke-width="10" fill="none"
+                      stroke-linecap="round" />
+                    <!-- Glowing Wisteria Blossoms -->
+                    <ellipse cx="95" cy="40" rx="85" ry="28" fill="#7e22ce" opacity="0.35" />
+                    <ellipse cx="220" cy="24" rx="70" ry="22" fill="#a855f7" opacity="0.28" />
+                    <ellipse cx="1090" cy="45" rx="95" ry="30" fill="#9333ea" opacity="0.32" />
+                    <!-- Sunlit Moonstone Basking Terrace (Bottom Left) -->
+                    <ellipse cx="275" cy="405" rx="138" ry="48" fill="#3b2f58" stroke="#c084fc" stroke-opacity="0.45"
+                      stroke-width="2" />
+                    <ellipse cx="268" cy="398" rx="108" ry="32" fill="#4c3d72" opacity="0.8" />
+                    <!-- Glow-Mushroom Alcove Hideout (Center Left) -->
+                    <ellipse cx="520" cy="285" rx="68" ry="28" fill="#1e1b4b" />
+                    <path d="M465 280 Q520 210 575 280 Z" fill="#a855f7" stroke="#f3e8ff" stroke-opacity="0.4"
+                      stroke-width="2" />
+                    <ellipse cx="520" cy="286" rx="22" ry="18" fill="#090514" />
+                    <circle cx="496" cy="252" r="5" fill="#fde68a" opacity="0.8" />
+                    <circle cx="536" cy="245" r="4" fill="#fde68a" opacity="0.7" />
+                    <!-- Crystal Mini Pond (Bottom Right) -->
+                    <ellipse cx="920" cy="430" rx="165" ry="62" fill="url(#pondWaterGrad)" stroke="#67e8f9"
+                      stroke-opacity="0.55" stroke-width="2" />
+                    <ellipse cx="910" cy="425" rx="115" ry="38" fill="none" stroke="#e9d5ff" stroke-opacity="0.35"
+                      stroke-width="1.5" />
+                    <!-- Glowing Lotus Pad & Moonflowers -->
+                    <ellipse cx="865" cy="432" rx="26" ry="12" fill="#10b981" opacity="0.85" />
+                    <circle cx="865" cy="426" r="8" fill="#f472b6" />
+                    <circle cx="145" cy="365" r="7" fill="#34d399" opacity="0.8" />
+                    <circle cx="165" cy="378" r="5" fill="#fde68a" opacity="0.85" />
+                    <circle cx="660" cy="422" r="6" fill="#f472b6" opacity="0.8" />
+                    <!-- Petal Leaf Hammock (Bottom Center) -->
+                    <path d="M540 442 Q620 475 700 442 Q620 420 540 442 Z" fill="#059669" stroke="#a7f3d0"
+                      stroke-width="1.8" opacity="0.9" />
+                    <!-- Hanging Warm Lanterns -->
+                    <line x1="210" y1="0" x2="210" y2="85" stroke="#fbbf24" stroke-opacity="0.5" stroke-width="1.5" />
+                    <rect x="199" y="85" width="22" height="28" rx="6" fill="#fde68a" opacity="0.85" />
+                    <line x1="785" y1="150" x2="785" y2="215" stroke="#fbbf24" stroke-opacity="0.5"
+                      stroke-width="1.5" />
+                    <rect x="775" y="215" width="20" height="26" rx="6" fill="#fde68a" opacity="0.82" />
+                  </svg>
+
+                  <!-- Soft Floating Fireflies -->
+                  <div class="hot-gecko-fireflies" aria-hidden="true">
+                    <span class="hot-gecko-firefly" style="left: 16%; top: 32%; animation-delay: 0s;"></span>
+                    <span class="hot-gecko-firefly" style="left: 38%; top: 24%; animation-delay: 1.5s;"></span>
+                    <span class="hot-gecko-firefly" style="left: 62%; top: 28%; animation-delay: 2.8s;"></span>
+                    <span class="hot-gecko-firefly" style="left: 82%; top: 44%; animation-delay: 0.9s;"></span>
+                    <span class="hot-gecko-firefly" style="left: 48%; top: 64%; animation-delay: 3.4s;"></span>
+                  </div>
+
+                  <!-- Live Speech / Activity Bubble -->
+                  <div class="hot-gecko-stage-speech" id="hot-gecko-stage-speech">
+                    Selamat datang di Gecko Sanctuary Royan — klik gecko untuk menyapa atau berinteraksi 🦎✨
+                  </div>
+
+                  <!-- Animated Geckos Layer -->
+                  <div class="hot-gecko-residents-stage" id="hot-gecko-residents-stage"></div>
+
+                  <!-- Floating Particle Pills Layer -->
+                  <div class="hot-gecko-fx-layer" id="hot-gecko-fx-layer"></div>
+                </div>
+
+                <!-- Meet the Geckos: Compact Floating Detail Corner Card -->
+                <aside class="hot-gecko-detail-card" id="hot-gecko-detail-card" aria-label="Profil Gecko Terpilih">
+                  <div class="hot-gecko-detail-top">
+                    <div class="hot-gecko-detail-title">
+                      <div id="hot-gecko-detail-avatar"></div>
+                      <div>
+                        <h4 class="hot-gecko-detail-name" id="hot-gecko-detail-name">Kip</h4>
+                        <div class="hot-gecko-detail-morph" id="hot-gecko-detail-morph">Starlight Leopard Gecko</div>
+                      </div>
+                    </div>
+                    <button type="button" class="hot-gecko-detail-close" id="btn-gecko-detail-close"
+                      aria-label="Tutup Detail Gecko">✕</button>
+                  </div>
+                  <p class="hot-gecko-detail-desc" id="hot-gecko-detail-desc"></p>
+                  <div class="hot-gecko-detail-stats">
+                    <div class="hot-gecko-mini-meter">
+                      <div class="hot-gecko-mini-meter-top">
+                        <span>Kenyang</span>
+                        <span id="hot-gecko-detail-hunger-val">88%</span>
+                      </div>
+                      <div class="hot-gecko-mini-track">
+                        <div class="hot-gecko-mini-fill" id="hot-gecko-detail-hunger-fill" style="width: 88%;"></div>
+                      </div>
+                    </div>
+                    <div class="hot-gecko-mini-meter">
+                      <div class="hot-gecko-mini-meter-top">
+                        <span>Bahagia</span>
+                        <span id="hot-gecko-detail-happy-val">90%</span>
+                      </div>
+                      <div class="hot-gecko-mini-track">
+                        <div class="hot-gecko-mini-fill" id="hot-gecko-detail-happy-fill" style="width: 90%;"></div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="hot-gecko-detail-meta" id="hot-gecko-detail-meta"></div>
+                </aside>
+
+                <!-- Compact Bottom Dock: Gecko Picker + Care Actions -->
+                <div class="hot-gecko-dock">
+                  <div class="hot-gecko-selector-strip" id="hot-gecko-selector-strip"></div>
+                  <div class="hot-gecko-action-strip">
+                    <button type="button" class="hot-gecko-act-btn primary" id="btn-gecko-feed">🦗 Feeding Time</button>
+                    <button type="button" class="hot-gecko-act-btn" id="btn-gecko-play">✨ Play Time</button>
+                    <button type="button" class="hot-gecko-act-btn" id="btn-gecko-mist">💧 Embun</button>
+                    <button type="button" class="hot-gecko-act-btn" id="btn-gecko-rest">💤 Istirahat</button>
+                    <button type="button" class="hot-gecko-act-btn" id="btn-gecko-capture-moment">📸 Potret</button>
+                  </div>
+                </div>
+              </section>
+
+              <!-- TAB 2: RESTING CORNER -->
+              <section class="hot-gecko-panel" id="hot-gecko-panel-resting">
+                <div class="hot-gecko-resting-intro">
+                  <span>😴 <strong>Resting Corner</strong> — Atur tempat tidur, tempat sembunyi di jamur bercahaya, atau
+                    spot berjemur favorit setiap gecko.</span>
+                </div>
+                <div class="hot-gecko-resting-grid" id="hot-gecko-resting-grid"></div>
+              </section>
+
+              <!-- TAB 3: GECKO MOMENTS -->
+              <section class="hot-gecko-panel" id="hot-gecko-panel-moments">
+                <div class="hot-gecko-moments-toolbar">
+                  <span>📸 <strong>Gecko Moments</strong> — Album kenangan lucu gecko peliharaan Royan di Elven
+                    Sanctuary.</span>
+                  <button type="button" class="hot-gecko-act-btn primary" id="btn-gecko-capture-tab">📸 Tangkap Momen
+                    Baru</button>
+                </div>
+                <div class="hot-gecko-moments-grid" id="hot-gecko-moments-grid"></div>
+              </section>
+            </main>
+          </div>
+
+          <!-- Lightbox for Gecko Moments -->
+          <div class="hot-gecko-lightbox" id="hot-gecko-moment-lightbox" role="dialog" aria-modal="true">
+            <div class="hot-gecko-lightbox-card">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <h4 class="hot-gecko-moment-title" id="hot-gecko-lightbox-title">Momen Gecko</h4>
+                <button type="button" class="hot-gecko-detail-close" id="btn-gecko-lightbox-close"
+                  aria-label="Tutup">✕</button>
+              </div>
+              <div class="hot-gecko-moment-frame" id="hot-gecko-lightbox-art"
+                style="height: 170px; border-radius: 14px;"></div>
+              <p class="hot-gecko-moment-caption" id="hot-gecko-lightbox-caption" style="font-size:0.8rem;"></p>
+              <span class="hot-gecko-moment-date" id="hot-gecko-lightbox-date"></span>
+            </div>
+          </div>
+        </div>
+
       </section>
 
+      <!-- ============================================== -->
+      <!-- VIEW: HOT — ENCHANTED GAZEBO                   -->
+      <!-- ROYAN'S UNIVERSE IMMERSIVE GAZEBO SANCTUARY    -->
+      <!-- ============================================== -->
+      <section class="view-section view-hot-gazebo" id="view-hot-gazebo" aria-label="Enchanted Gazebo"
+        aria-hidden="true">
 
+        <!-- Atmospheric Edge Vignette & Gentle Wisteria Sparkles -->
+        <div class="hgazebo-ambient-vignette" aria-hidden="true"></div>
+        <div class="hgazebo-fireflies-layer" aria-hidden="true">
+          <div class="hgazebo-firefly" style="width: 5px; height: 5px; top: 32%; left: 18%; animation-delay: 0s;"></div>
+          <div class="hgazebo-firefly" style="width: 6px; height: 6px; top: 48%; left: 72%; animation-delay: 2.2s;">
+          </div>
+          <div class="hgazebo-firefly" style="width: 4px; height: 4px; top: 24%; left: 82%; animation-delay: 4.5s;">
+          </div>
+          <div class="hgazebo-firefly" style="width: 6px; height: 6px; top: 68%; left: 36%; animation-delay: 1.4s;">
+          </div>
+          <div class="hgazebo-firefly" style="width: 5px; height: 5px; top: 54%; left: 88%; animation-delay: 3.6s;">
+          </div>
+        </div>
+
+        <!-- 1. TOP BAR HUD -->
+        <header class="hgazebo-top-bar">
+          <div class="hgazebo-brand-area">
+            <button type="button" class="btn-hgazebo-back" id="btn-hgazebo-back" aria-label="Kembali ke Universe HOT">
+              <span>←</span>
+              <span>Kembali</span>
+            </button>
+            <div class="hgazebo-title-group">
+              <span class="hgazebo-crest-icon" aria-hidden="true">🦊</span>
+              <div class="hgazebo-title-texts">
+                <h1>HOT</h1>
+                <p>Royan's Universe — Enchanted Gazebo ✦</p>
+              </div>
+            </div>
+            <p class="hgazebo-hero-quote">
+              "Di bawah lentera wisteria dan rembulan ungu, malam selalu hangat untuk bersantai." — Royan 🦊
+            </p>
+          </div>
+        </header>
+
+        <!-- 2. FOUR CENTRAL ACTIVITY CARDS (MATCHING LELE'S GAZEBO ARCHITECTURE) -->
+        <main class="hgazebo-center-stage">
+          <div class="hgazebo-cards-grid">
+            <!-- Card 1: Tea Time -->
+            <div class="hgazebo-card" id="hgazebo-card-tea" role="button" tabindex="0" aria-label="Buka Tea Time">
+              <div class="hgazebo-card-halo">🫖</div>
+              <h3>Tea Time</h3>
+              <p>Nikmati teh herbal hangat &amp; camilan di gazebo 🦊</p>
+            </div>
+
+            <!-- Card 2: Perpustakaan Kecil -->
+            <div class="hgazebo-card" id="hgazebo-card-library" role="button" tabindex="0"
+              aria-label="Buka Perpustakaan Kecil">
+              <div class="hgazebo-card-halo">📖</div>
+              <h3>Perpustakaan Kecil</h3>
+              <p>Baca karya cerita yang pernah kamu tulis 🦊</p>
+            </div>
+
+            <!-- Card 3: Jurnal Malam -->
+            <div class="hgazebo-card" id="hgazebo-card-journal" role="button" tabindex="0"
+              aria-label="Buka Jurnal Malam">
+              <div class="hgazebo-card-halo">📜</div>
+              <h3>Jurnal Malam</h3>
+              <p>Tulis catatan santai di bawah cahaya lentera 🦊</p>
+            </div>
+
+            <!-- Card 4: Quiet Moment -->
+            <div class="hgazebo-card" id="hgazebo-card-quiet" role="button" tabindex="0" aria-label="Buka Quiet Moment">
+              <div class="hgazebo-card-halo">🔮</div>
+              <h3>Quiet Moment</h3>
+              <p>Dengarkan suara air terjun &amp; malam tenang 🦊</p>
+            </div>
+          </div>
+        </main>
+
+        <!-- 3. BOTTOM-LEFT ACTION DOCK & AUDIO PLAYER -->
+        <footer class="hgazebo-bottom-bar">
+          <div class="hgazebo-bottom-left-dock" id="hgazebo-bottom-left-dock">
+            <div class="hgazebo-quick-actions" id="hgazebo-quick-actions">
+              <button type="button" class="btn-hgazebo-circle-action" id="hgazebo-table-tea-indicator"
+                data-tooltip="Moonlight Chamomile · Tea Time" title="Moonlight Chamomile · Tea Time"
+                aria-label="Tea Time: Moonlight Chamomile">
+                <span class="hgazebo-circle-icon" id="hgazebo-table-tea-icon">🍵</span>
+              </button>
+              <button type="button" class="btn-hgazebo-circle-action" id="btn-hgazebo-songs-we-share"
+                data-tooltip="Songs We Share · Rekomendasi Lagu" title="Songs We Share · Rekomendasi Lagu"
+                aria-label="Buka Songs We Share">
+                <span class="hgazebo-circle-icon">🎵</span>
+              </button>
+            </div>
+
+            <!-- Ambient Music Player Pill (paling bawah di kelompok kiri bawah) -->
+            <div class="hgazebo-music-pill" id="hgazebo-music-pill">
+              <div class="hgazebo-music-title-wrap">
+                <span class="hgazebo-music-icon" id="hgazebo-music-icon">🎵</span>
+                <span id="hgazebo-track-title">Serenade Wisteria</span>
+              </div>
+              <button type="button" class="btn-hgazebo-music-play" id="btn-hgazebo-music-toggle"
+                aria-label="Putar / Jeda Musik">
+                ▶
+              </button>
+              <div class="hgazebo-music-vol-group">
+                <button type="button" class="btn-hgazebo-music-mute" id="btn-hgazebo-music-mute"
+                  aria-label="Mute / Unmute Musik">
+                  🔊
+                </button>
+                <input type="range" class="hgazebo-vol-slider" id="slider-hgazebo-music-vol" min="0" max="100"
+                  value="70" aria-label="Volume Musik">
+              </div>
+            </div>
+          </div>
+        </footer>
+
+        <!-- 4. GAZEBO MODAL DIALOG CONTAINER -->
+        <div class="hgazebo-modal-backdrop" id="hgazebo-modal-backdrop" role="dialog" aria-modal="true"
+          aria-hidden="true">
+          <div class="hgazebo-modal-dialog">
+            <div class="hgazebo-modal-header">
+              <div class="hgazebo-modal-header-meta">
+                <span class="hgazebo-modal-header-icon" id="hgazebo-modal-header-icon">🍵</span>
+                <div>
+                  <h2 id="hgazebo-modal-header-title">Aktivitas Gazebo</h2>
+                  <p id="hgazebo-modal-header-sub">Suasana tenang Enchanted Gazebo</p>
+                </div>
+              </div>
+              <button type="button" class="btn-hgazebo-modal-close" id="btn-hgazebo-modal-close"
+                aria-label="Tutup Dialog">✕</button>
+            </div>
+
+            <div class="hgazebo-modal-body" id="hgazebo-modal-body">
+              <!-- Dynamically rendered by hot_gazebo_view.js -->
+            </div>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ============================================== -->
       <!-- VIEW: SHADOW — MOONLIT SERENITY GAZEBO         -->
       <!-- LELE'S UNIVERSE IMMERSIVE GAZEBO SANCTUARY     -->
       <!-- ============================================== -->
@@ -14312,6 +16219,10 @@
                   <button type="button" class="paper-theme-pill" data-paper="lotus">
                     <span>🪷</span>
                     <span>Teratai Hening (US AGAIN)</span>
+                  </button>
+                  <button type="button" class="paper-theme-pill" data-paper="elven">
+                    <span>🎆</span>
+                    <span>Lembayung Elven (HOT)</span>
                   </button>
                 </div>
               </div>

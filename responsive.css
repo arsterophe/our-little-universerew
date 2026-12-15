@@ -1,0 +1,1104 @@
+/* ==========================================================================
+   OUR LITTLE UNIVERSE — FULL RESPONSIVE WEB DESIGN & MOBILE OPTIMIZATION
+   Covers Phase 2 (Shared Foundation), Phase 3 (All 8 Universes), &
+   Phase 4 (Shared Features + Touch Interaction) across:
+     - Desktop / Laptop (1440x900, 1280x720) — preserved intact
+     - Tablet (768x1024)
+     - Smartphone Portrait (360x800, 390x844, 430x932)
+     - Smartphone Landscape (orientation: landscape and max-height: 520px)
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   PHASE 2: SHARED RESPONSIVE FOUNDATION & TOUCH ERGONOMICS
+   -------------------------------------------------------------------------- */
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
+}
+
+.view-section {
+  max-width: 100vw;
+  box-sizing: border-box;
+}
+
+/* Touch ergonomics: prevent 300ms delay / double-tap zoom on interactive UI */
+button,
+[role="button"],
+a,
+input,
+select,
+textarea,
+.hotspot,
+.kidult-hotspot,
+.toyou-hotspot,
+.shadow-hotspot,
+.pinwheel-loc-btn,
+.yawn-loc-btn,
+.usagain-hotspot,
+.ash-hotspot,
+.hot-loc-btn {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Protect scene backgrounds from aspect-ratio distortion */
+.kidult-scene-img,
+.toyou-scene-img,
+.shadow-scene-img,
+.pinwheel-scene-img,
+.yawn-scene-img,
+.usagain-scene-img,
+.ash-scene-img,
+.hot-bg-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center center;
+}
+
+/* Comfortable touch hit areas on coarse-pointer (touchscreen) devices */
+@media (pointer: coarse) {
+  button:not(.char-card):not(.univ-nav-dot):not(.pinwheel-mood-play-btn),
+  .pinwheel-loc-btn,
+  .yawn-loc-btn,
+  .usagain-hotspot,
+  .ash-hotspot,
+  .hot-loc-btn {
+    min-height: 36px;
+  }
+}
+
+/* Fix PINWHEEL right-edge Studio button clipping across laptop, tablet & mobile (< 1380px) */
+@media (max-width: 1380px) {
+  .btn-loc-pinwheel-studio,
+  .btn-loc-studio {
+    left: auto;
+    right: 16px;
+    transform: translateY(-50%);
+    max-width: calc(100vw - 32px);
+  }
+}
+
+/* Shared Universe Selector (#view-private-universe) across Laptop, Tablet & Mobile */
+@media (max-width: 1360px) {
+  .view-universes {
+    padding: 0.9rem clamp(0.75rem, 2vw, 1.5rem) calc(1.2rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .universes-header {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    gap: 0.65rem;
+  }
+
+  .univ-nav-pill {
+    max-width: calc(100vw - 24px);
+    flex-wrap: wrap;
+    justify-content: center;
+    border-radius: 20px;
+    gap: 0.25rem;
+    padding: 0.32rem 0.45rem;
+  }
+
+  .univ-profile-pill-wrapper {
+    max-width: calc(100vw - 24px);
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.45rem;
+  }
+}
+
+@media (max-width: 820px) {
+  .view-selection {
+    padding: calc(1rem + env(safe-area-inset-top, 0px)) 0.75rem calc(1.5rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .characters-grid {
+    gap: 0.85rem;
+    padding: 0.25rem;
+  }
+
+  .universes-header {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.65rem;
+  }
+
+  .univ-nav-pill {
+    width: 100%;
+    max-width: calc(100vw - 24px);
+    overflow: visible;
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: 0.35rem;
+    gap: 0.28rem;
+  }
+
+  .univ-nav-btn {
+    padding: 0.42rem 0.68rem;
+    font-size: 0.74rem;
+    min-height: 36px;
+  }
+
+  .univ-profile-pill-wrapper {
+    justify-content: center;
+    width: 100%;
+  }
+
+  .universes-islands-stage {
+    padding: 0.5rem 2.2rem 1rem;
+  }
+
+  .univ-stage-arrow {
+    z-index: 25;
+  }
+}
+
+/* Shared Modal & Overlay Viewport Containment (Portrait + Landscape) */
+@media (max-width: 900px), (orientation: landscape) and (max-height: 520px) {
+  .modal-card,
+  .univ-modal-card,
+  .pinwheel-modal-box,
+  .yawn-modal-card,
+  .usagain-modal-card,
+  .ash-modal-card,
+  .hot-modal-card,
+  .shadow-modal-card,
+  .cat-garden-shell,
+  .fishing-pond-shell,
+  .songs-share-modal-card {
+    max-width: min(94vw, 760px) !important;
+    max-height: 88dvh !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+    box-sizing: border-box;
+  }
+
+  .universe-decor-dock {
+    max-width: calc(100vw - 24px);
+    max-height: 62dvh;
+    overflow-y: auto;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   PHASE 3: ALL 8 UNIVERSES — SMARTPHONE PORTRAIT (<= 768px & <= 440px)
+   -------------------------------------------------------------------------- */
+@media (max-width: 768px) {
+  /* Safe area padding on full-screen stages */
+  .view-kidult-world,
+  .view-toyou-world,
+  .view-shadow-world,
+  .view-pinwheel-world,
+  .view-yawn-world,
+  .view-usagain-world,
+  .view-ash-world,
+  .view-hot-world {
+    height: 100dvh;
+    min-height: 100dvh;
+    overflow: hidden;
+  }
+
+  /* 3.1 NYANYA (KIDULT) — Portrait */
+  .kidult-hud-topleft {
+    top: calc(10px + env(safe-area-inset-top, 0px));
+    left: 10px;
+    max-width: calc(50vw - 12px);
+  }
+
+  .kidult-hud-topright {
+    top: calc(10px + env(safe-area-inset-top, 0px));
+    right: 10px;
+    max-width: calc(48vw - 8px);
+    gap: 6px;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+
+  .kidult-return-pill,
+  .kidult-story-pill,
+  .kidult-behind-pill {
+    padding: 6px 10px !important;
+    font-size: 0.7rem !important;
+    min-height: 36px;
+    white-space: nowrap;
+  }
+
+  .kidult-behind-pill .kidult-behind-sub,
+  .kidult-behind-sub {
+    display: none;
+  }
+
+  /* Relocate cloud sync & decor toggle away from top-right nav pill collisions */
+  .view-kidult-world .universe-hud-state-bar,
+  .view-toyou-world .universe-hud-state-bar {
+    top: auto;
+    bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+    right: 12px;
+    z-index: 32;
+    gap: 6px;
+    flex-direction: column;
+    align-items: flex-end;
+  }
+
+  .view-shadow-world .universe-hud-state-bar {
+    top: calc(90px + env(safe-area-inset-top, 0px));
+    left: 10px;
+    right: auto;
+    bottom: auto;
+    z-index: 32;
+    gap: 5px;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .btn-universe-decor-toggle {
+    padding: 6px 12px;
+    font-size: 0.72rem;
+    min-height: 36px;
+  }
+
+  /* Prevent KIDULT hotspots clipping horizontally or colliding */
+  .kidult-hotspot {
+    max-width: 44vw;
+  }
+  .kidult-loc-pill {
+    padding: 5px 10px;
+    font-size: 0.72rem;
+    min-height: 36px;
+  }
+  .hotspot-rumah { left: 26%; top: 34%; transform: translate(-50%, -50%); }
+  .hotspot-rumah-kaca { left: auto; right: 10px; top: 44%; transform: translateY(-50%); }
+  .hotspot-teleskop { left: 10px; top: 53%; transform: translateY(-50%); }
+  .hotspot-gazebo { left: auto; right: 10px; top: 59%; transform: translateY(-50%); }
+  .hotspot-kotak-pos { left: 24%; top: 67%; transform: translate(-50%, -50%); }
+  .hotspot-sungai-senja { left: auto; right: 12px; top: 73%; transform: translateY(-50%); }
+  .kidult-chibi-actor {
+    left: 48%;
+    top: 56%;
+    transform: translate(-50%, -50%) scale(0.76);
+  }
+
+  .kidult-mood-container {
+    left: 10px;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    max-width: calc(100vw - 88px);
+  }
+  .kidult-gallery-btn {
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    width: 52px;
+    height: 52px;
+  }
+
+  /* 3.2 LALA (TO YOU) — Portrait */
+  .toyou-hud-topleft {
+    top: calc(10px + env(safe-area-inset-top, 0px));
+    left: 10px;
+    max-width: calc(48vw - 10px);
+  }
+  .toyou-hud-topright {
+    top: calc(10px + env(safe-area-inset-top, 0px));
+    right: 10px;
+    max-width: calc(50vw - 6px);
+    gap: 5px;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+  .toyou-return-pill,
+  .toyou-story-pill,
+  .toyou-behind-pill,
+  #btn-toyou-star-messages,
+  #btn-toyou-nav-orbit {
+    padding: 6px 10px !important;
+    font-size: 0.7rem !important;
+    min-height: 36px;
+  }
+  .toyou-behind-sub {
+    display: none;
+  }
+  .toyou-hotspot {
+    width: auto !important;
+    height: auto !important;
+    min-width: 44px;
+    min-height: 36px;
+  }
+  .hotspot-toyou-rumah { left: 26%; top: 31%; }
+  .hotspot-toyou-atelier { left: 56%; top: 27%; }
+  .hotspot-toyou-teleskop { left: 10px; top: 44%; }
+  .hotspot-toyou-kupu { left: auto; right: 12px; top: 46%; }
+  .hotspot-toyou-kotakpos { left: 24%; top: 58%; }
+  .hotspot-toyou-gazebo { left: auto; right: 12px; top: 64%; }
+  .toyou-mood-container {
+    left: 10px;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    max-width: calc(100vw - 88px);
+  }
+
+  /* 3.3 LELE (SHADOW) — Portrait */
+  .shadow-hotspot {
+    width: auto !important;
+    height: auto !important;
+    min-height: 36px;
+  }
+  .shadow-loc-pill {
+    padding: 6px 10px;
+    font-size: 0.72rem;
+    white-space: nowrap;
+  }
+  .hotspot-shadow-rumah { left: 24%; top: 29%; }
+  .hotspot-shadow-galeri { left: auto; right: 12px; top: 34%; }
+  .hotspot-shadow-teleskop { left: 10px; top: 43%; }
+  .hotspot-shadow-kotakpos { left: 32%; top: 50%; }
+  .hotspot-shadow-bunga { left: auto; right: 12px; top: 54%; }
+  .hotspot-shadow-kolam { left: 14%; top: 61%; }
+  .hotspot-shadow-gazebo { left: auto; right: 12px; top: 66%; }
+  .hotspot-shadow-sungai { left: 44%; top: 72%; }
+  .shadow-chibi-actor {
+    left: 56%;
+    top: 39%;
+    transform: translate(-50%, -50%) scale(0.72);
+  }
+  .shadow-mood-container {
+    left: 10px;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    max-width: calc(100vw - 88px);
+  }
+  .shadow-mood-card {
+    min-width: 0;
+    max-width: 100%;
+    padding: 0.55rem 0.72rem;
+    gap: 0.5rem;
+    flex-wrap: nowrap;
+  }
+  .shadow-duality-buttons {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .btn-duality-choice {
+    padding: 3px 7px;
+    font-size: 0.68rem;
+  }
+
+  /* 3.4 SYMA (PINWHEEL) — Portrait */
+  .pinwheel-top-header {
+    top: calc(10px + env(safe-area-inset-top, 0px));
+    left: 10px;
+    right: 10px;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .pinwheel-header-left {
+    max-width: calc(100% - 170px);
+    min-width: 0;
+    padding: 5px 10px 5px 6px;
+    gap: 8px;
+  }
+  .pinwheel-header-main-title {
+    font-size: 0.76rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pinwheel-header-right {
+    gap: 6px;
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+  .pinwheel-nav-pill-btn.pinwheel-btn-behind-nav {
+    padding: 6px 10px !important;
+    gap: 6px;
+    min-height: 36px;
+  }
+  .pinwheel-behind-main {
+    font-size: 0.68rem;
+  }
+  .pinwheel-settings-btn {
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+  }
+  .pinwheel-header-center {
+    order: 3;
+    width: 100%;
+    justify-content: center;
+    gap: 6px;
+  }
+  .pinwheel-nav-pill-btn {
+    min-height: 36px;
+    padding: 6px 12px;
+    font-size: 0.74rem;
+  }
+  .btn-loc-residence { top: 29%; left: 28%; }
+  .btn-loc-observatory { top: 30%; left: auto; right: 12px; transform: translateY(-50%); }
+  .btn-loc-studio { top: 39%; left: auto; right: 12px; transform: translateY(-50%); max-width: calc(100vw - 24px); font-size: 0.7rem; }
+  .btn-loc-mailbox { top: 49%; left: 26%; }
+  .btn-loc-fishing { top: 53%; left: auto; right: 16px; transform: translateY(-50%); }
+  .btn-loc-gazebo { top: 62%; left: auto; right: 12px; transform: translateY(-50%); }
+  .btn-loc-catgarden { top: 63%; left: 22%; }
+
+  /* 3.5 AKHIRA (YAWN) — Portrait */
+  .yawn-top-header {
+    top: calc(10px + env(safe-area-inset-top, 0px));
+    left: 10px;
+    right: 10px;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .yawn-header-left {
+    max-width: calc(100% - 170px);
+    min-width: 0;
+    padding: 5px 10px 5px 6px;
+    gap: 8px;
+  }
+  .yawn-header-main-title {
+    font-size: 0.76rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .yawn-header-right {
+    gap: 6px;
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+  .yawn-behind-sub {
+    display: none;
+  }
+  .yawn-behind-main {
+    font-size: 0.68rem;
+  }
+  .yawn-nav-pill-btn {
+    min-height: 36px;
+    padding: 6px 10px;
+    font-size: 0.72rem;
+  }
+  .yawn-settings-btn {
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+  }
+  .yawn-header-center {
+    order: 3;
+    width: 100%;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .btn-loc-yawn-observatory { top: 31%; left: 22%; }
+  .btn-loc-yawn-residence { top: 37%; left: auto; right: 10px; transform: translateY(-50%); }
+  .btn-loc-yawn-cinema { top: 46%; left: auto; right: 10px; transform: translateY(-50%); }
+  .btn-loc-yawn-gazebo { top: 56%; left: 56%; }
+  .btn-loc-yawn-mailbox { top: 66%; left: auto; right: 12px; transform: translateY(-50%); }
+  .yawn-bottom-bar {
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    left: 10px;
+    right: 10px;
+    gap: 8px;
+  }
+  .yawn-music-player {
+    min-width: 0;
+    flex: 1 1 auto;
+    max-width: calc(100vw - 135px);
+  }
+  .yawn-mood-container {
+    bottom: calc(104px + env(safe-area-inset-bottom, 0px));
+    left: 10px;
+    max-width: calc(100vw - 20px);
+  }
+  .yawn-mood-options-bar {
+    max-width: calc(100vw - 24px);
+  }
+
+  /* 3.6 ELA (US AGAIN) — Portrait */
+  .usagain-top-header {
+    top: calc(10px + env(safe-area-inset-top, 0px));
+    left: 10px;
+    right: 10px;
+    flex-wrap: wrap;
+    gap: 6px;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .usagain-profile-header {
+    max-width: calc(100% - 10px);
+    padding: 4px 10px 4px 4px;
+  }
+  .usagain-top-center-nav {
+    order: 3;
+    width: 100%;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .usagain-top-right-nav {
+    margin-left: auto;
+  }
+  .usagain-nav-pill-btn {
+    min-height: 36px;
+    padding: 6px 10px;
+    font-size: 0.72rem;
+    white-space: nowrap;
+  }
+  .usagain-hotspot {
+    padding: 6px 10px;
+    font-size: 0.72rem;
+    min-height: 36px;
+    white-space: nowrap;
+  }
+  .btn-loc-usagain-observatory { top: 30%; left: 26%; }
+  .btn-loc-usagain-residence { top: 35%; left: auto; right: 12px; transform: translateY(-50%); }
+  .btn-loc-usagain-cinema { top: 44%; left: auto; right: 12px; transform: translateY(-50%); }
+  .btn-loc-usagain-library { top: 48%; left: 10px; transform: translateY(-50%); }
+  .btn-loc-usagain-gazebo { top: 55%; left: auto; right: 12px; transform: translateY(-50%); }
+  .btn-loc-usagain-mailbox { top: 63%; left: 10px; transform: translateY(-50%); }
+  .btn-loc-usagain-garden { top: 73%; left: 10px; transform: translateY(-50%); }
+  .btn-loc-usagain-pond { top: 73%; left: auto; right: 12px; transform: translateY(-50%); }
+  .usagain-bottom-bar {
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    left: 10px;
+    right: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .usagain-music-player {
+    min-width: 0;
+    max-width: calc(100vw - 126px);
+    flex: 1 1 auto;
+  }
+  .usagain-bottom-actions {
+    flex-shrink: 0;
+    gap: 6px;
+  }
+
+  /* 3.7 RUBEN (ASH) & 3.8 ROYAN (HOT) — Portrait Touch Polish */
+  .ash-nav-pill-btn,
+  .ash-loc-btn,
+  .ash-music-ctrl-btn,
+  .hot-nav-pill-btn,
+  .hot-loc-btn,
+  .hot-circle-btn {
+    min-height: 36px;
+  }
+
+  .hot-circle-btn,
+  .hot-back-universes-btn {
+    min-width: 36px;
+  }
+}
+
+/* Narrow phones (360px - 420px): extra compact spacing so nothing clips horizontally */
+@media (max-width: 420px) {
+  .pinwheel-header-left,
+  .yawn-header-left,
+  .ash-header-left {
+    max-width: calc(100% - 148px);
+  }
+  .pinwheel-music-info,
+  .yawn-music-info,
+  .usagain-music-info,
+  .ash-music-info {
+    min-width: 0;
+    overflow: hidden;
+  }
+  .pinwheel-music-title,
+  .yawn-music-title,
+  .usagain-music-title,
+  .ash-music-title {
+    font-size: 0.74rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   PHASE 3B: MOBILE LANDSCAPE OPTIMIZATION (ALL 8 UNIVERSES)
+   Viewport e.g. 800x360, 844x390, 932x430 (short height, wide width)
+   -------------------------------------------------------------------------- */
+@media (orientation: landscape) and (max-height: 520px) {
+  /* Selector & Landing in Landscape */
+  .view-selection {
+    padding: 0.5rem 1rem 1rem;
+  }
+  .characters-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.65rem;
+  }
+  .char-card {
+    padding: 0.55rem;
+  }
+  .universes-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .universes-hero {
+    margin: 0.25rem 0;
+  }
+  .univ-hero-title {
+    font-size: 1.7rem;
+  }
+  .univ-hero-sub {
+    display: none;
+  }
+  .island-art-wrapper {
+    height: 150px;
+  }
+  .island-glass-card {
+    padding: 0.65rem 0.85rem;
+  }
+
+  /* Universal compact Top Headers for all 8 universes in Landscape */
+  .pinwheel-top-header,
+  .yawn-top-header,
+  .usagain-top-header,
+  .ash-top-header,
+  .hot-top-header {
+    top: 8px;
+    left: 12px;
+    right: 12px;
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+  .pinwheel-header-sub-title,
+  .yawn-header-sub-title,
+  .ash-header-sub-title,
+  .hot-world-subtitle,
+  .usagain-world-sub,
+  .pinwheel-behind-sub,
+  .yawn-behind-sub,
+  .ash-behind-sub,
+  .shadow-behind-sub,
+  .kidult-behind-sub,
+  .toyou-behind-sub,
+  .pinwheel-tagline-panel,
+  .yawn-tagline-panel,
+  .usagain-tagline-panel,
+  .ash-tagline-panel {
+    display: none !important;
+  }
+  .pinwheel-header-left,
+  .yawn-header-left,
+  .usagain-profile-header,
+  .ash-header-left,
+  .hot-header-left {
+    padding: 4px 10px 4px 5px;
+    gap: 6px;
+  }
+  .pinwheel-header-avatar-wrap,
+  .yawn-header-avatar-wrap,
+  .usagain-avatar-frame,
+  .ash-header-avatar-wrap {
+    width: 32px;
+    height: 32px;
+  }
+  .pinwheel-nav-pill-btn,
+  .yawn-nav-pill-btn,
+  .usagain-nav-pill-btn,
+  .ash-nav-pill-btn,
+  .hot-nav-pill-btn,
+  .kidult-return-pill,
+  .kidult-story-pill,
+  .toyou-return-pill,
+  .toyou-story-pill,
+  .univ-goto-btn {
+    padding: 4px 10px !important;
+    font-size: 0.7rem !important;
+    min-height: 34px;
+    white-space: nowrap;
+  }
+  .pinwheel-settings-btn,
+  .yawn-settings-btn,
+  .ash-settings-btn {
+    width: 34px;
+    height: 34px;
+  }
+
+  /* Compact Bottom Controls & Mood Bar across all universes in Landscape */
+  .pinwheel-bottom-bar,
+  .yawn-bottom-bar,
+  .usagain-bottom-bar,
+  .ash-bottom-bar {
+    bottom: 8px;
+    padding: 0 12px 6px;
+  }
+  .pinwheel-music-player,
+  .yawn-music-player,
+  .usagain-music-player,
+  .ash-music-player {
+    padding: 5px 10px;
+    min-width: 190px;
+  }
+  .pinwheel-music-disc,
+  .pinwheel-music-vinyl,
+  .yawn-music-vinyl,
+  .usagain-music-disc,
+  .ash-music-vinyl {
+    width: 32px;
+    height: 32px;
+  }
+  .pinwheel-icon-action-btn .pinwheel-big-action-circle,
+  .yawn-big-action-circle,
+  .usagain-big-action-circle {
+    width: 36px;
+    height: 36px;
+    font-size: 1rem;
+  }
+  .pinwheel-mood-container,
+  .yawn-mood-container {
+    bottom: 72px !important;
+    left: 12px !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    max-width: calc(100vw - 24px);
+  }
+  .kidult-mood-container,
+  .toyou-mood-container,
+  .shadow-mood-container {
+    bottom: 10px !important;
+    left: 12px !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    max-width: calc(100vw - 24px);
+  }
+  .hot-mood-container {
+    top: 7.1rem !important;
+    bottom: auto !important;
+    left: 10px !important;
+    right: auto !important;
+    width: 220px !important;
+    max-width: calc(100vw - 24px);
+  }
+  .pinwheel-mood-card,
+  .kidult-mood-music-card,
+  .toyou-mood-music-card,
+  .yawn-mood-music-card,
+  .shadow-mood-card,
+  .hot-mood-card {
+    padding: 0.32rem 0.65rem 0.32rem 0.5rem !important;
+    min-width: 0 !important;
+  }
+  .shadow-duality-buttons {
+    flex-wrap: nowrap;
+    gap: 3px;
+  }
+  .btn-duality-choice {
+    padding: 2px 6px;
+    font-size: 0.64rem;
+    min-height: 28px !important;
+  }
+  .kidult-gallery-btn {
+    bottom: 10px;
+    right: 12px;
+    width: 46px;
+    height: 46px;
+  }
+  .view-kidult-world .universe-hud-state-bar,
+  .view-toyou-world .universe-hud-state-bar {
+    top: auto;
+    bottom: 10px;
+    right: 72px;
+    flex-direction: row;
+  }
+  .view-shadow-world .universe-hud-state-bar {
+    top: 66px;
+    left: 10px;
+    right: auto;
+    bottom: auto;
+    flex-direction: row;
+    z-index: 32;
+  }
+
+  /* KIDULT Landscape Hotspots (safe middle band 32%-68%) */
+  .kidult-hud-topleft { top: 8px; left: 10px; }
+  .kidult-hud-topright { top: 8px; right: 10px; gap: 4px; flex-wrap: nowrap; }
+  .kidult-hud-topright .kidult-return-pill,
+  .kidult-hud-topright .kidult-story-pill,
+  .kidult-hud-topright .kidult-behind-pill {
+    padding: 4px 8px !important;
+    font-size: 0.66rem !important;
+  }
+  .hotspot-rumah { top: 34%; left: 32%; }
+  .hotspot-rumah-kaca { top: 39%; left: 66%; }
+  .hotspot-teleskop { top: 50%; left: 16%; }
+  .hotspot-gazebo { top: 55%; left: 82%; }
+  .hotspot-kotak-pos { top: 66%; left: 36%; }
+  .hotspot-sungai-senja { top: 68%; left: 66%; }
+  .kidult-chibi-actor { top: 52%; left: 50%; transform: translate(-50%, -50%) scale(0.65); }
+
+  /* TO YOU Landscape Hotspots */
+  .toyou-hud-topleft { top: 8px; left: 10px; }
+  .toyou-hud-topright { top: 8px; right: 10px; gap: 4px; }
+  .hotspot-toyou-rumah { top: 32%; left: 28%; }
+  .hotspot-toyou-atelier { top: 33%; left: 58%; }
+  .hotspot-toyou-teleskop { top: 47%; left: 14%; }
+  .hotspot-toyou-kupu { top: 48%; left: 74%; }
+  .hotspot-toyou-kotakpos { top: 63%; left: 32%; }
+  .hotspot-toyou-gazebo { top: 64%; left: 82%; }
+
+  /* SHADOW Landscape Hotspots */
+  .shadow-hud-topleft { top: 8px; left: 10px; }
+  .shadow-hud-topright { top: 8px; right: 10px; }
+  .shadow-char-quote,
+  .shadow-sub-heading { display: none; }
+  .shadow-side-switcher { top: auto; bottom: 58px; right: 12px; }
+  .hotspot-shadow-rumah { top: 30%; left: 36%; }
+  .hotspot-shadow-galeri { top: 31%; left: 66%; }
+  .hotspot-shadow-teleskop { top: 45%; left: 16%; }
+  .hotspot-shadow-kotakpos { top: 47%; left: 46%; }
+  .hotspot-shadow-bunga { top: 48%; left: 74%; }
+  .hotspot-shadow-kolam { top: 58%; left: 28%; }
+  .hotspot-shadow-gazebo { top: 62%; left: 82%; }
+  .hotspot-shadow-sungai { top: 62%; left: 58%; }
+  .shadow-chibi-actor { top: 38%; left: 54%; transform: translate(-50%, -50%) scale(0.64); }
+
+  /* PINWHEEL Landscape Hotspots */
+  .btn-loc-residence { top: 33%; left: 28%; }
+  .btn-loc-observatory { top: 29%; left: 56%; }
+  .btn-loc-studio { top: 41%; left: auto; right: 12px; transform: translateY(-50%); }
+  .btn-loc-catgarden { top: 51%; left: 10px; transform: translateY(-50%); }
+  .btn-loc-mailbox { top: 56%; left: 36%; }
+  .btn-loc-fishing { top: 54%; left: 62%; }
+  .btn-loc-gazebo { top: 58%; left: 86%; }
+
+  /* YAWN Landscape Hotspots */
+  .btn-loc-yawn-observatory { top: 35%; left: 22%; }
+  .btn-loc-yawn-residence { top: 35%; left: 52%; }
+  .btn-loc-yawn-cinema { top: 36%; left: 82%; }
+  .btn-loc-yawn-gazebo { top: 58%; left: 58%; }
+  .btn-loc-yawn-mailbox { top: 58%; left: 84%; }
+
+  /* US AGAIN Landscape Hotspots */
+  .btn-loc-usagain-observatory { top: 34%; left: 24%; }
+  .btn-loc-usagain-residence { top: 34%; left: 50%; }
+  .btn-loc-usagain-cinema { top: 36%; left: 84%; }
+  .btn-loc-usagain-library { top: 52%; left: 16%; }
+  .btn-loc-usagain-gazebo { top: 58%; left: 84%; }
+  .btn-loc-usagain-mailbox { top: 66%; left: 24%; }
+  .btn-loc-usagain-garden { top: 68%; left: 46%; }
+  .btn-loc-usagain-pond { top: 70%; left: 68%; }
+
+  /* ASH Landscape Hotspots */
+  .btn-loc-ash-engineering { top: 34%; left: 22%; }
+  .btn-loc-ash-castle { top: 34%; left: 54%; }
+  .btn-loc-ash-observatory { top: 34%; left: 82%; }
+  .btn-loc-ash-gazebo { top: 53%; left: 24%; }
+  .btn-loc-ash-music { top: 53%; left: 82%; }
+  .btn-loc-ash-gaming { top: 64%; left: 54%; }
+  .btn-loc-ash-garden { top: 64%; left: 28%; }
+  .btn-loc-ash-mailbox { top: 68%; left: 82%; }
+
+  /* HOT Landscape Layout & Hotspots */
+  .hot-profile-sidebar {
+    top: 48px;
+    left: 10px;
+    width: 210px;
+    padding: 0.38rem 0.55rem;
+    max-height: 76px;
+    overflow: hidden;
+  }
+  .hot-profile-quote,
+  .hot-profile-stats {
+    display: none;
+  }
+  .btn-loc-hot-residence { top: 34%; left: 46%; }
+  .btn-loc-hot-observatory { top: 34%; left: 74%; }
+  .btn-loc-hot-mailbox { top: 54%; left: 44%; }
+  .btn-loc-hot-gazebo { top: 56%; left: 78%; }
+  .btn-loc-hot-gecko { top: 70%; left: 56%; }
+  .hot-bottom-controls {
+    bottom: 10px;
+    right: 12px;
+  }
+}
+
+/* Laptop / shorter desktop (720px height): nudge US AGAIN garden slightly above music player */
+@media (min-width: 901px) and (max-height: 760px) {
+  .btn-loc-usagain-garden {
+    top: 80%;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   PHASE 4: SHARED FEATURES & INTERACTIVE MODALS RESPONSIVE OPTIMIZATION
+   (Stories, Mailbox, Messages, Star Messages, Orbit, Moments, Photobooth, Games)
+   -------------------------------------------------------------------------- */
+@media (max-width: 920px) {
+  /* Stories top nav & filter bars */
+  .view-our-stories {
+    overflow-x: hidden;
+    max-width: 100vw;
+  }
+  .stories-top-nav {
+    padding: 0.7rem 0.85rem;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+  }
+  .stories-nav-left,
+  .stories-nav-right {
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+  .stories-filters-wrapper,
+  .featured-story-wrapper {
+    width: 100%;
+    max-width: 100%;
+    padding: 0 0.75rem;
+    box-sizing: border-box;
+  }
+  .filter-row-categories,
+  .filter-row-secondary,
+  .universe-filter-group,
+  .dropdown-filter-group {
+    flex-wrap: wrap;
+    max-width: 100%;
+    justify-content: center;
+    gap: 0.4rem;
+  }
+  .stories-hero-section {
+    padding: 0 0.85rem;
+  }
+  .stories-grid {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0 0.75rem;
+  }
+
+  /* Star Messages Header & Map */
+  .star-hud-header {
+    flex-wrap: wrap;
+    padding: 0.7rem 0.85rem;
+    gap: 0.5rem;
+  }
+  .star-nav-tabs {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.35rem;
+  }
+
+  /* Mailbox Header */
+  .mailbox-hud-header {
+    flex-wrap: wrap;
+    padding: 0.7rem 0.85rem;
+    gap: 0.5rem;
+  }
+  .mailbox-nav-tabs,
+  .mailbox-top-actions {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.4rem;
+  }
+
+  /* Moments story strip containment */
+  .moments-stories-bar,
+  .story-avatars-list {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+@media (max-width: 640px) {
+  /* Messages (Private Chat): strictly prevent horizontal overflow */
+  .view-messages {
+    padding: 0.75rem 0.65rem 1.5rem;
+  }
+  .msg-main-grid {
+    grid-template-columns: 1fr;
+    min-width: 0;
+    width: 100%;
+    gap: 0.85rem;
+  }
+  .msg-conversations-card,
+  .msg-chat-card {
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0.85rem;
+  }
+  .msg-sidebar-header,
+  .msg-chat-header,
+  .msg-input-row {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+  .msg-input-row input,
+  .msg-input-row textarea {
+    min-width: 0;
+    flex: 1 1 180px;
+  }
+
+  /* Photobooth mobile containment */
+  .view-photobooth {
+    padding: 0.75rem 0.65rem 2rem;
+    overflow-x: hidden;
+    max-width: 100vw;
+  }
+  .pb-top-bar,
+  .pb-steps-bar {
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  .pb-booth-workspace,
+  .pb-result-workspace,
+  .pb-welcome-grid,
+  .pb-step-pills,
+  .pb-frames-row,
+  .pb-filter-chips {
+    min-width: 0;
+    max-width: 100%;
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .pb-viewport-box,
+  .pb-editor-canvas-stage,
+  .pb-editor-canvas-stage canvas,
+  .pb-action-card,
+  #pb-video,
+  #pb-result-canvas {
+    max-width: 100% !important;
+    min-width: 0 !important;
+    height: auto;
+    box-sizing: border-box;
+  }
+
+  /* Games zone tabs wrap */
+  .games-nav-tabs,
+  .games-tabs-bar,
+  .games-tabs-row {
+    flex-wrap: wrap;
+    justify-content: center;
+    overflow: visible;
+    gap: 0.4rem;
+    max-width: 100%;
+  }
+  .games-tab-btn {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0.45rem 0.7rem;
+    font-size: 0.78rem;
+  }
+
+  /* Orbit touch buttons */
+  .orbit-calendar-nav button,
+  .orbit-view-toggle button,
+  .orbit-day-cell {
+    min-height: 36px;
+  }
+}

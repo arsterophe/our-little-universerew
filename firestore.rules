@@ -1064,7 +1064,8 @@ service cloud.firestore {
                      (
                        resource == null ||
                        resource.data.senderUid == request.auth.uid ||
-                       resource.data.recipientUid == request.auth.uid
+                       resource.data.recipientUid == request.auth.uid ||
+                       resource.data.category in ['warmth', 'wish', 'greeting']
                      );
 
       allow create: if isAuthenticated() &&
@@ -1230,6 +1231,30 @@ service cloud.firestore {
                        isUniverseMember() &&
                        request.resource.data.senderUid == request.auth.uid &&
                        isValidOrbitNotification(request.resource.data);
+    }
+
+    // 16. Secret Birthday Project — The Author's Workshop & Scheduled Gift
+    // Official open time: 20 Jan 2027 00:00:00 WIB (Asia/Jakarta, UTC+7) = 2027-01-19 17:00:00 UTC
+    match /author_workshops/{workshopId} {
+      // Strictly isolated to authenticated Lele (The Author); Syma & others denied.
+      allow read, write: if isAuthenticated() &&
+                            isCharacterUser('lele') &&
+                            request.auth.uid == '1ArxphLQpAOoOIvH9BKYw0ebD1e2';
+    }
+
+    match /birthday_gifts/{giftId} {
+      // Lele (Author) may manage at any time; Syma may read ONLY at or after official server release time (never expires).
+      allow read: if isAuthenticated() && (
+                       (isCharacterUser('lele') && request.auth.uid == '1ArxphLQpAOoOIvH9BKYw0ebD1e2') ||
+                       (
+                         isCharacterUser('abil') &&
+                         request.auth.uid == 'Euc0JLt3kWMveUEIjBwXHfOfvQD3' &&
+                         request.time >= timestamp.date(2027, 1, 19) + duration.time(17, 0, 0)
+                       )
+                     );
+      allow create, update, delete: if isAuthenticated() &&
+                                      isCharacterUser('lele') &&
+                                      request.auth.uid == '1ArxphLQpAOoOIvH9BKYw0ebD1e2';
     }
   }
 }

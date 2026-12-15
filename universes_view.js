@@ -55,6 +55,7 @@ import { initUsAgainWorld } from './usagain_view.js';
 import { initUsAgainGazeboView } from './usagain_gazebo_view.js';
 import { initSilentLotusView } from './silent_lotus_view.js';
 import { initHotWorld } from './hot_view.js';
+import { initHotGazeboView } from './hot_gazebo_view.js';
 import { initMoonpetalManorView } from './moonpetal_manor_view.js';
 import { dbSubscribeLetters, dbFetchLetters } from './firebase.js';
 
@@ -193,7 +194,7 @@ export const UNIVERSE_DATA = {
     islandArt: '/assets/planet_hot_sphere.jpg',
     quote: 'Sparks of twilight, eternal embers.',
     palette: 'Mystic Violet, Starlight Purple, & Fireworks Lavender',
-    description: "THE ENCHANTED ELVEN SANCTUARY — Suaka peri hutan ajaib di bawah rembulan ungu bercincin kosmik, dengan kediaman kayu elven wisteria, kubah observatorium langit, air terjun kristal kembar, paviliun teh gazebo, taman mistis, dan terrarium Kip sang gecko kesayangan.",
+    description: "THE ENCHANTED ELVEN SANCTUARY — Suaka peri hutan ajaib di bawah rembulan ungu bercincin kosmik, dengan kediaman Moonpetal Manor, kubah observatorium langit, paviliun teh Enchanted Gazebo, kotak surat Elven Mailbox, dan Gecko Sanctuary milik Royan.",
     accentColor: '#c084fc'
   }
 };
@@ -665,9 +666,18 @@ export function initUniversesView({
     onTriggerSparkle,
     onNavigateBack: () => {
       if (pinwheelHavenCtrl) pinwheelHavenCtrl.closePinwheelHaven();
-      if (pinwheelCtrl) pinwheelCtrl.openPinwheelWorld(activeAuthUser);
+      handleOpenPinwheelWorld(activeAuthUser);
     }
   }) : null;
+
+  function handleOpenPinwheelWorld(user = activeAuthUser) {
+    const targetUser = user || activeAuthUser;
+    if (pinwheelCtrl) {
+      loadUniverseState('abil', targetUser);
+      pinwheelCtrl.openPinwheelWorld(targetUser);
+      pinwheelCtrl.restorePinwheelMood?.(targetUser?.uid);
+    }
+  }
 
   // Initialize Akhira's Universe (YAWN — Underwater Astral City) & The Azure Tide Palace controllers
   let azurePalaceCtrl = null;
@@ -870,14 +880,19 @@ export function initUniversesView({
     }
   }) : null;
 
-  // Initialize Royan's Universe (HOT — THE ENCHANTED ELVEN SANCTUARY) & The Moonpetal Manor controllers
+  // Initialize Royan's Universe (HOT — THE ENCHANTED ELVEN SANCTUARY), Enchanted Gazebo & The Moonpetal Manor controllers
   let moonpetalManorCtrl = null;
+  let hotGazeboCtrl = null;
   const hotCtrl = typeof initHotWorld === 'function' ? initHotWorld({
     onShowToast,
     onTriggerSparkle,
     onOpenResidence: () => {
       if (hotCtrl) hotCtrl.closeHotWorld();
       if (moonpetalManorCtrl) moonpetalManorCtrl.openMoonpetalManor(activeAuthUser);
+    },
+    onOpenGazebo: (user, previewMode = false) => {
+      if (hotCtrl) hotCtrl.closeHotWorld();
+      if (hotGazeboCtrl) hotGazeboCtrl.openHotGazebo(user || activeAuthUser, previewMode);
     },
     onNavigateOrbit: (fromView = 'view-hot-world', characterKey = 'royan') => {
       if (typeof onNavigateOrbit === 'function') onNavigateOrbit(fromView, characterKey);
@@ -886,7 +901,27 @@ export function initUniversesView({
       if (typeof onNavigatePhotobooth === 'function') {
         onNavigatePhotobooth(fromView, characterKey);
       }
+    },
+    onNavigateStarMessages: (originUniv = 'hot') => {
+      if (typeof onNavigateStarMessages === 'function') {
+        onNavigateStarMessages(originUniv);
+      }
+    },
+    onNavigateKotakPos: (originUniv = 'hot', fromChar = 'royan', initialTab = 'inbox') => {
+      if (typeof onNavigateKotakPos === 'function') {
+        onNavigateKotakPos(originUniv, fromChar || 'royan', initialTab || 'inbox');
+      }
     }
+  }) : null;
+
+  hotGazeboCtrl = typeof initHotGazeboView === 'function' ? initHotGazeboView({
+    onShowToast,
+    onTriggerSparkle,
+    onNavigateBack: () => {
+      if (hotGazeboCtrl) hotGazeboCtrl.closeHotGazebo({ skipNavigateBack: true });
+      handleOpenHotWorld(activeAuthUser);
+    },
+    onNavigateStoryWorkspace
   }) : null;
 
   moonpetalManorCtrl = typeof initMoonpetalManorView === 'function' ? initMoonpetalManorView({
@@ -1148,11 +1183,7 @@ export function initUniversesView({
       } else if (univKey === 'shadow') {
         openShadowWorld(e);
       } else if (univKey === 'pinwheel') {
-        if (pinwheelCtrl && typeof pinwheelCtrl.openPinwheelWorld === 'function') {
-          pinwheelCtrl.openPinwheelWorld(activeAuthUser);
-        } else if (window.pinwheelWorldController && typeof window.pinwheelWorldController.openPinwheelWorld === 'function') {
-          window.pinwheelWorldController.openPinwheelWorld(activeAuthUser);
-        }
+        handleOpenPinwheelWorld(activeAuthUser);
       } else if (univKey === 'yawn') {
         yawnCtrl?.openYawnWorld(activeAuthUser);
       } else if (univKey === 'ash') {
@@ -1229,7 +1260,11 @@ export function initUniversesView({
     }
 
     if (hotCtrl) {
+      if (!isPreview) {
+        loadUniverseState('royan', activeAuthUser);
+      }
       hotCtrl.openHotWorld(activeAuthUser, isPreview);
+      hotCtrl.restoreHotMood?.(activeAuthUser?.uid);
     } else {
       if (onShowToast) {
         onShowToast(isPreview
@@ -1435,11 +1470,7 @@ export function initUniversesView({
         return;
       }
       if (currentActiveUnivKey === 'pinwheel') {
-        if (pinwheelCtrl && typeof pinwheelCtrl.openPinwheelWorld === 'function') {
-          pinwheelCtrl.openPinwheelWorld(activeAuthUser);
-        } else if (window.pinwheelWorldController && typeof window.pinwheelWorldController.openPinwheelWorld === 'function') {
-          window.pinwheelWorldController.openPinwheelWorld(activeAuthUser);
-        }
+        handleOpenPinwheelWorld(activeAuthUser);
         return;
       }
       if (currentActiveUnivKey === 'yawn') {
@@ -1901,7 +1932,7 @@ export function initUniversesView({
   }
 
   // Quick Star Messages button (Direct chat access from KIDULT top-left HUD)
-  
+
   const btnKidultOrbit = document.getElementById('btn-kidult-nav-orbit');
   if (btnKidultOrbit) {
     btnKidultOrbit.addEventListener('click', (e) => {
@@ -2121,7 +2152,7 @@ export function initUniversesView({
   const btnToggleToYouMoodPicker = document.getElementById('btn-toggle-toyou-mood-picker');
   const btnToYouMoodPlay = document.getElementById('btn-toyou-mood-play');
   const toyouMusicIcon = document.getElementById('toyou-music-icon');
-  
+
   const btnToYouOrbit = document.getElementById('btn-toyou-nav-orbit');
   if (btnToYouOrbit) {
     btnToYouOrbit.addEventListener('click', (e) => {
@@ -2611,7 +2642,7 @@ export function initUniversesView({
 
   function subscribeToYouMailboxUnread(uid) {
     if (typeof toyouMailboxUnsub === 'function') {
-      try { toyouMailboxUnsub(); } catch (_) {}
+      try { toyouMailboxUnsub(); } catch (_) { }
       toyouMailboxUnsub = null;
     }
     const targetUid = uid || (activeAuthUser?.uid) || 'EqByKA8FXoTEt0OmIsSDPfnxMDB3';
@@ -2626,7 +2657,7 @@ export function initUniversesView({
           const incoming = (letters || []).filter(l => l.recipientUid === targetUid);
           const unread = incoming.filter(l => !l.read).length;
           updateToYouMailboxBadge(unread);
-        }).catch(() => {});
+        }).catch(() => { });
       });
     } catch (e) {
       console.warn('Notice setting up TO YOU mailbox unread listener:', e);
@@ -2800,7 +2831,7 @@ export function initUniversesView({
   const viewShadowWorld = document.getElementById('view-shadow-world');
   const btnShadowBack = document.getElementById('btn-shadow-back');
   const btnShadowBackTop = document.getElementById('btn-shadow-back-top');
-  
+
   const btnShadowOrbit = document.getElementById('btn-shadow-nav-orbit');
   if (btnShadowOrbit) {
     btnShadowOrbit.addEventListener('click', (e) => {
@@ -3818,6 +3849,16 @@ export function initUniversesView({
           shadowMoodCtrl?.applyShadowDuality(state.elements.gazebo.duality, false);
         }
       }
+
+      // Sync HOT mood (Royan) from Firestore state if present
+      if (charKey === 'royan' && state.elements?.gazebo?.mood) {
+        hotCtrl?.applyHotMood(state.elements.gazebo.mood, false);
+      }
+
+      // Sync PINWHEEL mood (Syma / abil) from Firestore state if present
+      if ((charKey === 'abil' || charKey === 'syma') && state.elements?.gazebo?.mood) {
+        pinwheelCtrl?.applyPinwheelMood?.(state.elements.gazebo.mood, false);
+      }
     });
 
     // 3. Setup Catalogs & Docks for KIDULT, TO YOU, and SHADOW
@@ -3969,8 +4010,12 @@ export function initUniversesView({
       return eclipseCtrl?.openEclipseSanctuary(targetUser, room);
     },
     closeEclipseSanctuary: () => eclipseCtrl?.closeEclipseSanctuary(),
-    openPinwheelWorld: (user = activeAuthUser) => pinwheelCtrl?.openPinwheelWorld(user),
+    openPinwheelWorld: (user = activeAuthUser) => handleOpenPinwheelWorld(user),
     closePinwheelWorld: () => pinwheelCtrl?.closePinwheelWorld(),
+    applyPinwheelMood: (mood, save, user) => pinwheelCtrl?.applyPinwheelMood?.(mood, save, user),
+    restorePinwheelMood: (uid) => pinwheelCtrl?.restorePinwheelMood?.(uid),
+    togglePinwheelMoodPicker: (force) => pinwheelCtrl?.togglePinwheelMoodPicker?.(force),
+    getCurrentPinwheelMood: () => pinwheelCtrl?.getCurrentPinwheelMood?.(),
     openPinwheelPhotography: (uid, tab) => pinwheelCtrl?.openPhotography(uid, tab),
     openPinwheelVisionStudio: (uid, tab) => pinwheelCtrl?.openVisionStudio(uid, tab),
     pinwheelController: pinwheelCtrl,
@@ -4015,6 +4060,9 @@ export function initUniversesView({
     openHotWorld: (user = activeAuthUser) => handleOpenHotWorld(user),
     closeHotWorld: () => hotCtrl?.closeHotWorld(),
     hotController: hotCtrl,
+    openHotGazebo: (user = activeAuthUser, previewMode = false) => hotGazeboCtrl?.openHotGazebo(user, previewMode),
+    closeHotGazebo: () => hotGazeboCtrl?.closeHotGazebo(),
+    hotGazeboController: hotGazeboCtrl,
     openMoonpetalManor: (user, room) => moonpetalManorCtrl?.openMoonpetalManor(user || activeAuthUser, room),
     closeMoonpetalManor: () => moonpetalManorCtrl?.closeMoonpetalManor(),
     moonpetalManorController: moonpetalManorCtrl,
@@ -4037,6 +4085,11 @@ export function initUniversesView({
     getCurrentShadowDuality: () => shadowMoodCtrl?.getCurrentShadowDuality(),
     restoreShadowMood: (uid) => shadowMoodCtrl?.restoreShadowMood(uid),
     toggleShadowMoodPicker: (force) => shadowMoodCtrl?.toggleShadowMoodPicker(force),
-    openShadowMoodHistory: () => shadowMoodCtrl?.openShadowMoodHistory()
+    openShadowMoodHistory: () => shadowMoodCtrl?.openShadowMoodHistory(),
+    applyHotMood: (mood, save, user) => hotCtrl?.applyHotMood(mood, save, user),
+    getCurrentHotMood: () => hotCtrl?.getCurrentHotMood(),
+    restoreHotMood: (uid) => hotCtrl?.restoreHotMood(uid),
+    toggleHotMoodPicker: (force) => hotCtrl?.toggleHotMoodPicker(force),
+    openHotMoodHistory: () => hotCtrl?.openHotMoodHistory()
   };
 }

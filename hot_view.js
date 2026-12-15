@@ -6,9 +6,110 @@
  * Universe ID: hot (HOT)
  */
 
-export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence } = {}) {
+import {
+  auth,
+  getVerifiedCharacterKey,
+  dbSubscribeStarMessages,
+  dbFetchStarMessages,
+  dbSubscribeLetters,
+  dbFetchLetters
+} from './firebase.js';
+import { initGeckoSanctuary } from './gecko_sanctuary.js';
+import {
+  getCurrentUniverseState,
+  updateElementState
+} from './universe_state.js';
+
+export const HOT_MOODS = {
+  tenang: {
+    id: 'tenang',
+    label: 'Tenang',
+    icon: '🌿',
+    desc: 'Tenang dan damai di bawah naungan taman elven',
+    songTitle: '♫ Elven Sanctuary Breeze ♫',
+    roots: [261.63, 329.63, 392.00, 523.25]
+  },
+  bahagia: {
+    id: 'bahagia',
+    label: 'Bahagia',
+    icon: '🌸',
+    desc: 'Sedang merasa bahagia dan hangat',
+    songTitle: '♫ Moonpetal Joy Bell ♫',
+    roots: [293.66, 369.99, 440.00, 587.33]
+  },
+  bersemangat: {
+    id: 'bersemangat',
+    label: 'Bersemangat',
+    icon: '🎆',
+    desc: 'Penuh semangat dan energi di bawah rembulan ungu',
+    songTitle: '♫ Celestial Lantern Glow ♫',
+    roots: [329.63, 415.30, 493.88, 659.25]
+  },
+  santai: {
+    id: 'santai',
+    label: 'Santai',
+    icon: '🍵',
+    desc: 'Bersantai menikmati teh chamomile di Enchanted Gazebo',
+    songTitle: '♫ Twilight Tea Nocturne ♫',
+    roots: [261.63, 311.13, 392.00, 466.16]
+  },
+  fokus: {
+    id: 'fokus',
+    label: 'Fokus',
+    icon: '🔮',
+    desc: 'Menenangkan pikiran dan menjaga fokus diri',
+    songTitle: '♫ Crystal Mirror Resonance ♫',
+    roots: [293.66, 349.23, 440.00, 523.25]
+  },
+  lelah: {
+    id: 'lelah',
+    label: 'Lelah',
+    icon: '🌙',
+    desc: 'Butuh waktu istirahat sejenak bersama Kip',
+    songTitle: '♫ Wisteria Lullaby ♫',
+    roots: [220.00, 261.63, 329.63, 440.00]
+  },
+  rindu: {
+    id: 'rindu',
+    label: 'Rindu',
+    icon: '💌',
+    desc: 'Mengirim salam hangat untuk sahabat universe lain',
+    songTitle: '♫ Starlit Elven Letters ♫',
+    roots: [246.94, 293.66, 369.99, 493.88]
+  },
+  bersyukur: {
+    id: 'bersyukur',
+    label: 'Bersyukur',
+    icon: '✨',
+    desc: 'Bersyukur atas setiap momen tenang hari ini',
+    songTitle: '♫ Sanctuary Gratitude Hymn ♫',
+    roots: [261.63, 329.63, 392.00, 493.88]
+  }
+};
+
+HOT_MOODS.peaceful = HOT_MOODS.tenang;
+HOT_MOODS.happy = HOT_MOODS.bahagia;
+HOT_MOODS.mischievous = HOT_MOODS.bersemangat;
+HOT_MOODS.excited = HOT_MOODS.bersemangat;
+HOT_MOODS.relaxed = HOT_MOODS.santai;
+HOT_MOODS.calm = HOT_MOODS.tenang;
+HOT_MOODS.tired = HOT_MOODS.lelah;
+HOT_MOODS.grateful = HOT_MOODS.bersyukur;
+
+export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence, onOpenGazebo, onNavigateStarMessages, onNavigateKotakPos } = {}) {
   const ROYAN_CANONICAL_UID = 'swBN9XodDWRuHE5YbYmeoytrcAx2';
   let activeUser = null;
+  let unsubHotStarMessagesUnread = null;
+  let unsubHotMailboxUnread = null;
+
+  const geckoSanctuaryCtrl = typeof initGeckoSanctuary === 'function' ? initGeckoSanctuary({
+    onShowToast,
+    onTriggerSparkle,
+    onSyncKipMood: (moodText) => {
+      const sidePill = document.getElementById('hot-sidebar-pet-status');
+      if (sidePill) sidePill.textContent = `🦎 Kip (${moodText})`;
+    }
+  }) : null;
 
   // DOM Elements
   const worldSection = document.getElementById('view-hot-world');
@@ -18,7 +119,7 @@ export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence } 
   let isPreviewMode = false;
 
   function getStorageKey(subKey) {
-    return isPreviewMode 
+    return isPreviewMode
       ? `olu_hot_preview_temp_${subKey}`
       : `olu_hot_${subKey}_${ROYAN_CANONICAL_UID}`;
   }
@@ -83,7 +184,7 @@ export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence } 
 
       osc.start();
       osc.stop(ctx.currentTime + duration);
-    } catch (_) {}
+    } catch (_) { }
   }
 
   function startMusicLoop() {
@@ -319,7 +420,7 @@ export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence } 
     try {
       const stored = localStorage.getItem(key);
       if (stored) data = { ...defaultData, ...JSON.parse(stored) };
-    } catch (_) {}
+    } catch (_) { }
 
     const atmoSelect = document.getElementById('hot-residence-atmo');
     const decorSelect = document.getElementById('hot-residence-decor');
@@ -336,7 +437,7 @@ export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence } 
         data.diary = diaryInput?.value || data.diary;
         localStorage.setItem(key, JSON.stringify(data));
         if (onShowToast) {
-          onShowToast(isPreviewMode 
+          onShowToast(isPreviewMode
             ? '✨ [Preview Mode] Suasana Elven Residence disimpan sementara (tidak mengubah data Royan)'
             : '🏡 Suasana & dekorasi Elven Residence berhasil disimpan ✨');
         }
@@ -355,7 +456,7 @@ export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence } 
     try {
       const stored = localStorage.getItem(key);
       if (stored) logs = JSON.parse(stored);
-    } catch (_) {}
+    } catch (_) { }
 
     const renderLogs = () => {
       const listEl = document.getElementById('hot-astronomy-logs');
@@ -388,11 +489,109 @@ export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence } 
         renderLogs();
         playNote(523.25, 'sine', 1.8, 0.09);
         if (onShowToast) {
-          onShowToast(isPreviewMode 
+          onShowToast(isPreviewMode
             ? `🔭 [Preview Mode] Catatan astronomi dicatat sementara: ${chosen}`
             : `🔭 Catatan astronomi baru ditambahkan: ${chosen} ✨`);
         }
       };
+    }
+  }
+
+  function updateHotObservatoryBadge(unreadCount = 0) {
+    const hotspotBtn = document.getElementById('btn-loc-hot-observatory');
+    const hotspotBadge = document.getElementById('hot-observatory-unread-badge');
+    const modalTag = document.getElementById('hot-observatory-modal-unread-count');
+
+    if (hotspotBadge) {
+      if (unreadCount > 0) {
+        hotspotBadge.textContent = unreadCount > 99 ? '99+' : String(unreadCount);
+        hotspotBadge.style.display = 'inline-flex';
+        hotspotBtn?.classList.add('has-unread');
+      } else {
+        hotspotBadge.style.display = 'none';
+        hotspotBtn?.classList.remove('has-unread');
+      }
+    }
+
+    if (modalTag) {
+      if (unreadCount > 0) {
+        modalTag.textContent = `${unreadCount} pesan baru`;
+        modalTag.style.display = 'inline-flex';
+      } else {
+        modalTag.style.display = 'none';
+      }
+    }
+  }
+
+  function subscribeHotStarMessagesUnread() {
+    if (unsubHotStarMessagesUnread) {
+      try { unsubHotStarMessagesUnread(); } catch (_) {}
+      unsubHotStarMessagesUnread = null;
+    }
+    if (unsubHotMailboxUnread) {
+      try { unsubHotMailboxUnread(); } catch (_) {}
+      unsubHotMailboxUnread = null;
+    }
+
+    const currentUser = auth?.currentUser || activeUser;
+    if (!currentUser || !currentUser.uid) {
+      updateHotObservatoryBadge(0);
+      return;
+    }
+
+    const countUnread = (stars = []) => (stars || []).filter(
+      s => (s.recipientUid === currentUser.uid || (!s.recipientUid && (s.recipientCharacter === 'royan' || s.recipientCharacter === 'hot'))) && !s.read
+    ).length;
+
+    try {
+      const cached = JSON.parse(localStorage.getItem(`olu_star_messages_${currentUser.uid}`) || '[]');
+      updateHotObservatoryBadge(countUnread(cached));
+    } catch (_) {}
+
+    if (typeof dbSubscribeStarMessages === 'function') {
+      unsubHotStarMessagesUnread = dbSubscribeStarMessages(
+        currentUser,
+        (stars) => updateHotObservatoryBadge(countUnread(stars)),
+        () => {
+          if (typeof dbFetchStarMessages === 'function') {
+            dbFetchStarMessages(currentUser)
+              .then(stars => updateHotObservatoryBadge(countUnread(stars)))
+              .catch(() => {});
+          }
+        }
+      );
+    }
+  }
+
+  async function openHotStarMessages(e) {
+    if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+    playNote(523.25, 0.5, 'sine', 0.08);
+    if (onTriggerSparkle) {
+      onTriggerSparkle(e?.clientX || window.innerWidth / 2, e?.clientY || window.innerHeight / 3);
+    }
+
+    closeAllModals();
+    closeHotWorld();
+
+    const currentAuthUser = auth?.currentUser || activeUser;
+    const verifiedChar = currentAuthUser ? getVerifiedCharacterKey(currentAuthUser) : null;
+    const targetChar = verifiedChar || 'royan';
+
+    if (typeof onNavigateStarMessages === 'function') {
+      await onNavigateStarMessages('hot');
+    } else if (window.starMessagesController && typeof window.starMessagesController.openStarMessages === 'function') {
+      window.starMessagesController.openStarMessages('hot', targetChar);
+    } else if (typeof window.ensureStarMessagesController === 'function') {
+      const ctrl = await window.ensureStarMessagesController();
+      if (ctrl && typeof ctrl.openStarMessages === 'function') {
+        ctrl.openStarMessages('hot', targetChar);
+      }
+    } else {
+      const viewStar = document.getElementById('view-star-messages');
+      if (viewStar) {
+        viewStar.classList.add('active');
+        viewStar.setAttribute('aria-hidden', 'false');
+      }
     }
   }
 
@@ -409,66 +608,113 @@ export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence } 
     }
   }
 
-  /* --- 4. Elven Mailbox --- */
+  /* --- 4. Elven Mailbox (Integrated with Shared Kotak Pos / Firestore `letters`) --- */
+  function updateHotMailboxBadge(unreadCount = 0) {
+    const hotspotBtn = document.getElementById('btn-loc-hot-mailbox');
+    const hotspotBadge = document.getElementById('hot-mailbox-unread-badge');
+    const modalTag = document.getElementById('hot-mailbox-modal-unread-count');
+
+    if (hotspotBadge) {
+      if (unreadCount > 0) {
+        hotspotBadge.textContent = unreadCount > 99 ? '99+' : String(unreadCount);
+        hotspotBadge.style.display = 'inline-flex';
+        hotspotBtn?.classList.add('has-unread');
+      } else {
+        hotspotBadge.style.display = 'none';
+        hotspotBtn?.classList.remove('has-unread');
+      }
+    }
+
+    if (modalTag) {
+      if (unreadCount > 0) {
+        modalTag.textContent = `${unreadCount} surat baru`;
+        modalTag.style.display = 'inline-flex';
+      } else {
+        modalTag.style.display = 'none';
+      }
+    }
+  }
+
+  function subscribeHotMailboxUnread() {
+    if (unsubHotMailboxUnread) {
+      try { unsubHotMailboxUnread(); } catch (_) {}
+      unsubHotMailboxUnread = null;
+    }
+
+    const currentUser = auth?.currentUser || activeUser;
+    if (!currentUser || !currentUser.uid) {
+      updateHotMailboxBadge(0);
+      return;
+    }
+
+    const countUnread = (letters = []) => (letters || []).filter(
+      l => l.recipientUid === currentUser.uid && !l.deletedByRecipient && !l.read
+    ).length;
+
+    try {
+      const cached = JSON.parse(localStorage.getItem(`olu_letters_${currentUser.uid}`) || '[]');
+      updateHotMailboxBadge(countUnread(cached));
+    } catch (_) {}
+
+    if (typeof dbSubscribeLetters === 'function') {
+      unsubHotMailboxUnread = dbSubscribeLetters(
+        currentUser,
+        (letters) => updateHotMailboxBadge(countUnread(letters)),
+        () => {
+          if (typeof dbFetchLetters === 'function') {
+            dbFetchLetters(currentUser)
+              .then(letters => updateHotMailboxBadge(countUnread(letters)))
+              .catch(() => {});
+          }
+        }
+      );
+    }
+  }
+
+  async function openHotKotakPos(e, initialTab = 'inbox') {
+    if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+    playNote(440.0, 'sine', 0.45, 0.07);
+    if (onTriggerSparkle) {
+      onTriggerSparkle(e?.clientX || window.innerWidth / 2, e?.clientY || window.innerHeight / 2);
+    }
+
+    closeAllModals();
+    closeHotWorld();
+
+    const currentAuthUser = auth?.currentUser || activeUser;
+    const verifiedChar = currentAuthUser ? getVerifiedCharacterKey(currentAuthUser) : null;
+    const targetChar = verifiedChar || 'royan';
+
+    if (typeof onNavigateKotakPos === 'function') {
+      await onNavigateKotakPos('hot', targetChar, initialTab);
+    } else if (window.kotakPosController && typeof window.kotakPosController.openKotakPos === 'function') {
+      window.kotakPosController.openKotakPos('hot', targetChar, initialTab);
+    } else if (typeof window.ensureKotakPosController === 'function') {
+      const ctrl = await window.ensureKotakPosController();
+      if (ctrl && typeof ctrl.openKotakPos === 'function') {
+        ctrl.openKotakPos('hot', targetChar, initialTab);
+      }
+    } else {
+      const kotakView = document.getElementById('view-kotak-pos');
+      if (kotakView) {
+        kotakView.classList.add('active');
+        kotakView.setAttribute('aria-hidden', 'false');
+      }
+    }
+
+    if (onShowToast) onShowToast('💌 Membuka Elven Mailbox (Kotak Pos HOT) ✧');
+  }
+
   function initMailbox() {
     const openMsgBtn = document.getElementById('btn-hot-open-messages');
     if (openMsgBtn) {
-      openMsgBtn.onclick = () => {
-        closeAllModals();
-        // Switch to global Messages view
-        document.querySelectorAll('.view-section').forEach(v => v.classList.remove('active'));
-        const msgView = document.getElementById('view-messages');
-        if (msgView) {
-          msgView.classList.add('active');
-          msgView.setAttribute('aria-hidden', 'false');
-        }
-        if (onShowToast) onShowToast('💌 Membuka kotak pesan Our Little Messages ✧');
+      openMsgBtn.onclick = (e) => {
+        openHotKotakPos(e, 'inbox');
       };
     }
   }
 
-  /* --- 5. Mystic Garden --- */
-  function initGarden() {
-    const key = getStorageKey('garden');
-    let gardenState = {
-      flower: 'Starlight Orchid',
-      stage: 'Mekar Penuh 🌸',
-      waterCount: 3
-    };
-    try {
-      const stored = localStorage.getItem(key);
-      if (stored) gardenState = JSON.parse(stored);
-    } catch (_) {}
-
-    const statusEl = document.getElementById('hot-garden-status');
-    const updateUI = () => {
-      if (statusEl) {
-        statusEl.innerHTML = `
-          <strong>Tanaman:</strong> ${gardenState.flower}<br>
-          <strong>Kondisi:</strong> ${gardenState.stage}<br>
-          <strong>Disiram:</strong> ${gardenState.waterCount} kali
-        `;
-      }
-    };
-    updateUI();
-
-    const waterBtn = document.getElementById('btn-hot-garden-water');
-    if (waterBtn) {
-      waterBtn.onclick = () => {
-        gardenState.waterCount++;
-        playNote(440.00, 'sine', 1.5, 0.07);
-        localStorage.setItem(key, JSON.stringify(gardenState));
-        updateUI();
-        if (onShowToast) {
-          onShowToast(isPreviewMode 
-            ? '💧 [Preview Mode] Bunga disiram sementara di Mystic Garden ✨'
-            : '💧 Bunga-bunga di Mystic Garden disiram dengan air embun kristal ✨');
-        }
-      };
-    }
-  }
-
-  /* --- 6. Gecko Sanctuary --- */
+  /* --- 5. Gecko Sanctuary --- */
   function initGecko() {
     const key = getStorageKey('gecko');
     let gecko = {
@@ -480,7 +726,7 @@ export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence } 
     try {
       const stored = localStorage.getItem(key);
       if (stored) gecko = JSON.parse(stored);
-    } catch (_) {}
+    } catch (_) { }
 
     const updateUI = () => {
       const hEl = document.getElementById('hot-gecko-hunger');
@@ -503,7 +749,7 @@ export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence } 
         localStorage.setItem(key, JSON.stringify(gecko));
         updateUI();
         if (onShowToast) {
-          onShowToast(isPreviewMode 
+          onShowToast(isPreviewMode
             ? '🦎 [Preview Mode] Kip menikmati camilan sementara ✨'
             : '🦎 Kip menikmati camilan jangkrik manis & madu buah! ✨');
         }
@@ -518,7 +764,7 @@ export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence } 
         localStorage.setItem(key, JSON.stringify(gecko));
         updateUI();
         if (onShowToast) {
-          onShowToast(isPreviewMode 
+          onShowToast(isPreviewMode
             ? '💧 [Preview Mode] Terrarium disemprot embun sementara 🌿'
             : '💧 Terrarium disemprot embun lembut yang menyegarkan 🌿');
         }
@@ -526,87 +772,243 @@ export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence } 
     }
   }
 
-  /* --- 7. Lotus Pond --- */
-  function initPond() {
-    const feedFishBtn = document.getElementById('btn-hot-feed-fish');
-    if (feedFishBtn) {
-      feedFishBtn.onclick = () => {
-        playNote(329.63, 'sine', 1.8, 0.08);
-        if (onShowToast) onShowToast('🪷 Kawanan ikan koi teratai berenang riang mendekati permukaan air ✨');
-      };
+  /* --- Mood System (Aligned with Lele's SHADOW Mood System + Shared Universe State) --- */
+  let currentHotMoodKey = 'tenang';
+  let isHotMoodMusicActive = false;
+
+  function resolveHotMoodUid(explicitUid = null) {
+    if (explicitUid) return explicitUid;
+    if (isPreviewMode) return 'preview_temp';
+    const curAuth = auth?.currentUser;
+    if (curAuth?.uid && getVerifiedCharacterKey(curAuth) === 'royan') {
+      return curAuth.uid;
+    }
+    return activeUser?.uid || ROYAN_CANONICAL_UID;
+  }
+
+  function applyHotMood(moodKey, saveToState = true, customUser = null) {
+    const normalized = String(moodKey || 'tenang').toLowerCase().trim().split(' ')[0];
+    const moodData = HOT_MOODS[moodKey] || HOT_MOODS[normalized] || HOT_MOODS.tenang;
+    currentHotMoodKey = moodData.id;
+
+    // 1. Update Mood Card UI
+    const iconEl = document.getElementById('hot-mood-icon');
+    const textEl = document.getElementById('hot-mood-text');
+    const songEl = document.getElementById('hot-mood-song');
+    if (iconEl) iconEl.textContent = moodData.icon;
+    if (textEl) textEl.textContent = moodData.label;
+    if (songEl) songEl.textContent = moodData.songTitle;
+
+    // 2. Update Profile Sidebar Badge
+    const badge = document.getElementById('hot-profile-mood');
+    if (badge) badge.textContent = `${moodData.label} ${moodData.icon}`;
+
+    // 3. Update active picker pills
+    document.querySelectorAll('.hot-mood-option-pill, .hot-mood-pill').forEach(pill => {
+      const pMood = pill.getAttribute('data-mood');
+      const isActive = (pMood === moodData.id || pMood === `${moodData.label} ${moodData.icon}`);
+      pill.classList.toggle('active', isActive);
+      pill.setAttribute('aria-checked', isActive ? 'true' : 'false');
+    });
+
+    if (saveToState) {
+      const uid = resolveHotMoodUid(customUser?.uid);
+      const storageKey = isPreviewMode ? 'olu_hot_preview_temp_mood' : `olu_hot_mood_${uid}`;
+      try {
+        localStorage.setItem(storageKey, moodData.id);
+      } catch (_) {}
+
+      // Persist to shared Firestore universe_states only if authenticated as Royan & not preview mode
+      try {
+        const curState = getCurrentUniverseState();
+        const curChar = String(curState?.characterKey || '').toLowerCase();
+        const verifiedChar = auth?.currentUser ? getVerifiedCharacterKey(auth.currentUser) : null;
+        if (!isPreviewMode && (verifiedChar === 'royan' || curChar === 'royan' || curChar === 'hot')) {
+          updateElementState('gazebo', { mood: moodData.id });
+        }
+      } catch (_) {}
+
+      // Record Mood History
+      try {
+        const histKey = isPreviewMode ? 'olu_hot_preview_temp_mood_history' : `olu_hot_mood_history_${uid}`;
+        const raw = localStorage.getItem(histKey);
+        let hist = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(hist)) hist = [];
+        hist.unshift({
+          mood: moodData.id,
+          label: moodData.label,
+          icon: moodData.icon,
+          songTitle: moodData.songTitle,
+          date: new Date().toISOString().split('T')[0],
+          time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+        });
+        localStorage.setItem(histKey, JSON.stringify(hist.slice(0, 40)));
+      } catch (_) {}
+
+      // Gentle chord & feedback
+      (moodData.roots || [261.63, 329.63, 392.0]).slice(0, 3).forEach((freq, idx) => {
+        setTimeout(() => playNote(freq, 'sine', 1.2, 0.05), idx * 55);
+      });
+
+      if (onShowToast) {
+        onShowToast(
+          isPreviewMode
+            ? `✨ [Preview Mode] Mood Royan: ${moodData.label} ${moodData.icon} (sementara)`
+            : `✨ Suasana hati Royan diperbarui: ${moodData.label} ${moodData.icon} — Tersimpan`
+        );
+      }
     }
   }
 
-  /* --- 8. Crystal Waterfall --- */
-  function initWaterfall() {
-    const crystalNotes = [261.63, 329.63, 392.00, 523.25];
-    document.querySelectorAll('.hot-crystal-tune-btn').forEach((btn, idx) => {
-      btn.onclick = () => {
-        const note = crystalNotes[idx % crystalNotes.length];
-        playNote(note, 'sine', 2.2, 0.1);
-        if (onShowToast) onShowToast(`✨ Resonansi Kristal: ${btn.getAttribute('data-crystal-name')} berbunyi harmonis ♫`);
-      };
-    });
+  function restoreHotMood(explicitUid = null) {
+    const uid = resolveHotMoodUid(explicitUid);
+    let savedMood = null;
+
+    // 1. Check active shared universe_state if bound to Royan
+    if (!isPreviewMode) {
+      try {
+        const state = getCurrentUniverseState();
+        const cKey = String(state?.characterKey || '').toLowerCase();
+        if ((cKey === 'royan' || cKey === 'hot') && state?.elements?.gazebo?.mood) {
+          savedMood = state.elements.gazebo.mood;
+        }
+      } catch (_) {}
+    }
+
+    // 2. Fallback to UID-scoped localStorage (or preview key)
+    if (!savedMood) {
+      try {
+        const storageKey = isPreviewMode ? 'olu_hot_preview_temp_mood' : `olu_hot_mood_${uid}`;
+        savedMood = localStorage.getItem(storageKey);
+      } catch (_) {}
+    }
+
+    applyHotMood(savedMood || 'tenang', false);
   }
 
-  /* --- Mood Picker (Minimalist Interactive Pills, Like Lele) --- */
+  function toggleHotMoodPicker(forceOpen = null) {
+    const optionsBar = document.getElementById('hot-mood-options-bar');
+    const toggleBtn = document.getElementById('btn-toggle-hot-mood-picker');
+    if (!optionsBar) return;
+    const isOpen = forceOpen !== null ? Boolean(forceOpen) : !optionsBar.classList.contains('is-open');
+    optionsBar.classList.toggle('is-open', isOpen);
+    if (toggleBtn) toggleBtn.classList.toggle('is-active', isOpen);
+  }
+
+  function openHotMoodHistory() {
+    const modal = document.getElementById('hot-mood-history-modal');
+    const listEl = document.getElementById('hot-mood-history-list');
+    if (listEl) {
+      const uid = resolveHotMoodUid();
+      const histKey = isPreviewMode ? 'olu_hot_preview_temp_mood_history' : `olu_hot_mood_history_${uid}`;
+      let history = [];
+      try {
+        const raw = localStorage.getItem(histKey);
+        if (raw) history = JSON.parse(raw);
+      } catch (_) {}
+
+      if (!Array.isArray(history) || history.length === 0) {
+        listEl.innerHTML = `<div style="text-align:center; padding:1.5rem; color:#d8b4fe; font-size:0.84rem;">Belum ada riwayat mood tercatat.<br>Pilih mood Royan untuk mencatatnya.</div>`;
+      } else {
+        listEl.innerHTML = history.map(item => `
+          <div class="hot-mood-history-item">
+            <div class="hot-mood-hist-left">
+              <span class="hot-mood-hist-icon">${item.icon || '🌿'}</span>
+              <div>
+                <div class="hot-mood-hist-label">${item.label || 'Tenang'}</div>
+                <div class="hot-mood-hist-song">${item.songTitle || '♫ Elven Sanctuary Breeze ♫'}</div>
+              </div>
+            </div>
+            <div class="hot-mood-hist-right">
+              <div>${item.date || ''}</div>
+              <div>${item.time || ''}</div>
+            </div>
+          </div>
+        `).join('');
+      }
+    }
+    if (modal) {
+      modal.classList.add('is-open');
+      modal.setAttribute('aria-hidden', 'false');
+    }
+  }
+
+  function closeHotMoodHistory() {
+    const modal = document.getElementById('hot-mood-history-modal');
+    if (modal) {
+      modal.classList.remove('is-open');
+      modal.setAttribute('aria-hidden', 'true');
+    }
+  }
+
   function initMood() {
-    const key = getStorageKey('mood');
-    const moods = ['Peaceful 🌿', 'Mischievous 🎆', 'Relaxed 🍵', 'Happy 🌸'];
-    let curMood = localStorage.getItem(key) || moods[0];
+    restoreHotMood();
 
-    const updateMoodUI = () => {
-      // 1. Update interactive mood pills active status
-      document.querySelectorAll('.hot-mood-pill').forEach(pill => {
-        const pMood = pill.getAttribute('data-mood');
-        const isActive = (pMood === curMood);
-        pill.classList.toggle('active', isActive);
-        pill.setAttribute('aria-checked', isActive ? 'true' : 'false');
-      });
-
-      // 2. Update backward-compatibility alias
-      const badge = document.getElementById('hot-profile-mood');
-      if (badge) badge.textContent = curMood;
-    };
-    updateMoodUI();
-
-    // Wire individual direct-click mood pills
-    document.querySelectorAll('.hot-mood-pill').forEach(pill => {
+    document.querySelectorAll('.hot-mood-option-pill, .hot-mood-pill').forEach(pill => {
       pill.onclick = (e) => {
         e.stopPropagation();
         const selected = pill.getAttribute('data-mood');
         if (!selected) return;
-        curMood = selected;
-        localStorage.setItem(key, curMood);
-        updateMoodUI();
-        playNote(440.00, 'sine', 1.2, 0.07);
+        applyHotMood(selected, true);
+        toggleHotMoodPicker(false);
         if (onTriggerSparkle) {
           const rect = pill.getBoundingClientRect();
           onTriggerSparkle(rect.left + rect.width / 2, rect.top + rect.height / 2);
         }
-        if (onShowToast) {
-          onShowToast(isPreviewMode 
-            ? `[Preview Mode] Mood Royan: ${curMood} (sementara)`
-            : `Mood Royan diperbarui: ${curMood} ✨`);
-        }
       };
     });
 
-    const moodBtn = document.getElementById('hot-profile-mood');
-    if (moodBtn) {
-      moodBtn.onclick = () => {
-        const nextIdx = (moods.indexOf(curMood) + 1) % moods.length;
-        curMood = moods[nextIdx];
-        localStorage.setItem(key, curMood);
-        updateMoodUI();
-        playNote(440.00, 'sine', 1.2, 0.07);
-        if (onShowToast) {
-          onShowToast(isPreviewMode 
-            ? `[Preview Mode] Mood Royan: ${curMood} (sementara)`
-            : `Mood Royan diperbarui: ${curMood} ✨`);
+    const toggleTargets = [
+      document.getElementById('hot-profile-mood'),
+      document.getElementById('btn-toggle-hot-mood-picker'),
+      document.getElementById('hot-mood-text'),
+      document.getElementById('hot-mood-icon-wrap')
+    ];
+    toggleTargets.forEach(el => {
+      if (el) {
+        el.onclick = (e) => {
+          e.stopPropagation();
+          toggleHotMoodPicker();
+        };
+      }
+    });
+
+    const histBtn = document.getElementById('btn-hot-mood-history');
+    if (histBtn) histBtn.onclick = (e) => { e.stopPropagation(); openHotMoodHistory(); };
+
+    const histCloseBtn = document.getElementById('btn-close-hot-mood-history');
+    if (histCloseBtn) histCloseBtn.onclick = closeHotMoodHistory;
+
+    const histBackdrop = document.getElementById('hot-mood-history-backdrop');
+    if (histBackdrop) histBackdrop.onclick = closeHotMoodHistory;
+
+    const moodPlayBtn = document.getElementById('btn-hot-mood-play');
+    if (moodPlayBtn) {
+      moodPlayBtn.onclick = (e) => {
+        e.stopPropagation();
+        isHotMoodMusicActive = !isHotMoodMusicActive;
+        moodPlayBtn.classList.toggle('is-playing', isHotMoodMusicActive);
+        const iconSpan = document.getElementById('hot-mood-music-icon');
+        if (iconSpan) iconSpan.textContent = isHotMoodMusicActive ? '⏸' : '▶';
+        const m = HOT_MOODS[currentHotMoodKey] || HOT_MOODS.tenang;
+        if (isHotMoodMusicActive) {
+          (m.roots || [261.63, 329.63, 392.0]).slice(0, 3).forEach((f, idx) => {
+            setTimeout(() => playNote(f, 'sine', 1.6, 0.06), idx * 70);
+          });
+          if (onShowToast) onShowToast(`♫ Memutar ${m.songTitle} ✧`);
+        } else {
+          if (onShowToast) onShowToast('⏸ Alunan suasana dijeda ✧');
         }
       };
     }
+
+    document.addEventListener('click', (e) => {
+      const container = document.getElementById('hot-mood-container');
+      const profileMood = document.getElementById('hot-profile-mood');
+      if (container && !container.contains(e.target) && (!profileMood || !profileMood.contains(e.target))) {
+        toggleHotMoodPicker(false);
+      }
+    });
   }
 
   /* ==========================================================================
@@ -619,10 +1021,7 @@ export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence } 
       { id: 'btn-loc-hot-observatory', modal: 'hot-observatory-modal' },
       { id: 'btn-loc-hot-gazebo', modal: 'hot-gazebo-modal' },
       { id: 'btn-loc-hot-mailbox', modal: 'hot-mailbox-modal' },
-      { id: 'btn-loc-hot-garden', modal: 'hot-garden-modal' },
-      { id: 'btn-loc-hot-gecko', modal: 'hot-gecko-modal' },
-      { id: 'btn-loc-hot-pond', modal: 'hot-pond-modal' },
-      { id: 'btn-loc-hot-waterfall', modal: 'hot-waterfall-modal' }
+      { id: 'btn-loc-hot-gecko', modal: 'hot-gecko-modal' }
     ];
 
     map.forEach(item => {
@@ -632,6 +1031,21 @@ export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence } 
           btn.addEventListener('click', (e) => {
             e.preventDefault();
             onOpenResidence();
+          });
+        } else if (item.id === 'btn-loc-hot-gecko' && geckoSanctuaryCtrl) {
+          btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            geckoSanctuaryCtrl.openGeckoSanctuary(isPreviewMode);
+          });
+        } else if (item.id === 'btn-loc-hot-gazebo' && typeof onOpenGazebo === 'function') {
+          btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            onOpenGazebo(activeUser, isPreviewMode);
+          });
+        } else if (item.id === 'btn-loc-hot-mailbox') {
+          btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            openHotKotakPos(e, 'inbox');
           });
         } else {
           btn.addEventListener('click', () => openModal(item.modal));
@@ -644,10 +1058,21 @@ export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence } 
       btn.addEventListener('click', closeAllModals);
     });
 
+    // Observatory -> Shared Star Messages Launcher
+    const openStarMsgBtn = document.getElementById('btn-hot-open-starmessages');
+    if (openStarMsgBtn) {
+      openStarMsgBtn.addEventListener('click', (e) => {
+        openHotStarMessages(e);
+      });
+    }
+
     // Pet corner shortcut in sidebar
     const petShortcut = document.getElementById('hot-sidebar-pet-shortcut');
     if (petShortcut) {
-      petShortcut.addEventListener('click', () => openModal('hot-gecko-modal'));
+      petShortcut.addEventListener('click', () => {
+        if (geckoSanctuaryCtrl) geckoSanctuaryCtrl.openGeckoSanctuary(isPreviewMode);
+        else openModal('hot-gecko-modal');
+      });
     }
 
     // Collection button in bottom bar
@@ -659,7 +1084,10 @@ export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence } 
     // Pet Corner button in bottom bar
     const petBottomBtn = document.getElementById('btn-hot-pet-corner');
     if (petBottomBtn) {
-      petBottomBtn.addEventListener('click', () => openModal('hot-gecko-modal'));
+      petBottomBtn.addEventListener('click', () => {
+        if (geckoSanctuaryCtrl) geckoSanctuaryCtrl.openGeckoSanctuary(isPreviewMode);
+        else openModal('hot-gecko-modal');
+      });
     }
 
     // Music controls
@@ -717,9 +1145,25 @@ export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence } 
     if (navStories) {
       navStories.addEventListener('click', () => {
         closeHotWorld();
-        document.querySelectorAll('.view-section').forEach(v => v.classList.remove('active'));
-        document.getElementById('view-our-stories')?.classList.add('active');
+        if (window.storiesController && typeof window.storiesController.openStories === 'function') {
+          window.storiesController.openStories();
+        } else {
+          document.querySelectorAll('.view-section').forEach(v => {
+            v.classList.remove('active');
+            v.setAttribute('aria-hidden', 'true');
+          });
+          const storiesView = document.getElementById('view-our-stories');
+          if (storiesView) {
+            storiesView.classList.add('active');
+            storiesView.setAttribute('aria-hidden', 'false');
+          }
+        }
       });
+    }
+
+    const navBehind = document.getElementById('btn-hot-nav-behind');
+    if (navBehind) {
+      navBehind.addEventListener('click', () => openModal('hot-behind-modal'));
     }
 
     const navPhotobooth = document.getElementById('btn-hot-nav-photobooth');
@@ -796,12 +1240,11 @@ export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence } 
     // Initialize sub-modules
     initResidence();
     initObservatory();
+    subscribeHotStarMessagesUnread();
+    subscribeHotMailboxUnread();
     initGazebo();
     initMailbox();
-    initGarden();
     initGecko();
-    initPond();
-    initWaterfall();
     initMood();
     updateMusicUI();
 
@@ -819,6 +1262,17 @@ export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence } 
 
   function closeHotWorld() {
     closeAllModals();
+    if (unsubHotStarMessagesUnread) {
+      try { unsubHotStarMessagesUnread(); } catch (_) {}
+      unsubHotStarMessagesUnread = null;
+    }
+    if (unsubHotMailboxUnread) {
+      try { unsubHotMailboxUnread(); } catch (_) {}
+      unsubHotMailboxUnread = null;
+    }
+    if (geckoSanctuaryCtrl) {
+      geckoSanctuaryCtrl.closeGeckoSanctuary();
+    }
     if (worldSection) {
       worldSection.classList.remove('active');
       worldSection.setAttribute('aria-hidden', 'true');
@@ -839,7 +1293,19 @@ export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence } 
 
   return {
     openHotWorld,
-    closeHotWorld
+    closeHotWorld,
+    openHotStarMessages,
+    openHotKotakPos,
+    updateHotObservatoryBadge,
+    updateHotMailboxBadge,
+    subscribeHotStarMessagesUnread,
+    subscribeHotMailboxUnread,
+    applyHotMood,
+    getCurrentHotMood: () => currentHotMoodKey,
+    restoreHotMood,
+    toggleHotMoodPicker,
+    openHotMoodHistory,
+    geckoSanctuaryController: geckoSanctuaryCtrl
   };
 }
 

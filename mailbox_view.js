@@ -93,6 +93,7 @@ export function initKotakPosView({
     if (univ === 'yawn' || univ === 'akhira') return 'theme-yawn';
     if (univ === 'us_again' || univ === 'usagain' || univ === 'ela') return 'theme-usagain';
     if (univ === 'ash' || univ === 'ruben') return 'theme-ash';
+    if (univ === 'hot' || univ === 'royan') return 'theme-hot';
     return 'theme-kidult';
   }
 
@@ -103,12 +104,15 @@ export function initKotakPosView({
     if (univ === 'yawn' || univ === 'akhira') return "YAWN · AKHIRA'S UNIVERSE";
     if (univ === 'us_again' || univ === 'usagain' || univ === 'ela') return "US AGAIN · ELA'S UNIVERSE 🪷";
     if (univ === 'ash' || univ === 'ruben') return "ASH · RUBEN'S UNIVERSE 🐉";
+    if (univ === 'hot' || univ === 'royan') return "HOT · ROYAN'S UNIVERSE 🎆";
     return "KIDULT · NYANYA'S UNIVERSE";
   }
 
   function openKotakPos(originUniverse = 'kidult', fromCharKey = null, initialTab = 'inbox') {
     activeOriginUniverse = originUniverse || 'kidult';
-    const normalizedFromChar = fromCharKey === 'ash' ? 'ruben' : fromCharKey;
+    const normalizedFromChar = fromCharKey === 'ash'
+      ? 'ruben'
+      : (fromCharKey === 'hot' ? 'royan' : fromCharKey);
     const verifiedAuthChar = auth?.currentUser
       ? (getVerifiedCharacterKey(auth.currentUser) || identifyUserCharacter(auth.currentUser))
       : null;
@@ -129,13 +133,15 @@ export function initKotakPosView({
       activeUserCharKey = 'ela';
     } else if (originUniverse === 'ash' || originUniverse === 'ruben') {
       activeUserCharKey = 'ruben';
+    } else if (originUniverse === 'hot' || originUniverse === 'royan') {
+      activeUserCharKey = 'royan';
     } else {
       activeUserCharKey = 'nyanya';
     }
     activeAuthUser = auth?.currentUser || null;
 
     // Apply theme
-    viewKotakPos.classList.remove('theme-kidult', 'theme-toyou', 'theme-to_you', 'theme-shadow', 'theme-pinwheel', 'theme-yawn', 'theme-usagain', 'theme-ash');
+    viewKotakPos.classList.remove('theme-kidult', 'theme-toyou', 'theme-to_you', 'theme-shadow', 'theme-pinwheel', 'theme-yawn', 'theme-usagain', 'theme-ash', 'theme-hot', 'theme-royan');
     viewKotakPos.classList.add(getOriginClass(activeOriginUniverse));
 
     if (mailboxUnivTag) {
@@ -155,6 +161,8 @@ export function initKotakPosView({
       selectPaperTheme('lotus');
     } else if (activeOriginUniverse === 'ash' || activeOriginUniverse === 'ruben') {
       selectPaperTheme('dragon');
+    } else if (activeOriginUniverse === 'hot' || activeOriginUniverse === 'royan') {
+      selectPaperTheme('elven');
     } else {
       selectPaperTheme('dreamy');
     }
@@ -193,6 +201,7 @@ export function initKotakPosView({
       else if (activeOriginUniverse === 'yawn' || activeOriginUniverse === 'akhira') targetViewId = 'view-yawn-world';
       else if (activeOriginUniverse === 'us_again' || activeOriginUniverse === 'usagain' || activeOriginUniverse === 'ela') targetViewId = 'view-usagain-world';
       else if (activeOriginUniverse === 'ash' || activeOriginUniverse === 'ruben') targetViewId = 'view-ash-world';
+      else if (activeOriginUniverse === 'hot' || activeOriginUniverse === 'royan') targetViewId = 'view-hot-world';
 
       const targetEl = document.getElementById(targetViewId);
       if (targetEl) {
@@ -203,7 +212,9 @@ export function initKotakPosView({
   }
 
   function syncKotakPosActiveCharacter(charKey, user = null) {
-    const normalized = charKey === 'ash' ? 'ruben' : charKey;
+    const normalized = charKey === 'ash'
+      ? 'ruben'
+      : (charKey === 'hot' ? 'royan' : charKey);
     activeUserCharKey = normalized || 'nyanya';
     activeAuthUser = user || auth?.currentUser || null;
     if (!activeAuthUser) {

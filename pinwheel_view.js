@@ -10,13 +10,15 @@
  * 6. Top nav: Explore Universe, Story, Syma Profile & Settings
  */
 
-import { CANONICAL_CHARACTERS, dbSubscribeLetters, dbFetchLetters } from './firebase.js';
+import { auth, getVerifiedCharacterKey, CANONICAL_CHARACTERS, dbSubscribeLetters, dbFetchLetters } from './firebase.js';
+import { getCurrentUniverseState, updateElementState } from './universe_state.js';
 import { initCatGardenController } from './cat_garden.js';
 import { initFishingPondController } from './fishing_pond.js';
 import { initPinwheelGazeboView } from './pinwheel_gazebo_view.js';
 import { initPinwheelPhotographyView } from './pinwheel_photography_view.js';
 import { initPinwheelVisionStudioView } from './pinwheel_vision_studio_view.js';
 import { initPinwheelResidenceView } from './pinwheel_residence_view.js';
+import { initBirthdayWorkshopController } from './birthday_workshop.js';
 import {
   initPinwheelBehindView,
   openBehindPinwheel as openDedicatedBehindPinwheel,
@@ -149,7 +151,7 @@ export function initPinwheelWorld(options = {}) {
 
       osc.start();
       osc.stop(ctx.currentTime + duration);
-    } catch (_) {}
+    } catch (_) { }
   }
 
   // Initialize Cat Care Simulator Controller
@@ -157,7 +159,33 @@ export function initPinwheelWorld(options = {}) {
     onShowToast,
     onTriggerSparkle,
     getAudioCtx: getAudioContext,
-    activeUid: SYMA_CANONICAL_UID
+    activeUid: SYMA_CANONICAL_UID,
+    getAuthUser: () => auth?.currentUser || null
+  }) : null;
+
+  // Initialize Secret Birthday Project — The Author's Workshop & Surprise Icon
+  const birthdayWorkshopCtrl = typeof initBirthdayWorkshopController === 'function' ? initBirthdayWorkshopController({
+    onShowToast,
+    onTriggerSparkle,
+    getAuthUser: () => auth?.currentUser || null,
+    onPauseBackgroundAudio: () => {
+      if (isPlayingMusic) {
+        toggleMusicPlayback();
+        const bgmToggleBtn = document.getElementById('btn-toggle-bgm');
+        if (bgmToggleBtn) bgmToggleBtn.textContent = 'OFF';
+      }
+      if (pinwheelGazeboCtrl) {
+        pinwheelGazeboCtrl.stopPinwheelMelody?.();
+        pinwheelGazeboCtrl.stopAmbientSound?.();
+      }
+    },
+    shouldStartMuted: () => {
+      try {
+        return localStorage.getItem('olu_audio_muted') === 'true';
+      } catch (_) {
+        return false;
+      }
+    }
   }) : null;
 
   // Initialize The Whispering Pond Fishing Simulator Controller
@@ -170,6 +198,7 @@ export function initPinwheelWorld(options = {}) {
   const pinwheelGazeboCtrl = typeof initPinwheelGazeboView === 'function' ? initPinwheelGazeboView({
     onShowToast,
     onTriggerSparkle,
+    getAuthUser: () => auth?.currentUser || null,
     onNavigateBack: () => {
       const pw = document.getElementById('view-pinwheel-world');
       if (pw) {
@@ -253,6 +282,9 @@ export function initPinwheelWorld(options = {}) {
   }
 
   function toggleMusicPlayback() {
+    if (!isPlayingMusic && birthdayWorkshopCtrl?.soundtrack?.isPlaying?.()) {
+      return;
+    }
     isPlayingMusic = !isPlayingMusic;
     getAudioContext();
     if (isPlayingMusic) {
@@ -450,7 +482,7 @@ export function initPinwheelWorld(options = {}) {
     list.unshift(fish);
     try {
       localStorage.setItem(getFishStorageKey(uid), JSON.stringify(list));
-    } catch (_) {}
+    } catch (_) { }
     renderFishingCollection();
   }
 
@@ -590,9 +622,9 @@ export function initPinwheelWorld(options = {}) {
       ovBehind.setAttribute('aria-hidden', 'true');
     }
     if (typeof stopPinwheelBehindVideo === 'function') {
-      try { stopPinwheelBehindVideo(); } catch (_) {}
+      try { stopPinwheelBehindVideo(); } catch (_) { }
     } else if (typeof stopBehindPinwheelVideo === 'function') {
-      try { stopBehindPinwheelVideo(); } catch (_) {}
+      try { stopBehindPinwheelVideo(); } catch (_) { }
     }
     if (catGardenCtrl && typeof catGardenCtrl.closeCatGarden === 'function') {
       catGardenCtrl.closeCatGarden();
@@ -606,7 +638,7 @@ export function initPinwheelWorld(options = {}) {
     if (pinwheelPhotoCtrl && typeof pinwheelPhotoCtrl.closePhotography === 'function') {
       pinwheelPhotoCtrl.closePhotography();
     }
-        if (pinwheelResidenceCtrl && typeof pinwheelResidenceCtrl.closeResidence === 'function') {
+    if (pinwheelResidenceCtrl && typeof pinwheelResidenceCtrl.closeResidence === 'function') {
       pinwheelResidenceCtrl.closeResidence();
     }
     if (pinwheelVisionCtrl && typeof pinwheelVisionCtrl.closeVisionStudio === 'function') {
@@ -662,7 +694,7 @@ export function initPinwheelWorld(options = {}) {
           break;
         case 'catgarden':
           if (catGardenCtrl && typeof catGardenCtrl.openCatGarden === 'function') {
-            catGardenCtrl.openCatGarden();
+            catGardenCtrl.openCatGarden(currentActiveUid);
           } else {
             openModal(modalCatGarden);
           }
@@ -679,7 +711,7 @@ export function initPinwheelWorld(options = {}) {
     btnEnterCatcare.addEventListener('click', () => {
       closeAllPinwheelModals();
       if (catGardenCtrl && typeof catGardenCtrl.openCatGarden === 'function') {
-        catGardenCtrl.openCatGarden();
+        catGardenCtrl.openCatGarden(currentActiveUid);
       }
     });
   }
@@ -694,7 +726,7 @@ export function initPinwheelWorld(options = {}) {
     });
   }
 
-    const btnEnterPinwheelResidence = document.getElementById('btn-enter-pinwheel-residence');
+  const btnEnterPinwheelResidence = document.getElementById('btn-enter-pinwheel-residence');
   if (btnEnterPinwheelResidence) {
     btnEnterPinwheelResidence.addEventListener('click', () => {
       closeAllPinwheelModals();
@@ -777,6 +809,248 @@ export function initPinwheelWorld(options = {}) {
       e.stopPropagation();
       renderFishingCollection();
       openModal(modalCollection);
+    });
+  }
+
+  // =========================================================================
+  // PINWHEEL MOOD PICKER & MUSIC RECOMMENDATION CONTROLLER (SYMA)
+  // Modelled on Nyanya's KIDULT Mood Picker with shared universe_state sync
+  // =========================================================================
+  const PINWHEEL_MOODS = {
+    bahagia: {
+      id: 'bahagia',
+      label: 'Bahagia',
+      icon: '😊',
+      songTitle: '♫ Blossom Windmill Waltz ♫',
+      songDesc: 'Melodi riang bunga sakura yang berputar ditiup angin PINWHEEL',
+      roots: [329.63, 392.00, 493.88]
+    },
+    bersemangat: {
+      id: 'bersemangat',
+      label: 'Bersemangat',
+      icon: '🥰',
+      songTitle: '♫ Nine-Tailed Starlight Spark ♫',
+      songDesc: 'Irama cerah penuh semangat di atas jembatan lentera Syma',
+      roots: [349.23, 440.00, 523.25]
+    },
+    tenang: {
+      id: 'tenang',
+      label: 'Tenang',
+      icon: '🌸',
+      songTitle: '♫ Pinwheel Sakura Breeze ♫',
+      songDesc: 'Alunan lembut angin malam di The Nine Tailed Sanctuary',
+      roots: [261.63, 329.63, 392.00]
+    },
+    sedih: {
+      id: 'sedih',
+      label: 'Sedih',
+      icon: '🌧️',
+      songTitle: '♫ Silver Mist Over the Pond ♫',
+      songDesc: 'Nada tenang yang menemani hati di tepi kolam teratai senja',
+      roots: [220.00, 261.63, 329.63]
+    },
+    lelah: {
+      id: 'lelah',
+      label: 'Lelah',
+      icon: '🌙',
+      songTitle: '♫ Moonlit Shrine Lullaby ♫',
+      songDesc: 'Pengantar istirahat damai di bawah naungan bulan PINWHEEL',
+      roots: [196.00, 246.94, 293.66]
+    },
+    bersyukur: {
+      id: 'bersyukur',
+      label: 'Bersyukur',
+      icon: '✨',
+      songTitle: '♫ Golden Lantern Harmony ♫',
+      songDesc: 'Harmoni hangat penuh rasa syukur bersama kenangan terindah',
+      roots: [293.66, 369.99, 440.00]
+    },
+    melamun: {
+      id: 'melamun',
+      label: 'Melamun',
+      icon: '💭',
+      songTitle: '♫ Drifting Lavender Clouds ♫',
+      songDesc: 'Alunan santai mengembara bersama awan senja sembilan ekor',
+      roots: [246.94, 293.66, 369.99]
+    }
+  };
+
+  const pinwheelMoodContainer = document.getElementById('pinwheel-mood-container');
+  const pinwheelMoodIcon = document.getElementById('pinwheel-mood-icon');
+  const pinwheelMoodText = document.getElementById('pinwheel-mood-text');
+  const pinwheelMoodSong = document.getElementById('pinwheel-mood-song');
+  const pinwheelProfileMood = document.getElementById('pinwheel-profile-mood');
+  const btnPinwheelToggleMoodPicker = document.getElementById('btn-pinwheel-toggle-mood-picker');
+  const pinwheelMoodOptionsBar = document.getElementById('pinwheel-mood-options-bar');
+  const pinwheelMoodPills = document.querySelectorAll('.pinwheel-mood-option-pill');
+  const btnPinwheelMoodPlay = document.getElementById('btn-pinwheel-mood-play');
+  const pinwheelMoodPlayIcon = document.getElementById('pinwheel-mood-play-icon');
+
+  let currentPinwheelMoodKey = 'tenang';
+  let isPinwheelMoodMusicActive = false;
+
+  function resolvePinwheelMoodUid(explicitUid = null) {
+    if (explicitUid) return explicitUid;
+    const curAuth = auth?.currentUser;
+    if (curAuth?.uid && typeof getVerifiedCharacterKey === 'function' && getVerifiedCharacterKey(curAuth) === 'abil') {
+      return curAuth.uid;
+    }
+    return currentActiveUid || SYMA_CANONICAL_UID;
+  }
+
+  function applyPinwheelMood(moodKey, saveToState = true, customUser = null) {
+    const normalized = String(moodKey || 'tenang').toLowerCase().trim().split(' ')[0];
+    const moodData = PINWHEEL_MOODS[moodKey] || PINWHEEL_MOODS[normalized] || PINWHEEL_MOODS.tenang;
+    currentPinwheelMoodKey = moodData.id;
+
+    if (pinwheelMoodIcon) pinwheelMoodIcon.textContent = moodData.icon;
+    if (pinwheelMoodText) pinwheelMoodText.textContent = moodData.label;
+    if (pinwheelMoodSong) pinwheelMoodSong.textContent = moodData.songTitle;
+    if (pinwheelProfileMood) pinwheelProfileMood.textContent = `${moodData.icon} ${moodData.label}`;
+
+    if (pinwheelMoodPills && pinwheelMoodPills.length > 0) {
+      pinwheelMoodPills.forEach((pill) => {
+        const isCurrent = pill.getAttribute('data-mood') === moodData.id;
+        pill.classList.toggle('active', isCurrent);
+        pill.setAttribute('aria-checked', isCurrent ? 'true' : 'false');
+      });
+    }
+
+    if (saveToState) {
+      const uid = resolvePinwheelMoodUid(customUser?.uid);
+      const curAuth = auth?.currentUser;
+      const verifiedChar = (curAuth && typeof getVerifiedCharacterKey === 'function')
+        ? getVerifiedCharacterKey(curAuth)
+        : null;
+      const isVisitor = Boolean(verifiedChar && verifiedChar !== 'abil');
+
+      if (!isVisitor) {
+        try {
+          const curState = typeof getCurrentUniverseState === 'function' ? getCurrentUniverseState() : null;
+          const curChar = String(curState?.characterKey || '').toLowerCase();
+          if (verifiedChar === 'abil' || curChar === 'abil' || curChar === 'pinwheel') {
+            updateElementState('gazebo', { mood: moodData.id });
+          }
+        } catch (err) {
+          console.warn('Notice saving Syma mood to universe state:', err);
+        }
+
+        try {
+          localStorage.setItem(`olu_pinwheel_mood_${uid}`, moodData.id);
+        } catch (_) { }
+      }
+
+      (moodData.roots || [261.63, 329.63, 392.00]).forEach((freq, idx) => {
+        setTimeout(() => playTone(freq, 0.7, 'sine', 0.05), idx * 55);
+      });
+
+      if (onTriggerSparkle) {
+        onTriggerSparkle(150, window.innerHeight - 110);
+      }
+      if (onShowToast) {
+        if (isVisitor) {
+          onShowToast(`✨ Pratinjau Mood Syma: ${moodData.icon} ${moodData.label} (login sebagai Syma untuk menyimpan permanen)`);
+        } else {
+          onShowToast(
+            isPinwheelMoodMusicActive
+              ? `✨ Mood Syma hari ini: ${moodData.icon} ${moodData.label} · Memutar: ${moodData.songTitle} ♫`
+              : `✨ Mood Syma hari ini: ${moodData.icon} ${moodData.label} · Tersimpan ✧`
+          );
+        }
+      }
+    }
+  }
+
+  function restorePinwheelMood(explicitUid = null) {
+    const uid = resolvePinwheelMoodUid(explicitUid);
+    let savedMood = null;
+
+    try {
+      const state = typeof getCurrentUniverseState === 'function' ? getCurrentUniverseState() : null;
+      const cKey = String(state?.characterKey || '').toLowerCase();
+      if ((cKey === 'abil' || cKey === 'pinwheel') && state?.elements?.gazebo?.mood) {
+        savedMood = state.elements.gazebo.mood;
+      }
+    } catch (_) { }
+
+    if (!savedMood) {
+      try {
+        savedMood = localStorage.getItem(`olu_pinwheel_mood_${uid}`);
+      } catch (_) { }
+    }
+
+    applyPinwheelMood(savedMood || 'tenang', false);
+  }
+
+  function togglePinwheelMoodPicker(forceOpen = null) {
+    if (!pinwheelMoodOptionsBar) return;
+    const isOpen = forceOpen !== null ? forceOpen : !pinwheelMoodOptionsBar.classList.contains('is-open');
+    pinwheelMoodOptionsBar.classList.toggle('is-open', isOpen);
+    if (btnPinwheelToggleMoodPicker) {
+      btnPinwheelToggleMoodPicker.classList.toggle('is-active', isOpen);
+      btnPinwheelToggleMoodPicker.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    }
+    if (isOpen && onTriggerSparkle) {
+      onTriggerSparkle(180, window.innerHeight - 105);
+    }
+  }
+
+  if (btnPinwheelToggleMoodPicker) {
+    btnPinwheelToggleMoodPicker.addEventListener('click', (e) => {
+      e.stopPropagation();
+      togglePinwheelMoodPicker();
+    });
+  }
+
+  if (pinwheelMoodText) {
+    pinwheelMoodText.style.cursor = 'pointer';
+    pinwheelMoodText.title = 'Klik untuk memilih mood Syma hari ini';
+    pinwheelMoodText.addEventListener('click', (e) => {
+      e.stopPropagation();
+      togglePinwheelMoodPicker();
+    });
+  }
+
+  if (pinwheelMoodPills && pinwheelMoodPills.length > 0) {
+    pinwheelMoodPills.forEach((pill) => {
+      pill.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const chosenMood = pill.getAttribute('data-mood');
+        applyPinwheelMood(chosenMood, true);
+        togglePinwheelMoodPicker(false);
+      });
+    });
+  }
+
+  document.addEventListener('click', (e) => {
+    if (pinwheelMoodContainer && !pinwheelMoodContainer.contains(e.target)) {
+      togglePinwheelMoodPicker(false);
+    }
+  });
+
+  if (btnPinwheelMoodPlay) {
+    btnPinwheelMoodPlay.addEventListener('click', (e) => {
+      e.stopPropagation();
+      isPinwheelMoodMusicActive = !isPinwheelMoodMusicActive;
+      const moodData = PINWHEEL_MOODS[currentPinwheelMoodKey] || PINWHEEL_MOODS.tenang;
+      if (pinwheelMoodPlayIcon) {
+        pinwheelMoodPlayIcon.textContent = isPinwheelMoodMusicActive ? '⏸' : '▶';
+      }
+      if (isPinwheelMoodMusicActive) {
+        (moodData.roots || [261.63, 329.63, 392.00]).forEach((freq, idx) => {
+          setTimeout(() => playTone(freq, 0.9, 'sine', 0.06), idx * 90);
+        });
+      }
+      if (onTriggerSparkle) {
+        onTriggerSparkle(e.clientX || 140, e.clientY || window.innerHeight - 110);
+      }
+      if (onShowToast) {
+        onShowToast(
+          isPinwheelMoodMusicActive
+            ? `♫ Memutar ${moodData.songTitle}: ${moodData.songDesc} ✧`
+            : '⏸ Alunan musik mood Syma dijeda ✧'
+        );
+      }
     });
   }
 
@@ -875,7 +1149,7 @@ export function initPinwheelWorld(options = {}) {
 
   function subscribeMailboxUnread(uid) {
     if (typeof mailboxUnsub === 'function') {
-      try { mailboxUnsub(); } catch (_) {}
+      try { mailboxUnsub(); } catch (_) { }
       mailboxUnsub = null;
     }
     const targetUser = { uid: uid || currentActiveUid || SYMA_CANONICAL_UID };
@@ -890,7 +1164,7 @@ export function initPinwheelWorld(options = {}) {
           const incoming = (letters || []).filter(l => l.recipientUid === targetUser.uid);
           const unread = incoming.filter(l => !l.read).length;
           updateMailboxUnreadBadge(unread);
-        }).catch(() => {});
+        }).catch(() => { });
       });
     } catch (e) {
       console.warn('PINWHEEL mailbox setup notice:', e);
@@ -965,7 +1239,7 @@ export function initPinwheelWorld(options = {}) {
     btnResetFish.addEventListener('click', () => {
       try {
         localStorage.removeItem(getFishStorageKey(currentActiveUid));
-      } catch (_) {}
+      } catch (_) { }
       renderFishingCollection();
       if (onShowToast) onShowToast('Data tangkapan ikan telah direset.');
     });
@@ -1064,7 +1338,7 @@ export function initPinwheelWorld(options = {}) {
     });
   }
 
-  
+
   const btnPinwheelOrbit = document.getElementById('btn-pinwheel-nav-orbit');
   if (btnPinwheelOrbit) {
     btnPinwheelOrbit.addEventListener('click', () => {
@@ -1166,6 +1440,14 @@ export function initPinwheelWorld(options = {}) {
       profAvatar.src = '/assets/card_abil_hd.jpg';
     }
 
+    // Restore Syma mood (Firestore state / UID-scoped localStorage)
+    restorePinwheelMood(currentActiveUid);
+
+    // Sync Cat Garden cloud state for current viewer / Syma
+    // Sync Cat Garden cloud state & Secret Birthday Author visibility
+    catGardenCtrl?.hydrateCloudState?.();
+    birthdayWorkshopCtrl?.syncAuthorVisibility?.();
+
     // Subscribe real-time unread mailbox badge
     subscribeMailboxUnread(currentActiveUid);
 
@@ -1184,7 +1466,7 @@ export function initPinwheelWorld(options = {}) {
 
     // Clean up mailbox unread subscription
     if (typeof mailboxUnsub === 'function') {
-      try { mailboxUnsub(); } catch (_) {}
+      try { mailboxUnsub(); } catch (_) { }
       mailboxUnsub = null;
     }
 
@@ -1213,7 +1495,7 @@ export function initPinwheelWorld(options = {}) {
     openTelescope,
     openPinwheelMailbox,
     updateMailboxUnreadBadge,
-    openCatGarden: () => catGardenCtrl?.openCatGarden(),
+    openCatGarden: (uid = currentActiveUid) => catGardenCtrl?.openCatGarden(uid),
     closeCatGarden: () => catGardenCtrl?.closeCatGarden(),
     catGardenController: catGardenCtrl,
     openFishingPond: (uid = currentActiveUid) => fishingPondCtrl?.openFishingPond(uid),
@@ -1241,7 +1523,15 @@ export function initPinwheelWorld(options = {}) {
     saveFishCatch,
     renderFishingCollection,
     toggleMusicPlayback,
-    changeTrack
+    changeTrack,
+    applyPinwheelMood,
+    restorePinwheelMood,
+    togglePinwheelMoodPicker,
+    getCurrentPinwheelMood: () => currentPinwheelMoodKey,
+    PINWHEEL_MOODS,
+    birthdayWorkshopController: birthdayWorkshopCtrl,
+    openAuthorWorkshop: () => birthdayWorkshopCtrl?.openAuthorWorkshop?.(),
+    openSecretBirthdayGift: () => birthdayWorkshopCtrl?.openSecretGiftFromIcon?.()
   };
 
   if (typeof window !== 'undefined') {

@@ -623,8 +623,8 @@ export function initStarMessagesView({
       const isRecipient = isStarRecipientForUser(msg);
       const isUnread = isRecipient && !msg.read;
 
-      const starColor = isSyma ? '#38bdf8' : (isAkhira ? '#67e8f9' : (isEla ? '#f472b6' : (isRuben ? '#c084fc' : (isRoyan ? '#fb7185' : typeConfig.color))));
-      const starGlow = isSyma ? 'rgba(56, 189, 248, 0.95)' : (isAkhira ? 'rgba(103, 232, 249, 0.95)' : (isEla ? 'rgba(244, 114, 182, 0.95)' : (isRuben ? 'rgba(168, 85, 247, 0.95)' : (isRoyan ? 'rgba(251, 113, 133, 0.95)' : typeConfig.glow))));
+      const starColor = isSyma ? '#38bdf8' : (isAkhira ? '#67e8f9' : (isEla ? '#f472b6' : (isRuben ? '#c084fc' : (isRoyan ? '#d8b4fe' : typeConfig.color))));
+      const starGlow = isSyma ? 'rgba(56, 189, 248, 0.95)' : (isAkhira ? 'rgba(103, 232, 249, 0.95)' : (isEla ? 'rgba(244, 114, 182, 0.95)' : (isRuben ? 'rgba(168, 85, 247, 0.95)' : (isRoyan ? 'rgba(192, 132, 252, 0.95)' : typeConfig.glow))));
       const starIcon = isSyma ? '☁️' : (isAkhira ? '⚡' : (isEla ? '🪷' : (isRuben ? '🐉' : (isRoyan ? '🎆' : (catConfig.icon || '★')))));
 
       node.innerHTML = `

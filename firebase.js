@@ -3936,21 +3936,33 @@ export async function dbSendStarMessage({
 }
 
 /**
- * Fetch star messages for the authenticated user (both received and sent).
+ * Fetch star messages for the authenticated user (received, sent, and shared sky stars across canonical members).
  */
 export async function dbFetchStarMessages(authUser) {
   if (!authUser || !authUser.uid || !db) return [];
 
   try {
     const colRef = collection(db, 'star_messages');
-    const [recSnap, sentSnap] = await Promise.all([
+    const [recRes, sentRes, sharedRes] = await Promise.allSettled([
       getDocs(query(colRef, where('recipientUid', '==', authUser.uid))),
-      getDocs(query(colRef, where('senderUid', '==', authUser.uid)))
+      getDocs(query(colRef, where('senderUid', '==', authUser.uid))),
+      getDocs(query(colRef, where('category', 'in', ['warmth', 'wish', 'greeting'])))
     ]);
 
     const map = new Map();
-    recSnap.forEach(d => map.set(d.id, d.data()));
-    sentSnap.forEach(d => map.set(d.id, d.data()));
+    if (sharedRes.status === 'fulfilled') {
+      sharedRes.value.forEach(d => map.set(d.id, d.data()));
+    }
+    if (recRes.status === 'fulfilled') {
+      recRes.value.forEach(d => map.set(d.id, d.data()));
+    }
+    if (sentRes.status === 'fulfilled') {
+      sentRes.value.forEach(d => map.set(d.id, d.data()));
+    }
+
+    if (recRes.status === 'rejected' && sentRes.status === 'rejected') {
+      throw recRes.reason || sentRes.reason;
+    }
 
     const list = Array.from(map.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
@@ -3973,7 +3985,7 @@ export async function dbFetchStarMessages(authUser) {
 }
 
 /**
- * Subscribe in real-time to star messages for the authenticated user.
+ * Subscribe in real-time to star messages for the authenticated user (inbox, sent, and shared sky stars).
  */
 export function dbSubscribeStarMessages(authUser, onUpdate, onError) {
   if (!authUser || !authUser.uid || !db) {
@@ -3983,12 +3995,14 @@ export function dbSubscribeStarMessages(authUser, onUpdate, onError) {
   const colRef = collection(db, 'star_messages');
   const qRec = query(colRef, where('recipientUid', '==', authUser.uid));
   const qSent = query(colRef, where('senderUid', '==', authUser.uid));
+  const qShared = query(colRef, where('category', 'in', ['warmth', 'wish', 'greeting']));
 
   let recItems = new Map();
   let sentItems = new Map();
+  let sharedItems = new Map();
 
   function notify() {
-    const merged = new Map([...recItems, ...sentItems]);
+    const merged = new Map([...sharedItems, ...recItems, ...sentItems]);
     const list = Array.from(merged.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     try {
       localStorage.setItem(`olu_star_messages_${authUser.uid}`, JSON.stringify(list.slice(0, 100)));
@@ -4014,9 +4028,18 @@ export function dbSubscribeStarMessages(authUser, onUpdate, onError) {
     if (onError) onError(err);
   });
 
+  const unsubShared = onSnapshot(qShared, (snap) => {
+    sharedItems.clear();
+    snap.forEach(d => sharedItems.set(d.id, d.data()));
+    notify();
+  }, (err) => {
+    console.warn('Realtime Star Messages (shared sky) notice:', err);
+  });
+
   return () => {
     unsubRec();
     unsubSent();
+    unsubShared();
   };
 }
 
@@ -4126,6 +4149,14 @@ export const LETTER_PAPER_THEMES = {
     icon: '🐉',
     accentColor: '#a855f7',
     bgGradient: 'linear-gradient(135deg, rgba(243, 232, 255, 0.96), rgba(226, 232, 240, 0.96))',
+    border: 'rgba(168, 85, 247, 0.5)'
+  },
+  elven: {
+    id: 'elven',
+    name: 'Lembayung Elven (HOT)',
+    icon: '🎆',
+    accentColor: '#9333ea',
+    bgGradient: 'linear-gradient(135deg, rgba(243, 232, 255, 0.96), rgba(233, 213, 255, 0.94))',
     border: 'rgba(168, 85, 247, 0.5)'
   }
 };

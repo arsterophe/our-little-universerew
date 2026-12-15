@@ -37,38 +37,40 @@ assert(indexHtml.includes('id="view-hot-world"'), 'view-hot-world section missin
 assert(indexHtml.includes('hot-fx-canvas'), 'hot-fx-canvas missing in index.html');
 console.log('✅ view-hot-world section verified');
 
-// 4. Verify 8 Interactive Hotspots
+// 4. Verify 5 Active Interactive Hotspots & Confirm 3 Removed Hotspots
 const expectedHotspots = [
   'btn-loc-hot-residence',
   'btn-loc-hot-observatory',
   'btn-loc-hot-gazebo',
   'btn-loc-hot-mailbox',
-  'btn-loc-hot-garden',
-  'btn-loc-hot-gecko',
-  'btn-loc-hot-pond',
-  'btn-loc-hot-waterfall'
+  'btn-loc-hot-gecko'
 ];
 expectedHotspots.forEach(id => {
   assert(indexHtml.includes(`id="${id}"`), `Hotspot #${id} missing in index.html`);
 });
-console.log('✅ All 8 interactive hotspots verified in index.html');
+['btn-loc-hot-garden', 'btn-loc-hot-pond', 'btn-loc-hot-waterfall'].forEach(id => {
+  assert(!indexHtml.includes(`id="${id}"`), `Removed hotspot #${id} must not exist in index.html`);
+});
+console.log('✅ All 5 remaining hotspots & removal of 3 locations verified in index.html');
 
-// 5. Verify Modals
+// 5. Verify Modals & Overlay
 const expectedModals = [
   'hot-residence-modal',
   'hot-observatory-modal',
   'hot-gazebo-modal',
   'hot-mailbox-modal',
-  'hot-garden-modal',
   'hot-gecko-modal',
-  'hot-pond-modal',
-  'hot-waterfall-modal',
-  'hot-collection-modal'
+  'hot-collection-modal',
+  'hot-behind-modal',
+  'hot-gecko-sanctuary-overlay'
 ];
 expectedModals.forEach(id => {
-  assert(indexHtml.includes(`id="${id}"`), `Modal #${id} missing in index.html`);
+  assert(indexHtml.includes(`id="${id}"`), `Modal/Overlay #${id} missing in index.html`);
 });
-console.log('✅ All 9 sub-modals verified in index.html');
+['hot-garden-modal', 'hot-pond-modal', 'hot-waterfall-modal'].forEach(id => {
+  assert(!indexHtml.includes(`id="${id}"`), `Removed modal #${id} must not exist in index.html`);
+});
+console.log('✅ Remaining HOT modals/overlays & cleanup verified in index.html');
 
 // 6. Verify Web Audio Player & Bottom Controls
 const playerIds = [
