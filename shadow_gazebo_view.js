@@ -39,7 +39,7 @@ export function initShadowGazeboView({
   const cardJournal = document.getElementById('gazebo-card-journal');
   const cardQuiet = document.getElementById('gazebo-card-quiet');
   const tableTeaIndicator = document.getElementById('gazebo-table-tea-indicator');
-  const tableTeaText = document.getElementById('gazebo-table-tea-text');
+  const tableTeaIcon = document.getElementById('gazebo-table-tea-icon');
 
   // DOM Elements - Modals
   const modalBackdrop = document.getElementById('gazebo-modal-backdrop');
@@ -200,6 +200,9 @@ export function initShadowGazeboView({
   }
 
   function startDiziMusic() {
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      try { window.dispatchEvent(new CustomEvent('olu:universe-bgm-start', { detail: { source: 'shadow-gazebo' } })); } catch (_) {}
+    }
     isMusicPlaying = true;
     updateMusicUI();
 
@@ -425,8 +428,14 @@ export function initShadowGazeboView({
   }
 
   function updateTeaTableIndicator() {
-    if (tableTeaText) {
-      tableTeaText.textContent = `${currentTea.name} · Siap Diseduh 🍵`;
+    if (tableTeaIcon) {
+      tableTeaIcon.textContent = currentTea.icon || '🍵';
+    }
+    if (tableTeaIndicator) {
+      const tip = `Tea Time — ${currentTea.name} · Siap Diseduh`;
+      tableTeaIndicator.setAttribute('data-tooltip', tip);
+      tableTeaIndicator.setAttribute('title', tip);
+      tableTeaIndicator.setAttribute('aria-label', `Buka Tea Time: ${currentTea.name}`);
     }
   }
 
@@ -1050,6 +1059,9 @@ export function initShadowGazeboView({
   }
   if (cardQuiet) {
     cardQuiet.addEventListener('click', () => openActivityModal('quiet'));
+  }
+  if (tableTeaIndicator) {
+    tableTeaIndicator.addEventListener('click', () => openActivityModal('tea'));
   }
 
   if (btnModalClose) {

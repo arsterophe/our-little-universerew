@@ -21,6 +21,13 @@ import {
   cleanupUniverseStateOnLogout
 } from './universe_state.js';
 import { initShadowKingdomFx } from './shadow_kingdom_fx.js';
+import {
+  resolveAuthenticatedActor,
+  checkVisitorUniverseAccess,
+  startUniverseVisitSession,
+  stopActiveUniverseVisitSession,
+  isFeatureRestrictedInActiveUniverse
+} from './universe_rules.js';
 import { initShadowBehindView, stopShadowBehindVideo, closeBehindShadow } from './shadow_behind_view.js';
 import {
   initShadowMoodView,
@@ -57,7 +64,7 @@ import { initSilentLotusView } from './silent_lotus_view.js';
 import { initHotWorld } from './hot_view.js';
 import { initHotGazeboView } from './hot_gazebo_view.js';
 import { initMoonpetalManorView } from './moonpetal_manor_view.js';
-import { dbSubscribeLetters, dbFetchLetters } from './firebase.js';
+import { auth, dbSubscribeLetters, dbFetchLetters } from './firebase.js';
 
 // Universe Definitions matching the Reference Mockup and PRD
 export const UNIVERSE_DATA = {
@@ -617,6 +624,13 @@ export function initUniversesView({
     getActiveAuthUser: () => activeAuthUser,
     onTriggerSparkle,
     onShowToast,
+    onPauseOtherAudio: () => {
+      try { shadowBehindCtrl?.pauseShadowBehindVideo?.(); } catch (_) {}
+      try { window.shadowGazeboController?.stopDiziMusic?.(); } catch (_) {}
+      try { window.shadowGazeboController?.stopAmbientSound?.(); } catch (_) {}
+      try { window.shadowGardenController?.stopGardenMusic?.(); } catch (_) {}
+      try { window.birthdayWorkshopController?.soundtrack?.stopAll?.(); } catch (_) {}
+    },
     updateElementState
   }) : null;
 
@@ -638,6 +652,7 @@ export function initUniversesView({
     onShowToast,
     onTriggerSparkle,
     onOpenResidence: () => {
+      if (!checkUnivFeatureAllowed('pinwheel', 'residence')) return;
       if (pinwheelCtrl) pinwheelCtrl.closePinwheelWorld();
       if (pinwheelHavenCtrl) pinwheelHavenCtrl.openPinwheelHaven(activeAuthUser);
     },
@@ -670,13 +685,112 @@ export function initUniversesView({
     }
   }) : null;
 
+  function getRulesCtrl() {
+    return typeof window !== 'undefined' ? window.universeRulesController : null;
+  }
+
+  function forceCloseActiveUniversesAndSubViews() {
+    [
+      'view-kidult-world', 'view-toyou-world', 'view-shadow-world', 'view-pinwheel-world', 'view-pinwheel-haven',
+      'view-yawn-world', 'view-yawn-gazebo', 'view-yawn-cinema', 'view-azure-palace',
+      'view-ash-world', 'view-dragon-den', 'view-ash-engineering-lab',
+      'view-usagain-world', 'view-silent-lotus', 'view-hot-world', 'view-hot-gazebo',
+      'view-moonpetal-manor', 'view-everdream-house', 'view-enchanted-greenhouse',
+      'view-kidult-gazebo', 'view-toyou-gazebo', 'view-bloom-cottage', 'view-fairy-atelier',
+      'view-eclipse', 'view-shadow-gazebo', 'view-shadow-garden', 'view-moonlight-pond',
+      'view-shadow-art-gallery', 'view-gecko-sanctuary'
+    ].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.classList.remove('active');
+        el.setAttribute('aria-hidden', 'true');
+      }
+    });
+    const viewUniv = document.getElementById('view-private-universe');
+    if (viewUniv) {
+      viewUniv.classList.add('active');
+      viewUniv.setAttribute('aria-hidden', 'false');
+    }
+  }
+
+  async function enterProtectedUniverse(universeId, proceedOpenFn) {
+    const actor = resolveAuthenticatedActor(activeAuthUser);
+    const rulesCtrl = getRulesCtrl();
+
+    // Unauthenticated local preview scripts skip Firestore session logging cleanly
+    if (!actor) {
+      await stopActiveUniverseVisitSession({ reason: 'user_exit', graceful: true });
+      proceedOpenFn();
+      rulesCtrl?.syncActiveUniverseFloatingUI(universeId);
+      return true;
+    }
+
+    const evalRes = await checkVisitorUniverseAccess(universeId, activeAuthUser);
+    if (!evalRes.allowed) {
+      rulesCtrl?.syncActiveUniverseFloatingUI(null);
+      rulesCtrl?.openAccessGateModal(universeId, evalRes);
+      return false;
+    }
+
+    proceedOpenFn();
+    rulesCtrl?.syncActiveUniverseFloatingUI(universeId);
+
+    if (!evalRes.isOwner) {
+      await startUniverseVisitSession(universeId, evalRes, {
+        onRevoked: ({ reason, evaluation }) => {
+          forceCloseActiveUniversesAndSubViews();
+          rulesCtrl?.syncActiveUniverseFloatingUI(null);
+          if (onShowToast) {
+            onShowToast('🔒 Akses kunjunganmu ke universe ini diperbarui atau dicabut oleh pemilik.');
+          }
+          rulesCtrl?.openAccessGateModal(universeId, evaluation || { reason });
+        }
+      });
+    } else {
+      await stopActiveUniverseVisitSession({ reason: 'user_exit', graceful: true });
+    }
+    return true;
+  }
+
+  function checkUnivFeatureAllowed(universeId, featureKey) {
+    const st = isFeatureRestrictedInActiveUniverse(universeId, featureKey);
+    if (st.blocked) {
+      if (onShowToast) onShowToast('🔒 Fitur ini dibatasi oleh pemilik universe (My Universe, My Rules).');
+      return false;
+    }
+    return true;
+  }
+
   function handleOpenPinwheelWorld(user = activeAuthUser) {
     const targetUser = user || activeAuthUser;
-    if (pinwheelCtrl) {
-      loadUniverseState('abil', targetUser);
-      pinwheelCtrl.openPinwheelWorld(targetUser);
-      pinwheelCtrl.restorePinwheelMood?.(targetUser?.uid);
-    }
+    return enterProtectedUniverse('pinwheel', () => {
+      if (pinwheelCtrl) {
+        loadUniverseState('abil', targetUser);
+        pinwheelCtrl.openPinwheelWorld(targetUser);
+        pinwheelCtrl.restorePinwheelMood?.(targetUser?.uid);
+      }
+    });
+  }
+
+  function handleOpenYawnWorld(user = activeAuthUser) {
+    const targetUser = user || activeAuthUser;
+    return enterProtectedUniverse('yawn', () => {
+      if (yawnCtrl) yawnCtrl.openYawnWorld(targetUser);
+    });
+  }
+
+  function handleOpenAshWorld(user = activeAuthUser) {
+    const targetUser = user || activeAuthUser;
+    return enterProtectedUniverse('ash', () => {
+      if (ashCtrl) ashCtrl.openAshWorld(targetUser);
+    });
+  }
+
+  function handleOpenUsAgainWorld(user = activeAuthUser) {
+    const targetUser = user || activeAuthUser;
+    return enterProtectedUniverse('us_again', () => {
+      if (usagainCtrl) usagainCtrl.openUsAgainWorld(targetUser);
+    });
   }
 
   // Initialize Akhira's Universe (YAWN — Underwater Astral City) & The Azure Tide Palace controllers
@@ -687,10 +801,12 @@ export function initUniversesView({
     onShowToast,
     onTriggerSparkle,
     onOpenResidence: () => {
+      if (!checkUnivFeatureAllowed('yawn', 'residence')) return;
       if (yawnCtrl) yawnCtrl.closeYawnWorld();
       if (azurePalaceCtrl) azurePalaceCtrl.openAzurePalace(activeAuthUser);
     },
     onOpenKotakPos: (initialTab = 'inbox', prefillOptions = null) => {
+      if (!checkUnivFeatureAllowed('yawn', 'mailbox')) return;
       if (typeof onNavigateKotakPos === 'function') {
         if (!prefillOptions && (!initialTab || initialTab === 'inbox')) {
           onNavigateKotakPos('yawn');
@@ -700,10 +816,12 @@ export function initUniversesView({
       }
     },
     onOpenGazebo: () => {
+      if (!checkUnivFeatureAllowed('yawn', 'gazebo')) return;
       if (yawnCtrl) yawnCtrl.closeYawnWorld();
       if (yawnGazeboCtrl) yawnGazeboCtrl.openYawnGazebo(activeAuthUser);
     },
     onOpenCinema: () => {
+      if (!checkUnivFeatureAllowed('yawn', 'cinema')) return;
       if (yawnCtrl) yawnCtrl.closeYawnWorld();
       if (yawnCinemaCtrl) yawnCinemaCtrl.openYawnCinema(activeAuthUser);
     },
@@ -757,10 +875,12 @@ export function initUniversesView({
     onShowToast,
     onTriggerSparkle,
     onOpenResidence: () => {
+      if (!checkUnivFeatureAllowed('ash', 'residence')) return;
       if (ashCtrl) ashCtrl.closeAshWorld();
       if (dragonDenCtrl) dragonDenCtrl.openDragonDen(activeAuthUser);
     },
     onOpenEngineeringLab: () => {
+      if (!checkUnivFeatureAllowed('ash', 'engineering_lab')) return;
       if (ashCtrl) ashCtrl.closeAshWorld();
       if (ashEngineeringCtrl) ashEngineeringCtrl.openEngineeringLab();
     },
@@ -819,10 +939,12 @@ export function initUniversesView({
     onShowToast,
     onTriggerSparkle,
     onOpenResidence: () => {
+      if (!checkUnivFeatureAllowed('us_again', 'residence')) return;
       if (usagainCtrl) usagainCtrl.closeUsAgainWorld();
       if (silentLotusCtrl) silentLotusCtrl.openSilentLotusHouse(activeAuthUser);
     },
     onOpenGazebo: () => {
+      if (!checkUnivFeatureAllowed('us_again', 'gazebo')) return;
       if (usagainCtrl) usagainCtrl.closeUsAgainWorld();
       if (usagainGazeboCtrl) usagainGazeboCtrl.openUsAgainGazebo(activeAuthUser);
     },
@@ -891,10 +1013,12 @@ export function initUniversesView({
     onShowToast,
     onTriggerSparkle,
     onOpenResidence: () => {
+      if (!checkUnivFeatureAllowed('hot', 'residence')) return;
       if (hotCtrl) hotCtrl.closeHotWorld();
       if (moonpetalManorCtrl) moonpetalManorCtrl.openMoonpetalManor(activeAuthUser);
     },
     onOpenGazebo: (user, previewMode = false) => {
+      if (!checkUnivFeatureAllowed('hot', 'gazebo')) return;
       if (hotCtrl) hotCtrl.closeHotWorld();
       if (hotGazeboCtrl) hotGazeboCtrl.openHotGazebo(user || activeAuthUser, previewMode);
     },
@@ -1189,11 +1313,11 @@ export function initUniversesView({
       } else if (univKey === 'pinwheel') {
         handleOpenPinwheelWorld(activeAuthUser);
       } else if (univKey === 'yawn') {
-        yawnCtrl?.openYawnWorld(activeAuthUser);
+        handleOpenYawnWorld(activeAuthUser);
       } else if (univKey === 'ash') {
-        ashCtrl?.openAshWorld(activeAuthUser);
+        handleOpenAshWorld(activeAuthUser);
       } else if (univKey === 'us_again') {
-        usagainCtrl?.openUsAgainWorld(activeAuthUser);
+        handleOpenUsAgainWorld(activeAuthUser);
       } else if (univKey === 'hot') {
         handleOpenHotWorld(e);
       } else if (UNIVERSE_DATA[univKey]) {
@@ -1257,29 +1381,31 @@ export function initUniversesView({
       modalExplorer.setAttribute('aria-hidden', 'true');
     }
 
-    if (onTriggerSparkle) {
-      const x = (eventOrUser && eventOrUser.clientX) ? eventOrUser.clientX : window.innerWidth / 2;
-      const y = (eventOrUser && eventOrUser.clientY) ? eventOrUser.clientY : window.innerHeight / 2;
-      onTriggerSparkle(x, y);
-    }
+    return enterProtectedUniverse('hot', () => {
+      if (onTriggerSparkle) {
+        const x = (eventOrUser && eventOrUser.clientX) ? eventOrUser.clientX : window.innerWidth / 2;
+        const y = (eventOrUser && eventOrUser.clientY) ? eventOrUser.clientY : window.innerHeight / 2;
+        onTriggerSparkle(x, y);
+      }
 
-    if (hotCtrl) {
-      if (!isPreview) {
-        loadUniverseState('royan', activeAuthUser);
+      if (hotCtrl) {
+        if (!isPreview) {
+          loadUniverseState('royan', activeAuthUser);
+        }
+        hotCtrl.openHotWorld(activeAuthUser, isPreview);
+        hotCtrl.restoreHotMood?.(activeAuthUser?.uid);
+      } else {
+        if (onShowToast) {
+          onShowToast(isPreview
+            ? "Membuka Royan's Universe — HOT 🎆 (PREVIEW MODE)"
+            : "Selamat datang di Royan's Universe — HOT 🎆 The Enchanted Elven Sanctuary");
+        }
+        const hotCard = document.querySelector('.univ-island-card.card-hot');
+        if (hotCard) {
+          hotCard.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        }
       }
-      hotCtrl.openHotWorld(activeAuthUser, isPreview);
-      hotCtrl.restoreHotMood?.(activeAuthUser?.uid);
-    } else {
-      if (onShowToast) {
-        onShowToast(isPreview
-          ? "Membuka Royan's Universe — HOT 🎆 (PREVIEW MODE)"
-          : "Selamat datang di Royan's Universe — HOT 🎆 The Enchanted Elven Sanctuary");
-      }
-      const hotCard = document.querySelector('.univ-island-card.card-hot');
-      if (hotCard) {
-        hotCard.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-      }
-    }
+    });
   }
 
   // 3. Navigation Pill Buttons Handlers
@@ -1478,15 +1604,15 @@ export function initUniversesView({
         return;
       }
       if (currentActiveUnivKey === 'yawn') {
-        yawnCtrl?.openYawnWorld(activeAuthUser);
+        handleOpenYawnWorld(activeAuthUser);
         return;
       }
       if (currentActiveUnivKey === 'ash') {
-        ashCtrl?.openAshWorld(activeAuthUser);
+        handleOpenAshWorld(activeAuthUser);
         return;
       }
       if (currentActiveUnivKey === 'us_again') {
-        usagainCtrl?.openUsAgainWorld(activeAuthUser);
+        handleOpenUsAgainWorld(activeAuthUser);
         return;
       }
       if (currentActiveUnivKey === 'hot') {
@@ -1627,60 +1753,64 @@ export function initUniversesView({
   }
 
   function openKidultWorld(event) {
-    closeAllUnivModals();
-    closeToYouLocationPanel();
-    closeShadowLocationPanel();
-    const viewSel = document.getElementById('view-selection');
-    const viewLog = document.getElementById('view-login');
-    const viewUniv = document.getElementById('view-private-universe');
-    const viewToYou = document.getElementById('view-toyou-world');
-    const viewShadow = document.getElementById('view-shadow-world');
-    const viewKidult = document.getElementById('view-kidult-world');
+    return enterProtectedUniverse('kidult', () => {
+      closeAllUnivModals();
+      closeToYouLocationPanel();
+      closeShadowLocationPanel();
+      const viewSel = document.getElementById('view-selection');
+      const viewLog = document.getElementById('view-login');
+      const viewUniv = document.getElementById('view-private-universe');
+      const viewToYou = document.getElementById('view-toyou-world');
+      const viewShadow = document.getElementById('view-shadow-world');
+      const viewKidult = document.getElementById('view-kidult-world');
 
-    if (viewSel) {
-      viewSel.classList.remove('active');
-      viewSel.setAttribute('aria-hidden', 'true');
-    }
-    if (viewLog) {
-      viewLog.classList.remove('active');
-      viewLog.setAttribute('aria-hidden', 'true');
-    }
-    if (viewUniv) {
-      viewUniv.classList.remove('active');
-      viewUniv.setAttribute('aria-hidden', 'true');
-    }
-    if (viewToYou) {
-      viewToYou.classList.remove('active');
-      viewToYou.setAttribute('aria-hidden', 'true');
-    }
-    if (viewShadow) {
-      viewShadow.classList.remove('active');
-      viewShadow.setAttribute('aria-hidden', 'true');
-    }
-    if (viewKidult) {
-      viewKidult.classList.add('active');
-      viewKidult.setAttribute('aria-hidden', 'false');
-      viewKidult.scrollTop = 0;
-      viewKidult.scrollLeft = 0;
-    }
+      if (viewSel) {
+        viewSel.classList.remove('active');
+        viewSel.setAttribute('aria-hidden', 'true');
+      }
+      if (viewLog) {
+        viewLog.classList.remove('active');
+        viewLog.setAttribute('aria-hidden', 'true');
+      }
+      if (viewUniv) {
+        viewUniv.classList.remove('active');
+        viewUniv.setAttribute('aria-hidden', 'true');
+      }
+      if (viewToYou) {
+        viewToYou.classList.remove('active');
+        viewToYou.setAttribute('aria-hidden', 'true');
+      }
+      if (viewShadow) {
+        viewShadow.classList.remove('active');
+        viewShadow.setAttribute('aria-hidden', 'true');
+      }
+      if (viewKidult) {
+        viewKidult.classList.add('active');
+        viewKidult.setAttribute('aria-hidden', 'false');
+        viewKidult.scrollTop = 0;
+        viewKidult.scrollLeft = 0;
+      }
 
-    // Load persistent state and decorations from Firestore (Fase 8)
-    loadUniverseState('nyanya', activeAuthUser);
-    restoreKidultMood();
+      // Load persistent state and decorations from Firestore (Fase 8)
+      loadUniverseState('nyanya', activeAuthUser);
+      restoreKidultMood();
 
-    if (onTriggerSparkle) {
-      const x = event ? event.clientX : window.innerWidth / 2;
-      const y = event ? event.clientY : window.innerHeight / 2;
-      onTriggerSparkle(x, y);
-    }
-    if (onShowToast) {
-      const isOwner = (activeUser === 'nyanya');
-      onShowToast(isOwner ? '★ Memasuki Dunia KIDULT — Selamat datang di Universe milikmu! (MY UNIVERSE)' : '✦ Mengunjungi Dunia KIDULT milik Nyanya — Mode Pengunjung (VISIT UNIVERSE) ✦');
-    }
+      if (onTriggerSparkle) {
+        const x = event ? event.clientX : window.innerWidth / 2;
+        const y = event ? event.clientY : window.innerHeight / 2;
+        onTriggerSparkle(x, y);
+      }
+      if (onShowToast) {
+        const isOwner = (activeUser === 'nyanya');
+        onShowToast(isOwner ? '★ Memasuki Dunia KIDULT — Selamat datang di Universe milikmu! (MY UNIVERSE)' : '✦ Mengunjungi Dunia KIDULT milik Nyanya — Mode Pengunjung (VISIT UNIVERSE) ✦');
+      }
+    });
   }
 
   function closeKidultWorld() {
     flushPendingUniverseSave();
+    stopActiveUniverseVisitSession({ reason: 'user_exit', graceful: true }).catch(() => {});
+    getRulesCtrl()?.syncActiveUniverseFloatingUI(null);
     closeKidultLocationPanel();
     if (typeof closeBehindWitch === 'function') {
       closeBehindWitch();
@@ -1823,7 +1953,28 @@ export function initUniversesView({
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       const locKey = btn.getAttribute('data-kidult-loc');
+      if (locKey === 'kotak_pos' && activeKidultLocationKey === 'kotak_pos' && typeof onNavigateKotakPos === 'function') {
+        closeKidultLocationPanel();
+        if (viewKidultWorld) {
+          viewKidultWorld.classList.remove('active');
+          viewKidultWorld.setAttribute('aria-hidden', 'true');
+        }
+        onNavigateKotakPos('kidult');
+        return;
+      }
       selectKidultLocation(locKey, e);
+    });
+    btn.addEventListener('dblclick', (e) => {
+      e.stopPropagation();
+      const locKey = btn.getAttribute('data-kidult-loc');
+      if (locKey === 'kotak_pos' && typeof onNavigateKotakPos === 'function') {
+        closeKidultLocationPanel();
+        if (viewKidultWorld) {
+          viewKidultWorld.classList.remove('active');
+          viewKidultWorld.setAttribute('aria-hidden', 'true');
+        }
+        onNavigateKotakPos('kidult');
+      }
     });
   });
 
@@ -1838,6 +1989,17 @@ export function initUniversesView({
     btnKidultLocAction.addEventListener('click', (e) => {
       const loc = KIDULT_LOCATIONS[activeKidultLocationKey];
       if (!loc) return;
+      const kidultFeatureMap = {
+        greenhouse: 'greenhouse',
+        everdream_house: 'residence',
+        kidult_gazebo: 'gazebo',
+        orbit: 'orbit',
+        star_messages: 'observatory',
+        kotak_pos: 'mailbox',
+        moments: 'moments',
+        toast: 'river'
+      };
+      if (!checkUnivFeatureAllowed('kidult', kidultFeatureMap[loc.actionType] || loc.id)) return;
       if (onTriggerSparkle) {
         onTriggerSparkle(e.clientX || window.innerWidth / 2, e.clientY || window.innerHeight / 2);
       }
@@ -2175,6 +2337,11 @@ export function initUniversesView({
   const eclipseCtrl = typeof initEclipseView === 'function' ? initEclipseView({
     onShowToast,
     onTriggerSparkle,
+    onOpenKotakPos: (initialTab = 'inbox', prefillOptions = null) => {
+      if (typeof onNavigateKotakPos === 'function') {
+        onNavigateKotakPos('shadow', 'lele', initialTab, prefillOptions);
+      }
+    },
     onNavigateBack: () => {
       const viewShadow = document.getElementById('view-shadow-world');
       if (viewShadow) {
@@ -2222,60 +2389,64 @@ export function initUniversesView({
   }) : null;
 
   function openToYouWorld(event) {
-    closeAllUnivModals();
-    closeKidultLocationPanel();
-    closeShadowLocationPanel();
+    return enterProtectedUniverse('to_you', () => {
+      closeAllUnivModals();
+      closeKidultLocationPanel();
+      closeShadowLocationPanel();
 
-    const viewSel = document.getElementById('view-selection');
-    const viewLog = document.getElementById('view-login');
-    const viewUniv = document.getElementById('view-private-universe');
-    const viewKidult = document.getElementById('view-kidult-world');
-    const viewShadow = document.getElementById('view-shadow-world');
-    const viewToYou = document.getElementById('view-toyou-world');
+      const viewSel = document.getElementById('view-selection');
+      const viewLog = document.getElementById('view-login');
+      const viewUniv = document.getElementById('view-private-universe');
+      const viewKidult = document.getElementById('view-kidult-world');
+      const viewShadow = document.getElementById('view-shadow-world');
+      const viewToYou = document.getElementById('view-toyou-world');
 
-    if (viewSel) {
-      viewSel.classList.remove('active');
-      viewSel.setAttribute('aria-hidden', 'true');
-    }
-    if (viewLog) {
-      viewLog.classList.remove('active');
-      viewLog.setAttribute('aria-hidden', 'true');
-    }
-    if (viewUniv) {
-      viewUniv.classList.remove('active');
-      viewUniv.setAttribute('aria-hidden', 'true');
-    }
-    if (viewKidult) {
-      viewKidult.classList.remove('active');
-      viewKidult.setAttribute('aria-hidden', 'true');
-    }
-    if (viewShadow) {
-      viewShadow.classList.remove('active');
-      viewShadow.setAttribute('aria-hidden', 'true');
-    }
-    if (viewToYou) {
-      viewToYou.classList.add('active');
-      viewToYou.setAttribute('aria-hidden', 'false');
-    }
+      if (viewSel) {
+        viewSel.classList.remove('active');
+        viewSel.setAttribute('aria-hidden', 'true');
+      }
+      if (viewLog) {
+        viewLog.classList.remove('active');
+        viewLog.setAttribute('aria-hidden', 'true');
+      }
+      if (viewUniv) {
+        viewUniv.classList.remove('active');
+        viewUniv.setAttribute('aria-hidden', 'true');
+      }
+      if (viewKidult) {
+        viewKidult.classList.remove('active');
+        viewKidult.setAttribute('aria-hidden', 'true');
+      }
+      if (viewShadow) {
+        viewShadow.classList.remove('active');
+        viewShadow.setAttribute('aria-hidden', 'true');
+      }
+      if (viewToYou) {
+        viewToYou.classList.add('active');
+        viewToYou.setAttribute('aria-hidden', 'false');
+      }
 
-    // Load persistent state and decorations from Firestore (Fase 8)
-    loadUniverseState('lala', activeAuthUser);
-    restoreToYouMood();
-    subscribeToYouMailboxUnread(activeAuthUser?.uid);
+      // Load persistent state and decorations from Firestore (Fase 8)
+      loadUniverseState('lala', activeAuthUser);
+      restoreToYouMood();
+      subscribeToYouMailboxUnread(activeAuthUser?.uid);
 
-    if (onTriggerSparkle) {
-      const x = event ? event.clientX : window.innerWidth / 2;
-      const y = event ? event.clientY : window.innerHeight / 2;
-      onTriggerSparkle(x, y);
-    }
-    if (onShowToast) {
-      const isOwner = (activeUser === 'lala');
-      onShowToast(isOwner ? '☼ Memasuki Dunia TO YOU — Selamat datang di Universe milikmu! (MY UNIVERSE)' : '✦ Mengunjungi Dunia TO YOU milik Lala — Mode Pengunjung (VISIT UNIVERSE) ✦');
-    }
+      if (onTriggerSparkle) {
+        const x = event ? event.clientX : window.innerWidth / 2;
+        const y = event ? event.clientY : window.innerHeight / 2;
+        onTriggerSparkle(x, y);
+      }
+      if (onShowToast) {
+        const isOwner = (activeUser === 'lala');
+        onShowToast(isOwner ? '☼ Memasuki Dunia TO YOU — Selamat datang di Universe milikmu! (MY UNIVERSE)' : '✦ Mengunjungi Dunia TO YOU milik Lala — Mode Pengunjung (VISIT UNIVERSE) ✦');
+      }
+    });
   }
 
   function closeToYouWorld() {
     flushPendingUniverseSave();
+    stopActiveUniverseVisitSession({ reason: 'user_exit', graceful: true }).catch(() => {});
+    getRulesCtrl()?.syncActiveUniverseFloatingUI(null);
     closeToYouLocationPanel();
     if (typeof toyouMailboxUnsub === 'function') {
       try { toyouMailboxUnsub(); } catch (_) { }
@@ -2492,6 +2663,16 @@ export function initUniversesView({
     btnToYouLocAction.addEventListener('click', (e) => {
       const loc = TOYOU_LOCATIONS[activeToYouLocationKey];
       if (!loc) return;
+      const toyouFeatureMap = {
+        toyou_gazebo: 'gazebo',
+        fairy_atelier: 'atelier',
+        bloom_cottage: 'residence',
+        orbit: 'orbit',
+        star_messages: 'observatory',
+        kotak_pos: 'mailbox',
+        toast: 'garden'
+      };
+      if (!checkUnivFeatureAllowed('to_you', toyouFeatureMap[loc.actionType] || loc.id)) return;
       if (onTriggerSparkle) {
         onTriggerSparkle(e.clientX || window.innerWidth / 2, e.clientY || window.innerHeight / 2);
       }
@@ -2843,18 +3024,7 @@ export function initUniversesView({
   // SHADOW — LELE'S 2D CRYSTAL MOON SANCTUARY WORLD CONTROLLER
   // ==========================================================
   const viewShadowWorld = document.getElementById('view-shadow-world');
-  const btnShadowBack = document.getElementById('btn-shadow-back');
   const btnShadowBackTop = document.getElementById('btn-shadow-back-top');
-
-  const btnShadowOrbit = document.getElementById('btn-shadow-nav-orbit');
-  if (btnShadowOrbit) {
-    btnShadowOrbit.addEventListener('click', (e) => {
-      if (onTriggerSparkle) onTriggerSparkle(e.clientX, e.clientY);
-      if (typeof onNavigateOrbit === 'function') {
-        onNavigateOrbit('view-shadow-world', 'lele');
-      }
-    });
-  }
   const btnShadowTopReturn = document.getElementById('btn-shadow-top-return');
   const shadowHotspots = document.querySelectorAll('.shadow-hotspot[data-shadow-loc]');
   const shadowLocationPanel = document.getElementById('shadow-location-panel');
@@ -2865,69 +3035,140 @@ export function initUniversesView({
   const shadowLocDesc = document.getElementById('shadow-loc-desc');
   const shadowLocHighlight = document.getElementById('shadow-loc-highlight');
   const btnShadowLocAction = document.getElementById('btn-shadow-loc-action');
-  const shadowLocActionLabel = document.getElementById('shadow-loc-action-label');
+  const shadowLocActionLabel = document.getElementById('btn-shadow-loc-action-label') || document.getElementById('shadow-loc-action-label');
   const btnCloseShadowPanel = document.getElementById('btn-close-shadow-panel');
   const btnShadowPanelDismiss = document.getElementById('btn-shadow-panel-dismiss');
   const shadowChibiActor = document.getElementById('shadow-chibi-actor');
 
   let activeShadowLocationKey = null;
+  let unsubShadowMailboxUnread = null;
 
-  function openShadowWorld(event) {
-    closeAllUnivModals();
-    closeKidultLocationPanel();
-    closeToYouLocationPanel();
-
-    const viewSel = document.getElementById('view-selection');
-    const viewLog = document.getElementById('view-login');
-    const viewUniv = document.getElementById('view-private-universe');
-    const viewKidult = document.getElementById('view-kidult-world');
-    const viewToYou = document.getElementById('view-toyou-world');
-    const viewShadow = document.getElementById('view-shadow-world');
-
-    if (viewSel) {
-      viewSel.classList.remove('active');
-      viewSel.setAttribute('aria-hidden', 'true');
+  function updateShadowMailboxBadge(unreadCount) {
+    const badge = document.getElementById('shadow-mailbox-unread-badge');
+    if (badge) {
+      if (unreadCount > 0) {
+        badge.textContent = unreadCount > 99 ? '99+' : String(unreadCount);
+        badge.style.display = 'inline-flex';
+      } else {
+        badge.style.display = 'none';
+      }
     }
-    if (viewLog) {
-      viewLog.classList.remove('active');
-      viewLog.setAttribute('aria-hidden', 'true');
-    }
-    if (viewUniv) {
-      viewUniv.classList.remove('active');
-      viewUniv.setAttribute('aria-hidden', 'true');
-    }
-    if (viewKidult) {
-      viewKidult.classList.remove('active');
-      viewKidult.setAttribute('aria-hidden', 'true');
-    }
-    if (viewToYou) {
-      viewToYou.classList.remove('active');
-      viewToYou.setAttribute('aria-hidden', 'true');
-    }
-    if (viewShadow) {
-      viewShadow.classList.add('active');
-      viewShadow.setAttribute('aria-hidden', 'false');
-    }
-
-    // Load persistent state and decorations from Firestore (Fase 8)
-    loadUniverseState('lele', activeAuthUser);
-    if (shadowMoodCtrl && typeof shadowMoodCtrl.restoreShadowMood === 'function') {
-      shadowMoodCtrl.restoreShadowMood(activeAuthUser?.uid || LELE_UID);
-    }
-
-    if (onTriggerSparkle) {
-      const x = event ? event.clientX : window.innerWidth / 2;
-      const y = event ? event.clientY : window.innerHeight / 2;
-      onTriggerSparkle(x, y);
-    }
-    if (onShowToast) {
-      const isOwner = (activeUser === 'lele');
-      onShowToast(isOwner ? '☾ Memasuki Dunia SHADOW — Selamat datang di Universe milikmu! (MY UNIVERSE)' : '✦ Mengunjungi Dunia SHADOW milik Lele — Mode Pengunjung (VISIT UNIVERSE) ✦');
+    if (SHADOW_LOCATIONS.kotak_pos) {
+      SHADOW_LOCATIONS.kotak_pos.highlight = unreadCount > 0
+        ? `💌 ${unreadCount} surat belum dibaca menunggumu di Kotak Pos Kristal`
+        : '💌 Kotak Pos Kristal aktif · Kirim dan baca surat sahabat di bawah cahaya bulan';
+      if (activeShadowLocationKey === 'kotak_pos' && shadowLocHighlight) {
+        shadowLocHighlight.textContent = SHADOW_LOCATIONS.kotak_pos.highlight;
+      }
     }
   }
 
+  function syncShadowMailboxBadge() {
+    if (unsubShadowMailboxUnread) {
+      try { unsubShadowMailboxUnread(); } catch (_) {}
+      unsubShadowMailboxUnread = null;
+    }
+
+    const actor = activeAuthUser || auth?.currentUser || null;
+    if (!actor || actor.uid !== LELE_UID) {
+      updateShadowMailboxBadge(0);
+      return;
+    }
+
+    const countUnread = (letters) =>
+      Array.isArray(letters)
+        ? letters.filter(l => l && l.recipientUid === LELE_UID && !l.read && !l.deletedByRecipient).length
+        : 0;
+
+    try {
+      const cached = JSON.parse(localStorage.getItem(`olu_letters_${LELE_UID}`) || '[]');
+      updateShadowMailboxBadge(countUnread(cached));
+    } catch (_) {}
+
+    if (typeof dbSubscribeLetters === 'function') {
+      unsubShadowMailboxUnread = dbSubscribeLetters(
+        actor,
+        (letters) => updateShadowMailboxBadge(countUnread(letters)),
+        () => {
+          if (typeof dbFetchLetters === 'function') {
+            dbFetchLetters(actor)
+              .then(letters => updateShadowMailboxBadge(countUnread(letters)))
+              .catch(() => {});
+          }
+        }
+      );
+    }
+  }
+
+  function openShadowWorld(event) {
+    return enterProtectedUniverse('shadow', () => {
+      closeAllUnivModals();
+      closeKidultLocationPanel();
+      closeToYouLocationPanel();
+
+      const viewSel = document.getElementById('view-selection');
+      const viewLog = document.getElementById('view-login');
+      const viewUniv = document.getElementById('view-private-universe');
+      const viewKidult = document.getElementById('view-kidult-world');
+      const viewToYou = document.getElementById('view-toyou-world');
+      const viewShadow = document.getElementById('view-shadow-world');
+
+      if (viewSel) {
+        viewSel.classList.remove('active');
+        viewSel.setAttribute('aria-hidden', 'true');
+      }
+      if (viewLog) {
+        viewLog.classList.remove('active');
+        viewLog.setAttribute('aria-hidden', 'true');
+      }
+      if (viewUniv) {
+        viewUniv.classList.remove('active');
+        viewUniv.setAttribute('aria-hidden', 'true');
+      }
+      if (viewKidult) {
+        viewKidult.classList.remove('active');
+        viewKidult.setAttribute('aria-hidden', 'true');
+      }
+      if (viewToYou) {
+        viewToYou.classList.remove('active');
+        viewToYou.setAttribute('aria-hidden', 'true');
+      }
+      if (viewShadow) {
+        viewShadow.classList.add('active');
+        viewShadow.setAttribute('aria-hidden', 'false');
+      }
+
+      // Load persistent state and decorations from Firestore (Fase 8)
+      loadUniverseState('lele', activeAuthUser);
+      syncShadowMailboxBadge();
+      if (shadowMoodCtrl && typeof shadowMoodCtrl.restoreShadowMood === 'function') {
+        shadowMoodCtrl.restoreShadowMood(activeAuthUser?.uid || LELE_UID);
+      }
+      if (shadowMoodCtrl && typeof shadowMoodCtrl.syncAudioMutePreference === 'function') {
+        shadowMoodCtrl.syncAudioMutePreference();
+      }
+
+      if (onTriggerSparkle) {
+        const x = event ? event.clientX : window.innerWidth / 2;
+        const y = event ? event.clientY : window.innerHeight / 2;
+        onTriggerSparkle(x, y);
+      }
+      if (onShowToast) {
+        const isOwner = (activeUser === 'lele');
+        onShowToast(isOwner ? '☾ Memasuki Dunia SHADOW — Selamat datang di Universe milikmu! (MY UNIVERSE)' : '✦ Mengunjungi Dunia SHADOW milik Lele — Mode Pengunjung (VISIT UNIVERSE) ✦');
+      }
+    });
+  }
+
   function closeShadowWorld() {
+    shadowMoodCtrl?.pauseShadowMusic?.({ silent: true });
+    if (unsubShadowMailboxUnread) {
+      try { unsubShadowMailboxUnread(); } catch (_) {}
+      unsubShadowMailboxUnread = null;
+    }
     flushPendingUniverseSave();
+    stopActiveUniverseVisitSession({ reason: 'user_exit', graceful: true }).catch(() => {});
+    getRulesCtrl()?.syncActiveUniverseFloatingUI(null);
     closeShadowLocationPanel();
     if (typeof closeBehindShadow === 'function') {
       closeBehindShadow();
@@ -3021,6 +3262,36 @@ export function initUniversesView({
     }
   }
 
+  const openShadowKotakPos = (e = null) => {
+    if (!checkUnivFeatureAllowed('shadow', 'mailbox')) return;
+    if (shadowKingdomFx) {
+      shadowKingdomFx.triggerClickBurst(e?.clientX || window.innerWidth / 2, e?.clientY || window.innerHeight / 2);
+    }
+    if (onTriggerSparkle) {
+      onTriggerSparkle(e?.clientX || window.innerWidth / 2, e?.clientY || window.innerHeight / 2);
+    }
+    shadowMoodCtrl?.pauseShadowMusic?.({ silent: true });
+    closeShadowLocationPanel();
+    const veil = document.getElementById('shadow-transition-veil');
+    if (veil) veil.classList.remove('is-entering');
+    if (viewShadowWorld) {
+      viewShadowWorld.classList.remove('active');
+      viewShadowWorld.setAttribute('aria-hidden', 'true');
+    }
+    const targetChar = activeCharacterKey || activeUser || 'lele';
+    if (typeof onNavigateKotakPos === 'function') {
+      onNavigateKotakPos('shadow');
+    } else if (typeof window.kotakPosController?.openKotakPos === 'function') {
+      window.kotakPosController.openKotakPos('shadow', targetChar, 'inbox');
+    } else if (typeof window.ensureKotakPosController === 'function') {
+      window.ensureKotakPosController().then((ctrl) => {
+        if (ctrl && typeof ctrl.openKotakPos === 'function') {
+          ctrl.openKotakPos('shadow', targetChar, 'inbox');
+        }
+      });
+    }
+  };
+
   shadowHotspots.forEach(btn => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -3052,7 +3323,18 @@ export function initUniversesView({
         }
         return;
       }
+      if (locKey === 'kotak_pos') {
+        openShadowKotakPos(e);
+        return;
+      }
       selectShadowLocation(locKey, e);
+    });
+    btn.addEventListener('dblclick', (e) => {
+      e.stopPropagation();
+      const locKey = btn.getAttribute('data-shadow-loc');
+      if (locKey === 'kotak_pos') {
+        openShadowKotakPos(e);
+      }
     });
   });
 
@@ -3066,6 +3348,7 @@ export function initUniversesView({
   }
 
   const runShadowLocationNav = (navigateFn) => {
+    shadowMoodCtrl?.pauseShadowMusic?.({ silent: true });
     closeShadowLocationPanel();
     const doNavigate = () => {
       if (viewShadowWorld) {
@@ -3085,6 +3368,18 @@ export function initUniversesView({
     btnShadowLocAction.addEventListener('click', (e) => {
       const loc = SHADOW_LOCATIONS[activeShadowLocationKey];
       if (!loc) return;
+      const shadowFeatureMap = {
+        eclipse_sanctuary: 'residence',
+        shadow_crystal_tower: 'residence',
+        orbit: 'orbit',
+        star_messages: 'observatory',
+        kotak_pos: 'mailbox',
+        shadow_gazebo: 'gazebo',
+        shadow_garden: 'garden',
+        shadow_art_gallery: 'art_gallery',
+        toast: 'pond_river'
+      };
+      if (!checkUnivFeatureAllowed('shadow', shadowFeatureMap[loc.actionType] || loc.id)) return;
       if (shadowKingdomFx) {
         shadowKingdomFx.triggerClickBurst(e.clientX || window.innerWidth / 2, e.clientY || window.innerHeight / 2);
       }
@@ -3108,8 +3403,8 @@ export function initUniversesView({
         runShadowLocationNav(() => onNavigateOrbit('view-shadow-world'));
       } else if (loc.actionType === 'star_messages' && typeof onNavigateStarMessages === 'function') {
         runShadowLocationNav(() => onNavigateStarMessages('shadow'));
-      } else if (loc.actionType === 'kotak_pos' && typeof onNavigateKotakPos === 'function') {
-        runShadowLocationNav(() => onNavigateKotakPos('shadow'));
+      } else if (loc.actionType === 'kotak_pos') {
+        openShadowKotakPos(e);
       } else if (loc.actionType === 'shadow_gazebo' && typeof onNavigateShadowGazebo === 'function') {
         runShadowLocationNav(() => onNavigateShadowGazebo());
       } else if (loc.actionType === 'shadow_garden' && typeof onNavigateShadowGarden === 'function') {
@@ -3141,18 +3436,41 @@ export function initUniversesView({
     });
   }
 
-  if (btnShadowBack) {
-    btnShadowBack.addEventListener('click', closeShadowWorld);
-  }
   if (btnShadowBackTop) {
     btnShadowBackTop.addEventListener('click', closeShadowWorld);
   }
   if (btnShadowTopReturn) {
     btnShadowTopReturn.addEventListener('click', closeShadowWorld);
   }
+
+  // Mobile touch tooltip helper for icon-only SHADOW shortcuts (non-permanent, auto-hides)
+  const shadowTooltipTimers = new WeakMap();
+  const flashShadowIconTooltip = (el) => {
+    if (!el) return;
+    el.classList.add('is-tooltip-visible');
+    const prev = shadowTooltipTimers.get(el);
+    if (prev) clearTimeout(prev);
+    shadowTooltipTimers.set(el, setTimeout(() => {
+      el.classList.remove('is-tooltip-visible');
+    }, 1800));
+  };
+
+  if (viewShadowWorld) {
+    viewShadowWorld.addEventListener('pointerdown', (e) => {
+      if (e.pointerType && e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
+      const iconTarget = e.target?.closest?.('.shadow-hotspot, .shadow-icon-nav-btn');
+      if (iconTarget) flashShadowIconTooltip(iconTarget);
+    }, { passive: true });
+  }
+  document.addEventListener('pointerdown', (e) => {
+    if (e.pointerType && e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
+    const ownerIcon = e.target?.closest?.('#btn-owner-my-universe-rules[data-universe="shadow"]');
+    if (ownerIcon) flashShadowIconTooltip(ownerIcon);
+  }, { passive: true });
   const btnShadowStory = document.getElementById('btn-shadow-story');
   if (btnShadowStory) {
     btnShadowStory.addEventListener('click', () => {
+      shadowMoodCtrl?.pauseShadowMusic?.({ silent: true });
       if (typeof onNavigateStoryWorkspace === 'function') {
         if (viewShadowWorld) viewShadowWorld.classList.remove('active');
         onNavigateStoryWorkspace('view-shadow-world', 'my-works');
@@ -3163,6 +3481,7 @@ export function initUniversesView({
   const btnShadowPhotobooth = document.getElementById('btn-shadow-photobooth');
   if (btnShadowPhotobooth) {
     btnShadowPhotobooth.addEventListener('click', () => {
+      shadowMoodCtrl?.pauseShadowMusic?.({ silent: true });
       if (typeof onNavigatePhotobooth === 'function') {
         if (viewShadowWorld) viewShadowWorld.classList.remove('active');
         onNavigatePhotobooth('view-shadow-world', 'lele');
@@ -3965,8 +4284,23 @@ export function initUniversesView({
     updateUserProfile,
     syncUniverseStateActiveCharacter: (charKey, authUser) => {
       updateUserProfile(charKey, authUser);
+      if (!authUser || charKey !== 'lele') {
+        if (unsubShadowMailboxUnread) {
+          try { unsubShadowMailboxUnread(); } catch (_) {}
+          unsubShadowMailboxUnread = null;
+        }
+        updateShadowMailboxBadge(0);
+      }
     },
-    cleanupUniverseStateOnLogout,
+    cleanupUniverseStateOnLogout: () => {
+      shadowMoodCtrl?.pauseShadowMusic?.({ silent: true });
+      if (unsubShadowMailboxUnread) {
+        try { unsubShadowMailboxUnread(); } catch (_) {}
+        unsubShadowMailboxUnread = null;
+      }
+      updateShadowMailboxBadge(0);
+      cleanupUniverseStateOnLogout();
+    },
     openUniverseDetail,
     openKidultWorld,
     closeKidultWorld,
@@ -3978,25 +4312,25 @@ export function initUniversesView({
     openEverdreamHouse: (room = 'exterior') => (kidultHouseCtrl?.openKidultHouse ? kidultHouseCtrl.openKidultHouse(activeCharacterKey || activeUser || 'nyanya', room === 'exterior' ? 'living' : room) : everdreamHouseCtrl?.openEverdreamHouse(room)),
     closeEverdreamHouse: () => (kidultHouseCtrl?.closeKidultHouse ? kidultHouseCtrl.closeKidultHouse() : everdreamHouseCtrl?.closeEverdreamHouse()),
     kidultHouseController: kidultHouseCtrl || everdreamHouseCtrl,
-    openKidultHouse: (char = null, room = 'living') => (kidultHouseCtrl?.openKidultHouse ? kidultHouseCtrl.openKidultHouse(char || activeCharacterKey || activeUser || 'nyanya', room) : everdreamHouseCtrl?.openEverdreamHouse(room)),
+    openKidultHouse: (char = null, room = 'living') => (checkUnivFeatureAllowed('kidult', 'residence') ? (kidultHouseCtrl?.openKidultHouse ? kidultHouseCtrl.openKidultHouse(char || activeCharacterKey || activeUser || 'nyanya', room) : everdreamHouseCtrl?.openEverdreamHouse(room)) : false),
     closeKidultHouse: () => (kidultHouseCtrl?.closeKidultHouse ? kidultHouseCtrl.closeKidultHouse() : everdreamHouseCtrl?.closeEverdreamHouse()),
     greenhouseController: greenhouseCtrl,
-    openGreenhouse: (char = null) => greenhouseCtrl?.openGreenhouse(char || activeCharacterKey || activeUser || 'nyanya'),
+    openGreenhouse: (char = null) => (checkUnivFeatureAllowed('kidult', 'greenhouse') ? greenhouseCtrl?.openGreenhouse(char || activeCharacterKey || activeUser || 'nyanya') : false),
     closeGreenhouse: () => greenhouseCtrl?.closeGreenhouse(),
     kidultGazeboController: kidultGazeboCtrl,
-    openKidultGazebo: (char = null) => kidultGazeboCtrl?.openKidultGazebo(char || activeCharacterKey || activeUser || 'nyanya'),
+    openKidultGazebo: (char = null) => (checkUnivFeatureAllowed('kidult', 'gazebo') ? kidultGazeboCtrl?.openKidultGazebo(char || activeCharacterKey || activeUser || 'nyanya') : false),
     closeKidultGazebo: () => kidultGazeboCtrl?.closeKidultGazebo(),
     openToYouWorld,
     closeToYouWorld,
     selectToYouLocation,
     bloomCottageController: bloomCottageCtrl,
-    openBloomCottage: (char = null, room = 'living') => bloomCottageCtrl?.openBloomCottage(char || activeCharacterKey || activeUser || 'lala', room),
+    openBloomCottage: (char = null, room = 'living') => (checkUnivFeatureAllowed('to_you', 'residence') ? bloomCottageCtrl?.openBloomCottage(char || activeCharacterKey || activeUser || 'lala', room) : false),
     closeBloomCottage: () => bloomCottageCtrl?.closeBloomCottage(),
     fairyAtelierController: fairyAtelierCtrl,
-    openFairyAtelier: (char = null) => fairyAtelierCtrl?.openFairyAtelier(char || activeCharacterKey || activeUser || 'lala'),
+    openFairyAtelier: (char = null) => (checkUnivFeatureAllowed('to_you', 'atelier') ? fairyAtelierCtrl?.openFairyAtelier(char || activeCharacterKey || activeUser || 'lala') : false),
     closeFairyAtelier: () => fairyAtelierCtrl?.closeFairyAtelier(),
     toyouGazeboController: toyouGazeboCtrl,
-    openToyouGazebo: (char = null) => toyouGazeboCtrl?.openToyouGazebo(char || activeCharacterKey || activeUser || 'lala'),
+    openToyouGazebo: (char = null) => (checkUnivFeatureAllowed('to_you', 'gazebo') ? toyouGazeboCtrl?.openToyouGazebo(char || activeCharacterKey || activeUser || 'lala') : false),
     closeToyouGazebo: () => toyouGazeboCtrl?.closeToyouGazebo(),
     toyouBehindController: toyouBehindCtrl,
     openBehindFairy: () => toyouBehindCtrl?.openBehindFairy(),
@@ -4030,54 +4364,54 @@ export function initUniversesView({
     restorePinwheelMood: (uid) => pinwheelCtrl?.restorePinwheelMood?.(uid),
     togglePinwheelMoodPicker: (force) => pinwheelCtrl?.togglePinwheelMoodPicker?.(force),
     getCurrentPinwheelMood: () => pinwheelCtrl?.getCurrentPinwheelMood?.(),
-    openPinwheelPhotography: (uid, tab) => pinwheelCtrl?.openPhotography(uid, tab),
-    openPinwheelVisionStudio: (uid, tab) => pinwheelCtrl?.openVisionStudio(uid, tab),
+    openPinwheelPhotography: (uid, tab) => (checkUnivFeatureAllowed('pinwheel', 'studio') ? pinwheelCtrl?.openPhotography(uid, tab) : false),
+    openPinwheelVisionStudio: (uid, tab) => (checkUnivFeatureAllowed('pinwheel', 'studio') ? pinwheelCtrl?.openVisionStudio(uid, tab) : false),
     pinwheelController: pinwheelCtrl,
     openBehindPinwheel: () => pinwheelCtrl?.openBehindPinwheel(),
     closeBehindPinwheel: () => pinwheelCtrl?.closeBehindPinwheel(),
     pinwheelBehindController: pinwheelCtrl?.pinwheelBehindController,
-    openPinwheelHaven: (user = activeAuthUser, room = 'living') => pinwheelHavenCtrl?.openPinwheelHaven(user, room),
+    openPinwheelHaven: (user = activeAuthUser, room = 'living') => (checkUnivFeatureAllowed('pinwheel', 'residence') ? pinwheelHavenCtrl?.openPinwheelHaven(user, room) : false),
     closePinwheelHaven: () => pinwheelHavenCtrl?.closePinwheelHaven(),
     pinwheelHavenController: pinwheelHavenCtrl,
-    openYawnWorld: (user = activeAuthUser) => yawnCtrl?.openYawnWorld(user),
+    openYawnWorld: (user = activeAuthUser) => handleOpenYawnWorld(user),
     closeYawnWorld: () => yawnCtrl?.closeYawnWorld(),
     yawnController: yawnCtrl,
-    openYawnGazebo: (user = activeAuthUser) => yawnGazeboCtrl?.openYawnGazebo(user),
+    openYawnGazebo: (user = activeAuthUser) => (checkUnivFeatureAllowed('yawn', 'gazebo') ? yawnGazeboCtrl?.openYawnGazebo(user) : false),
     closeYawnGazebo: () => yawnGazeboCtrl?.closeYawnGazebo(),
     yawnGazeboController: yawnGazeboCtrl,
-    openYawnCinema: (user = activeAuthUser) => yawnCinemaCtrl?.openYawnCinema(user),
+    openYawnCinema: (user = activeAuthUser) => (checkUnivFeatureAllowed('yawn', 'cinema') ? yawnCinemaCtrl?.openYawnCinema(user) : false),
     closeYawnCinema: () => yawnCinemaCtrl?.closeYawnCinema(),
     yawnCinemaController: yawnCinemaCtrl,
-    openAzurePalace: (user = activeAuthUser) => azurePalaceCtrl?.openAzurePalace(user),
+    openAzurePalace: (user = activeAuthUser) => (checkUnivFeatureAllowed('yawn', 'residence') ? azurePalaceCtrl?.openAzurePalace(user) : false),
     closeAzurePalace: () => azurePalaceCtrl?.closeAzurePalace(),
     azurePalaceController: azurePalaceCtrl,
-    openAshWorld: (user = activeAuthUser) => ashCtrl?.openAshWorld(user),
+    openAshWorld: (user = activeAuthUser) => handleOpenAshWorld(user),
     closeAshWorld: () => ashCtrl?.closeAshWorld(),
     ashController: ashCtrl,
     openBehindAsh: () => ashCtrl?.openBehindAsh(),
     closeBehindAsh: () => ashCtrl?.closeBehindAsh(),
     ashBehindController: ashCtrl?.ashBehindController,
-    openDragonDen: (user = activeAuthUser, room = 'hall') => dragonDenCtrl?.openDragonDen(user, room),
+    openDragonDen: (user = activeAuthUser, room = 'hall') => (checkUnivFeatureAllowed('ash', 'residence') ? dragonDenCtrl?.openDragonDen(user, room) : false),
     closeDragonDen: () => dragonDenCtrl?.closeDragonDen(),
     dragonDenController: dragonDenCtrl,
-    openUsAgainWorld: (user = activeAuthUser) => usagainCtrl?.openUsAgainWorld(user),
+    openUsAgainWorld: (user = activeAuthUser) => handleOpenUsAgainWorld(user),
     closeUsAgainWorld: () => usagainCtrl?.closeUsAgainWorld(),
     usagainController: usagainCtrl,
     openBehindLotus: () => usagainCtrl?.openBehindLotus(),
     closeBehindLotus: () => usagainCtrl?.closeBehindLotus(),
-    openSilentLotusHouse: (user = activeAuthUser, room = 'living') => silentLotusCtrl?.openSilentLotusHouse(user, room),
+    openSilentLotusHouse: (user = activeAuthUser, room = 'living') => (checkUnivFeatureAllowed('us_again', 'residence') ? silentLotusCtrl?.openSilentLotusHouse(user, room) : false),
     closeSilentLotusHouse: () => silentLotusCtrl?.closeSilentLotusHouse(),
     silentLotusController: silentLotusCtrl,
-    openUsAgainGazebo: (user = activeAuthUser) => usagainGazeboCtrl?.openUsAgainGazebo(user),
+    openUsAgainGazebo: (user = activeAuthUser) => (checkUnivFeatureAllowed('us_again', 'gazebo') ? usagainGazeboCtrl?.openUsAgainGazebo(user) : false),
     closeUsAgainGazebo: () => usagainGazeboCtrl?.closeUsAgainGazebo(),
     usagainGazeboController: usagainGazeboCtrl,
     openHotWorld: (user = activeAuthUser) => handleOpenHotWorld(user),
     closeHotWorld: () => hotCtrl?.closeHotWorld(),
     hotController: hotCtrl,
-    openHotGazebo: (user = activeAuthUser, previewMode = false) => hotGazeboCtrl?.openHotGazebo(user, previewMode),
+    openHotGazebo: (user = activeAuthUser, previewMode = false) => (checkUnivFeatureAllowed('hot', 'gazebo') ? hotGazeboCtrl?.openHotGazebo(user, previewMode) : false),
     closeHotGazebo: () => hotGazeboCtrl?.closeHotGazebo(),
     hotGazeboController: hotGazeboCtrl,
-    openMoonpetalManor: (user, room) => moonpetalManorCtrl?.openMoonpetalManor(user || activeAuthUser, room),
+    openMoonpetalManor: (user, room) => (checkUnivFeatureAllowed('hot', 'residence') ? moonpetalManorCtrl?.openMoonpetalManor(user || activeAuthUser, room) : false),
     closeMoonpetalManor: () => moonpetalManorCtrl?.closeMoonpetalManor(),
     moonpetalManorController: moonpetalManorCtrl,
     applyKidultMood,
@@ -4093,6 +4427,7 @@ export function initUniversesView({
     toggleYawnMoodPicker: (force) => yawnCtrl?.toggleYawnMoodPicker(force),
     openYawnMoodHistory: () => yawnCtrl?.openYawnMoodHistory(),
     shadowMoodController: shadowMoodCtrl,
+    pauseShadowMusic: (opts) => shadowMoodCtrl?.pauseShadowMusic?.(opts),
     applyShadowMood: (mood, save, user) => shadowMoodCtrl?.applyShadowMood(mood, save, user),
     getCurrentShadowMood: () => shadowMoodCtrl?.getCurrentShadowMood(),
     applyShadowDuality: (side, save, user) => shadowMoodCtrl?.applyShadowDuality(side, save, user),

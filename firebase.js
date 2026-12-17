@@ -3062,6 +3062,26 @@ export async function dbSendMessage({
 /**
  * Fetches message history for a conversation.
  */
+function buildAuthorizedConversationMessagesQuery(conversationId, verifiedChar) {
+  const participants = CONVERSATION_PARTICIPANTS[conversationId];
+  const isMember = Array.isArray(participants) && (
+    participants.includes(verifiedChar) ||
+    (verifiedChar === 'abil' && participants.includes('syma')) ||
+    (verifiedChar === 'syma' && participants.includes('abil'))
+  );
+  if (!isMember) {
+    throw new Error(`Akses ditolak: Anda bukan partisipan dalam percakapan ${conversationId}.`);
+  }
+  const colRef = collection(db, MESSAGES_COLLECTION);
+  if (conversationId === 'all_friends') {
+    return query(colRef, where('conversationId', '==', 'all_friends'));
+  }
+  const participantToken = (verifiedChar === 'abil' && participants.includes('syma'))
+    ? 'syma'
+    : verifiedChar;
+  return query(colRef, where('participants', 'array-contains', participantToken));
+}
+
 export async function dbFetchMessages(conversationId, authUser) {
   if (!authUser || !authUser.uid) {
     throw new Error('Akses ditolak: User belum terautentikasi.');
@@ -3084,24 +3104,19 @@ export async function dbFetchMessages(conversationId, authUser) {
     throw new Error('Akun belum terverifikasi sebagai karakter sah Our Little Universe.');
   }
 
-  const participants = CONVERSATION_PARTICIPANTS[conversationId];
-  if (!participants || !participants.includes(verifiedChar)) {
-    throw new Error(`Akses ditolak: Anda bukan partisipan dalam percakapan ${conversationId}.`);
-  }
-
   if (!db) {
     throw new Error('Firestore belum terinisialisasi.');
   }
 
-  const q = query(
-    collection(db, MESSAGES_COLLECTION),
-    where('conversationId', '==', conversationId)
-  );
+  const q = buildAuthorizedConversationMessagesQuery(conversationId, verifiedChar);
 
   const snapshot = await getDocs(q);
   const messages = [];
   snapshot.forEach((d) => {
-    messages.push(d.data());
+    const data = d.data();
+    if (data && data.conversationId === conversationId) {
+      messages.push(data);
+    }
   });
 
   messages.sort((a, b) => {
@@ -3139,26 +3154,21 @@ export function dbSubscribeMessages(conversationId, authUser, onUpdate, onError)
     throw new Error('Akun belum terverifikasi sebagai karakter sah Our Little Universe.');
   }
 
-  const participants = CONVERSATION_PARTICIPANTS[conversationId];
-  if (!participants || !participants.includes(verifiedChar)) {
-    throw new Error(`Akses ditolak: Anda bukan partisipan dalam percakapan ${conversationId}.`);
-  }
-
   if (!db) {
     throw new Error('Firestore belum terinisialisasi.');
   }
 
-  const q = query(
-    collection(db, MESSAGES_COLLECTION),
-    where('conversationId', '==', conversationId)
-  );
+  const q = buildAuthorizedConversationMessagesQuery(conversationId, verifiedChar);
 
   return onSnapshot(
     q,
     (snapshot) => {
       const messages = [];
       snapshot.forEach((d) => {
-        messages.push(d.data());
+        const data = d.data();
+        if (data && data.conversationId === conversationId) {
+          messages.push(data);
+        }
       });
       messages.sort((a, b) => {
         const tA = (a.createdAt && typeof a.createdAt.toMillis === 'function')
@@ -3345,13 +3355,12 @@ export async function dbMarkConversationMessagesRead(conversationId, authUser) {
   if (!verifiedChar) return;
 
   try {
-    const colRef = collection(db, MESSAGES_COLLECTION);
-    const q = query(colRef, where('conversationId', '==', conversationId));
+    const q = buildAuthorizedConversationMessagesQuery(conversationId, verifiedChar);
     const snap = await getDocs(q);
     const updates = [];
     snap.forEach((d) => {
       const data = d.data();
-      if (data && data.senderCharacter !== verifiedChar && (!data.readBy || !data.readBy[verifiedChar])) {
+      if (data && data.conversationId === conversationId && data.senderCharacter !== verifiedChar && (!data.readBy || !data.readBy[verifiedChar])) {
         updates.push(updateDoc(d.ref, { [`readBy.${verifiedChar}`]: true }));
       }
     });

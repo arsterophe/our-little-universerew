@@ -77,6 +77,7 @@
   pointer-events: none;
 }
 
+
 @keyframes moonPulse {
   0% {
     filter: drop-shadow(0 0 20px rgba(254, 240, 138, 0.5)) drop-shadow(0 0 40px rgba(192, 132, 252, 0.3));
@@ -2705,7 +2706,7 @@ body:has(.view-kidult-world.active) {
   max-height: calc(100dvh - 4.5rem);
   overflow-y: auto;
   overscroll-behavior: contain;
-  z-index: 30;
+  z-index: 48;
   padding: 1.25rem 1.35rem;
   border-radius: 22px;
   background: linear-gradient(145deg, rgba(36, 23, 68, 0.94) 0%, rgba(58, 36, 98, 0.92) 100%);
@@ -2718,7 +2719,7 @@ body:has(.view-kidult-world.active) {
   pointer-events: none;
   visibility: hidden;
   transform: translateY(18px) scale(0.96);
-  transition: opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1), transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.3s;
+  transition: opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1), transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .kidult-location-panel::-webkit-scrollbar {
@@ -2735,9 +2736,9 @@ body:has(.view-kidult-world.active) {
 }
 
 .kidult-location-panel.open {
-  opacity: 1;
-  pointer-events: auto;
-  visibility: visible;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+  visibility: visible !important;
   transform: translateY(0) scale(1);
 }
 
@@ -2849,7 +2850,7 @@ body:has(.view-kidult-world.active) {
   font-size: 0.78rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.22s ease;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
 }
 
 .kidult-panel-btn.primary {
@@ -2941,7 +2942,7 @@ body:has(.view-kidult-world.active) {
   position: absolute;
   inset: 0;
   background: radial-gradient(circle at 50% 50%, transparent 60%, rgba(20, 52, 46, 0.16) 100%),
-              linear-gradient(180deg, rgba(20, 50, 44, 0.15) 0%, transparent 22%, transparent 82%, rgba(20, 50, 44, 0.18) 100%);
+    linear-gradient(180deg, rgba(20, 50, 44, 0.15) 0%, transparent 22%, transparent 82%, rgba(20, 50, 44, 0.18) 100%);
   pointer-events: none;
   z-index: 6;
 }
@@ -4210,8 +4211,15 @@ body:has(.view-kidult-world.active) {
 }
 
 @keyframes pulseToYouBadge {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.15); }
+
+  0%,
+  100% {
+    transform: scale(1);
+  }
+
+  50% {
+    transform: scale(1.15);
+  }
 }
 
 .hotspot-toyou-kotakpos.has-unread .toyou-loc-pill {
@@ -4221,8 +4229,15 @@ body:has(.view-kidult-world.active) {
 }
 
 @keyframes pulseToYouUnreadHotspot {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-3px); }
+
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-3px);
+  }
 }
 
 /* Interactive Chibi Lala on the Garden Path with Subtle Idle & Wing Animation */
@@ -4561,7 +4576,7 @@ body:has(.view-kidult-world.active) {
   bottom: 20px;
   width: 350px;
   max-width: calc(100% - 2rem);
-  z-index: 30;
+  z-index: 48;
   padding: 1.05rem 1.15rem;
   border-radius: 20px;
   background: linear-gradient(145deg, rgba(46, 78, 70, 0.96) 0%, rgba(68, 106, 94, 0.94) 100%);
@@ -4570,16 +4585,18 @@ body:has(.view-kidult-world.active) {
   border: 1.5px solid rgba(254, 240, 138, 0.7);
   box-shadow: 0 16px 40px rgba(14, 34, 28, 0.6), 0 0 24px rgba(254, 240, 138, 0.28);
   color: #ffffff;
+  display: none;
   opacity: 0;
   pointer-events: none;
-  transform: translateY(14px) scale(0.96);
-  transition: opacity 0.28s cubic-bezier(0.16, 1, 0.3, 1), transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  visibility: hidden;
 }
 
 .toyou-location-panel.open {
-  opacity: 1;
-  pointer-events: auto;
-  transform: translateY(0) scale(1);
+  display: block !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+  visibility: visible !important;
+  transform: none !important;
 }
 
 .toyou-panel-header {
@@ -4690,7 +4707,7 @@ body:has(.view-kidult-world.active) {
   font-size: 0.76rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.22s ease;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
 }
 
 .toyou-panel-btn.primary {
@@ -6120,9 +6137,9 @@ body:has(.view-kidult-world.active) {
 .shadow-location-panel {
   position: absolute;
   left: 2.2%;
-  bottom: 9.5%;
+  bottom: 176px;
   width: min(370px, calc(100vw - 2.5rem));
-  z-index: 30;
+  z-index: 48;
   padding: 1.05rem 1.15rem;
   border-radius: 20px;
   background: linear-gradient(145deg, rgba(23, 21, 58, 0.96) 0%, rgba(46, 36, 96, 0.95) 100%);
@@ -6131,16 +6148,18 @@ body:has(.view-kidult-world.active) {
   border: 1.5px solid rgba(216, 180, 254, 0.75);
   box-shadow: 0 18px 44px rgba(8, 10, 28, 0.78), 0 0 26px rgba(167, 139, 250, 0.35);
   color: #f8fafc;
+  display: none;
   opacity: 0;
   pointer-events: none;
-  transform: translateY(14px) scale(0.96);
-  transition: opacity 0.28s cubic-bezier(0.16, 1, 0.3, 1), transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  visibility: hidden;
 }
 
 .shadow-location-panel.open {
-  opacity: 1;
-  pointer-events: auto;
-  transform: translateY(0) scale(1);
+  display: block !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+  visibility: visible !important;
+  transform: none !important;
 }
 
 .shadow-panel-header {
@@ -6251,7 +6270,7 @@ body:has(.view-kidult-world.active) {
   font-size: 0.76rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.22s ease;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
 }
 
 .shadow-panel-btn.primary {

@@ -68,9 +68,12 @@ async function runTests() {
   assert(htmlContent.includes('id="gazebo-card-journal"'), 'index.html contains Jurnal Malam activity card');
   assert(htmlContent.includes('id="gazebo-card-quiet"'), 'index.html contains Quiet Moment activity card');
 
-  // Quote & Table indicator
-  assert(htmlContent.includes('Gazebo ini adalah tempat kecil untuk bermimpi'), 'index.html contains Lele serenity quote badge');
-  assert(htmlContent.includes('id="gazebo-table-tea-indicator"'), 'index.html contains foreground table tea indicator');
+  // Bottom-Left Action Dock (Quote removed, icon-only shortcuts retained)
+  assert(!htmlContent.includes('gazebo-serenity-badge'), 'index.html removed bottom-left serenity quote badge');
+  assert(!htmlContent.includes('Gazebo ini adalah tempat kecil untuk bermimpi'), 'index.html removed bottom-left quote text & attribution');
+  assert(htmlContent.includes('id="sgazebo-quick-actions"'), 'index.html contains bottom-left sgazebo-quick-actions dock');
+  assert(htmlContent.includes('id="gazebo-table-tea-indicator"'), 'index.html contains Tea Time bottom-left circular shortcut');
+  assert(htmlContent.includes('id="btn-gazebo-songs-we-share"'), 'index.html contains Songs We Share bottom-left circular shortcut');
 
   // Modal dialog
   assert(htmlContent.includes('id="gazebo-modal-backdrop"'), 'index.html contains activity modal container');

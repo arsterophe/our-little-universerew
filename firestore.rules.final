@@ -32,6 +32,10 @@ rules_version = '2';
 // 13. artworks/{artworkId} (Universal Art Gallery & Artworks Metadata)
 // 14. artwork_notes/{artworkId} (Universal Art Gallery Private Artist Notes & Stories)
 // 15. orbit_notifications/{notifId} (Calendar & Meeting Notifications across the Universe)
+// 16. author_workshops/{workshopId} & birthday_gifts/{giftId} (Secret Birthday Project)
+// 17. universe_access_configs/{universeId} (My Universe, My Rules - Universe Access Configuration)
+// 18. universe_access_grants/{grantId} (My Universe, My Rules - Visitor Access Grants & Requests)
+// 19. universe_visit_logs/{visitId} (My Universe, My Rules - Visitor History & Active Sessions)
 // ===============================================================
 
 service cloud.firestore {
@@ -155,6 +159,52 @@ service cloud.firestore {
              (charKey == 'ela' && (univName == 'US AGAIN' || univName == 'usagain' || univName == 'us_again')) ||
              (charKey == 'ruben' && (univName == 'ASH' || univName == 'ash')) ||
              (charKey == 'royan' && (univName == 'HOT' || univName == 'hot'));
+    }
+
+    // Canonical Universe ID validation (8 universes)
+    function isValidUniverseId(u) {
+      return u is string &&
+             u in ['kidult', 'to_you', 'shadow', 'pinwheel', 'yawn', 'us_again', 'ash', 'hot'];
+    }
+
+    // Verifies UID matches that exact universeId owner AND isAuthenticated()
+    function isUniverseOwner(universeId, uid) {
+      return isAuthenticated() &&
+             (
+               (universeId == 'kidult' && uid == '1uwba7MrGVU3xHu57VVLvztskrg2') ||
+               (universeId == 'to_you' && uid == 'EqByKA8FXoTEt0OmIsSDPfnxMDB3') ||
+               (universeId == 'shadow' && uid == '1ArxphLQpAOoOIvH9BKYw0ebD1e2') ||
+               (universeId == 'pinwheel' && uid == 'Euc0JLt3kWMveUEIjBwXHfOfvQD3') ||
+               (universeId == 'yawn' && uid == 'MT14ZHATNqe90frAeQ74QFk4iXs2') ||
+               (universeId == 'us_again' && uid == 'plxSNowjCkOMfUQMAwnZzQPR9Xr1') ||
+               (universeId == 'ash' && uid == '9PMychPZ4rZ4PBCtZB9GiASttc52') ||
+               (universeId == 'hot' && uid == 'swBN9XodDWRuHE5YbYmeoytrcAx2')
+             );
+    }
+
+    // Verifies deterministic grantId path belongs to uid as either the visitor or the universe owner
+    function isOwnGrantPath(grantId, uid) {
+      return (
+        grantId in [
+          'kidult__' + uid,
+          'to_you__' + uid,
+          'shadow__' + uid,
+          'pinwheel__' + uid,
+          'yawn__' + uid,
+          'us_again__' + uid,
+          'ash__' + uid,
+          'hot__' + uid
+        ]
+      ) || (
+        (isUniverseOwner('kidult', uid) && grantId.matches('^kidult__.+$')) ||
+        (isUniverseOwner('to_you', uid) && grantId.matches('^to_you__.+$')) ||
+        (isUniverseOwner('shadow', uid) && grantId.matches('^shadow__.+$')) ||
+        (isUniverseOwner('pinwheel', uid) && grantId.matches('^pinwheel__.+$')) ||
+        (isUniverseOwner('yawn', uid) && grantId.matches('^yawn__.+$')) ||
+        (isUniverseOwner('us_again', uid) && grantId.matches('^us_again__.+$')) ||
+        (isUniverseOwner('ash', uid) && grantId.matches('^ash__.+$')) ||
+        (isUniverseOwner('hot', uid) && grantId.matches('^hot__.+$'))
+      );
     }
 
     // ===============================================================
@@ -487,6 +537,20 @@ service cloud.firestore {
              );
     }
 
+    // Lightweight list-query-safe participant check (avoids expanding isCharacterUser() 9x in static query evaluation)
+    function isListParticipant(participants) {
+      return (request.auth.uid in participants) ||
+             ('nyanya' in participants && (request.auth.uid == '1uwba7MrGVU3xHu57VVLvztskrg2' || (('email' in request.auth.token) && request.auth.token.email == 'nyanya@ourlittleuniverse.com'))) ||
+             ('lala' in participants && (request.auth.uid == 'EqByKA8FXoTEt0OmIsSDPfnxMDB3' || (('email' in request.auth.token) && request.auth.token.email == 'lala@ourlittleuniverse.com'))) ||
+             ('lele' in participants && (request.auth.uid == '1ArxphLQpAOoOIvH9BKYw0ebD1e2' || (('email' in request.auth.token) && request.auth.token.email == 'lele@ourlittleuniverse.com'))) ||
+             ('abil' in participants && (request.auth.uid == 'Euc0JLt3kWMveUEIjBwXHfOfvQD3' || (('email' in request.auth.token) && (request.auth.token.email == 'abil@ourlittleuniverse.com' || request.auth.token.email == 'syma@ourlittleuniverse.com')))) ||
+             ('syma' in participants && (request.auth.uid == 'Euc0JLt3kWMveUEIjBwXHfOfvQD3' || (('email' in request.auth.token) && (request.auth.token.email == 'abil@ourlittleuniverse.com' || request.auth.token.email == 'syma@ourlittleuniverse.com')))) ||
+             ('akhira' in participants && (request.auth.uid == 'MT14ZHATNqe90frAeQ74QFk4iXs2' || (('email' in request.auth.token) && request.auth.token.email == 'akhira@ourlittleuniverse.com'))) ||
+             ('ela' in participants && (request.auth.uid == 'plxSNowjCkOMfUQMAwnZzQPR9Xr1' || (('email' in request.auth.token) && request.auth.token.email == 'ela@ourlittleuniverse.com'))) ||
+             ('ruben' in participants && (request.auth.uid == '9PMychPZ4rZ4PBCtZB9GiASttc52' || (('email' in request.auth.token) && request.auth.token.email == 'ruben@ourlittleuniverse.com'))) ||
+             ('royan' in participants && (request.auth.uid == 'swBN9XodDWRuHE5YbYmeoytrcAx2' || (('email' in request.auth.token) && request.auth.token.email == 'royan@ourlittleuniverse.com')));
+    }
+
     function isMessageParticipant(data) {
       return (('participants' in data) && isDirectParticipant(data.participants)) ||
              (('senderUid' in data) && data.senderUid == request.auth.uid) ||
@@ -804,6 +868,112 @@ service cloud.firestore {
              (!('createdAt' in data) || (data.createdAt is string || data.createdAt is number));
     }
 
+    // --- 17. Universe Access Configs Validation ---
+    function isValidUniverseAccessConfig(data, universeId) {
+      return data.keys().hasOnly([
+               'universeId', 'ownerUid', 'ownerChar', 'defaultMode',
+               'requireApprovalForRequests', 'allowAccessRequests',
+               'welcomeNote', 'updatedAt', 'updatedBy'
+             ]) &&
+             hasRequiredFields(['universeId', 'ownerUid', 'ownerChar', 'defaultMode', 'updatedAt', 'updatedBy']) &&
+             data.universeId == universeId &&
+             isValidUniverseId(universeId) &&
+             isUniverseOwner(universeId, data.ownerUid) &&
+             data.ownerChar in ['nyanya', 'lala', 'lele', 'abil', 'syma', 'akhira', 'ela', 'ruben', 'royan'] &&
+             isValidStarCharacterMapping(data.ownerUid, data.ownerChar) &&
+             data.defaultMode in ['open_friends', 'approval_required', 'private_lock'] &&
+             (!('requireApprovalForRequests' in data) || data.requireApprovalForRequests is bool) &&
+             (!('allowAccessRequests' in data) || data.allowAccessRequests is bool) &&
+             (!('welcomeNote' in data) || (data.welcomeNote is string && data.welcomeNote.size() <= 300)) &&
+             data.updatedBy == data.ownerUid &&
+             (data.updatedAt is timestamp || data.updatedAt is number || (data.updatedAt is string && data.updatedAt.size() <= 100));
+    }
+
+    // --- 18. Universe Access Grants Validation ---
+    function isValidUniverseAccessGrant(data, grantId) {
+      return data.keys().hasOnly([
+               'grantId', 'universeId', 'ownerUid', 'visitorUid', 'visitorChar',
+               'visitorName', 'status', 'accessLevel', 'allowedFeatures',
+               'isTemporary', 'expiresAt', 'requestMessage', 'ownerNote',
+               'grantedBy', 'requestedAt', 'updatedAt', 'revokedAt'
+             ]) &&
+             hasRequiredFields([
+               'grantId', 'universeId', 'ownerUid', 'visitorUid', 'visitorChar',
+               'status', 'accessLevel', 'allowedFeatures', 'updatedAt'
+             ]) &&
+             data.grantId is string &&
+             data.grantId == grantId &&
+             data.grantId == data.universeId + '__' + data.visitorUid &&
+             isValidUniverseId(data.universeId) &&
+             isUniverseOwner(data.universeId, data.ownerUid) &&
+             isCanonicalStarUser(data.visitorUid) &&
+             data.visitorUid != data.ownerUid &&
+             data.visitorChar in ['nyanya', 'lala', 'lele', 'abil', 'syma', 'akhira', 'ela', 'ruben', 'royan'] &&
+             isValidStarCharacterMapping(data.visitorUid, data.visitorChar) &&
+             (!('visitorName' in data) || (data.visitorName is string && data.visitorName.size() <= 100)) &&
+             data.status in ['pending', 'approved', 'rejected', 'revoked'] &&
+             data.accessLevel in ['full_access', 'limited_access', 'view_only', 'no_access'] &&
+             data.allowedFeatures is list && data.allowedFeatures.size() <= 25 &&
+             (!('isTemporary' in data) || data.isTemporary is bool) &&
+             (!('expiresAt' in data) || data.expiresAt == null || data.expiresAt is timestamp || data.expiresAt is number) &&
+             (!('requestMessage' in data) || (data.requestMessage is string && data.requestMessage.size() <= 300)) &&
+             (!('ownerNote' in data) || (data.ownerNote is string && data.ownerNote.size() <= 300)) &&
+             (!('grantedBy' in data) || data.grantedBy == '' || data.grantedBy == data.ownerUid) &&
+             (!('requestedAt' in data) || data.requestedAt == null || data.requestedAt is timestamp || data.requestedAt is number || (data.requestedAt is string && data.requestedAt.size() <= 100)) &&
+             (data.updatedAt is timestamp || data.updatedAt is number || (data.updatedAt is string && data.updatedAt.size() <= 100)) &&
+             (!('revokedAt' in data) || data.revokedAt == null || data.revokedAt is timestamp || data.revokedAt is number || (data.revokedAt is string && data.revokedAt.size() <= 100));
+    }
+
+    // --- 19. Universe Visit Logs & Access Enforcement Validation ---
+    function isValidUniverseVisitLog(data, visitId) {
+      return data.keys().hasOnly([
+               'visitId', 'universeId', 'ownerUid', 'visitorUid', 'visitorChar',
+               'visitorName', 'accessLevelSnapshot', 'status', 'enteredAt',
+               'lastHeartbeatAt', 'exitedAt', 'durationSeconds', 'endedReason',
+               'deviceHint'
+             ]) &&
+             hasRequiredFields([
+               'visitId', 'universeId', 'ownerUid', 'visitorUid', 'visitorChar',
+               'status', 'enteredAt', 'lastHeartbeatAt'
+             ]) &&
+             data.visitId is string && data.visitId.size() > 0 && data.visitId.size() <= 120 &&
+             data.visitId == visitId &&
+             isValidUniverseId(data.universeId) &&
+             isUniverseOwner(data.universeId, data.ownerUid) &&
+             isCanonicalStarUser(data.visitorUid) &&
+             data.visitorUid != data.ownerUid &&
+             data.visitorChar in ['nyanya', 'lala', 'lele', 'abil', 'syma', 'akhira', 'ela', 'ruben', 'royan'] &&
+             isValidStarCharacterMapping(data.visitorUid, data.visitorChar) &&
+             (!('visitorName' in data) || (data.visitorName is string && data.visitorName.size() <= 100)) &&
+             (!('accessLevelSnapshot' in data) || data.accessLevelSnapshot in ['full_access', 'limited_access', 'view_only']) &&
+             data.status in ['active', 'completed', 'inactive_timeout'] &&
+             (data.enteredAt is timestamp || data.enteredAt is number) &&
+             (data.lastHeartbeatAt is timestamp || data.lastHeartbeatAt is number) &&
+             (!('exitedAt' in data) || data.exitedAt == null || data.exitedAt is timestamp || data.exitedAt is number) &&
+             (!('durationSeconds' in data) || (data.durationSeconds is number && data.durationSeconds >= 0 && data.durationSeconds <= 8640000)) &&
+             (!('endedReason' in data) || (data.endedReason is string && data.endedReason.size() <= 80 && data.endedReason in ['', 'user_exit', 'access_revoked', 'connection_lost_timeout', 'superseded_session', 'owner_cleanup'])) &&
+             (!('deviceHint' in data) || (data.deviceHint is string && data.deviceHint.size() <= 80));
+    }
+
+    function isGrantCurrentlyValid(g) {
+      return g.status == 'approved' &&
+             g.accessLevel in ['full_access', 'limited_access', 'view_only'] &&
+             (
+               !('expiresAt' in g) ||
+               g.expiresAt == null ||
+               (g.expiresAt is timestamp && request.time < g.expiresAt) ||
+               (g.expiresAt is number && request.time.toMillis() < g.expiresAt)
+             );
+    }
+
+    function canEnterUniverse(universeId, visitorUid) {
+      let gPath = /databases/$(database)/documents/universe_access_grants/$(universeId + '__' + visitorUid);
+      let cPath = /databases/$(database)/documents/universe_access_configs/$(universeId);
+      return exists(gPath) ?
+             isGrantCurrentlyValid(get(gPath).data) :
+             (!exists(cPath) || get(cPath).data.defaultMode == 'open_friends');
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -956,13 +1126,22 @@ service cloud.firestore {
 
     // 6. Messages (messages)
     match /messages/{messageId} {
-      allow read: if isAuthenticated() &&
+      allow get: if isAuthenticated() &&
+                    isUniverseMember() &&
+                    (
+                      resource == null ||
+                      ('conversationId' in resource.data && resource.data.conversationId == 'all_friends') ||
+                      ('participants' in resource.data && isDirectParticipant(resource.data.participants)) ||
+                      isMessageParticipant(resource.data)
+                    );
+
+      allow list: if isAuthenticated() &&
                      isUniverseMember() &&
                      (
-                       resource == null ||
+                       isListParticipant(resource.data.participants) ||
                        resource.data.conversationId == 'all_friends' ||
-                       isDirectParticipant(resource.data.participants) ||
-                       isMessageParticipant(resource.data)
+                       resource.data.senderUid == request.auth.uid ||
+                       resource.data.recipientUid == request.auth.uid
                      );
 
       allow create: if isAuthenticated() &&
@@ -998,13 +1177,22 @@ service cloud.firestore {
 
     // 7. Conversations (conversations)
     match /conversations/{conversationId} {
-      allow read: if isAuthenticated() &&
+      allow get: if isAuthenticated() &&
+                    isUniverseMember() &&
+                    (
+                      resource == null ||
+                      conversationId == 'all_friends' ||
+                      ('participants' in resource.data && isDirectParticipant(resource.data.participants)) ||
+                      isMessageParticipant(resource.data)
+                    );
+
+      allow list: if isAuthenticated() &&
                      isUniverseMember() &&
                      (
-                       resource == null ||
-                       conversationId == 'all_friends' ||
-                       isDirectParticipant(resource.data.participants) ||
-                       isMessageParticipant(resource.data)
+                       isListParticipant(resource.data.participants) ||
+                       resource.data.id == 'all_friends' ||
+                       resource.data.lastSenderUid == request.auth.uid ||
+                       resource.data.recipientUid == request.auth.uid
                      );
 
       allow create, update: if isAuthenticated() &&
@@ -1276,6 +1464,185 @@ service cloud.firestore {
       allow create, update, delete: if isAuthenticated() &&
                                       isCharacterUser('lele') &&
                                       request.auth.uid == '1ArxphLQpAOoOIvH9BKYw0ebD1e2';
+    }
+
+    // 17. My Universe, My Rules — Universe Access Configs (universe_access_configs)
+    match /universe_access_configs/{universeId} {
+      allow get: if isAuthenticated() &&
+                    isUniverseMember() &&
+                    isValidUniverseId(universeId);
+
+      allow list: if isAuthenticated() &&
+                     isUniverseMember() &&
+                     resource.data.ownerUid == request.auth.uid;
+
+      allow create: if isAuthenticated() &&
+                       isUniverseMember() &&
+                       isValidUniverseId(universeId) &&
+                       isUniverseOwner(universeId, request.auth.uid) &&
+                       request.resource.data.ownerUid == request.auth.uid &&
+                       request.resource.data.universeId == universeId &&
+                       isValidUniverseAccessConfig(request.resource.data, universeId);
+
+      allow update: if isAuthenticated() &&
+                       isUniverseMember() &&
+                       isValidUniverseId(universeId) &&
+                       isUniverseOwner(universeId, request.auth.uid) &&
+                       request.resource.data.ownerUid == request.auth.uid &&
+                       request.resource.data.universeId == universeId &&
+                       request.resource.data.universeId == resource.data.universeId &&
+                       request.resource.data.ownerUid == resource.data.ownerUid &&
+                       (request.resource.data.ownerChar == resource.data.ownerChar || (request.resource.data.ownerChar in ['abil', 'syma'] && resource.data.ownerChar in ['abil', 'syma'])) &&
+                       isValidUniverseAccessConfig(request.resource.data, universeId);
+
+      allow delete: if false;
+    }
+
+    // 18. My Universe, My Rules — Universe Access Grants & Requests (universe_access_grants)
+    match /universe_access_grants/{grantId} {
+      allow get: if isAuthenticated() &&
+                    isUniverseMember() &&
+                    (
+                      (resource == null && isOwnGrantPath(grantId, request.auth.uid)) ||
+                      (
+                        resource != null &&
+                        (
+                          (resource.data.ownerUid == request.auth.uid && isUniverseOwner(resource.data.universeId, request.auth.uid)) ||
+                          resource.data.visitorUid == request.auth.uid
+                        )
+                      )
+                    );
+
+      allow list: if isAuthenticated() &&
+                     isUniverseMember() &&
+                     (
+                       (resource.data.ownerUid == request.auth.uid && isUniverseOwner(resource.data.universeId, request.auth.uid)) ||
+                       resource.data.visitorUid == request.auth.uid
+                     );
+
+      allow create: if isAuthenticated() &&
+                       isUniverseMember() &&
+                       isValidUniverseAccessGrant(request.resource.data, grantId) &&
+                       (
+                         // Case A: Universe owner creating grant directly for another canonical member
+                         (
+                           request.resource.data.ownerUid == request.auth.uid &&
+                           isUniverseOwner(request.resource.data.universeId, request.auth.uid) &&
+                           request.resource.data.grantId == request.resource.data.universeId + '__' + request.resource.data.visitorUid
+                         ) ||
+                         // Case B: Visitor requesting access for themselves
+                         (
+                           request.resource.data.visitorUid == request.auth.uid &&
+                           request.resource.data.visitorUid != request.resource.data.ownerUid &&
+                           request.resource.data.grantId == request.resource.data.universeId + '__' + request.auth.uid &&
+                           request.resource.data.status == 'pending' &&
+                           request.resource.data.accessLevel == 'no_access' &&
+                           request.resource.data.allowedFeatures.size() == 0 &&
+                           (!('isTemporary' in request.resource.data) || request.resource.data.isTemporary == false) &&
+                           (!('expiresAt' in request.resource.data) || request.resource.data.expiresAt == null) &&
+                           (!('grantedBy' in request.resource.data) || request.resource.data.grantedBy == '') &&
+                           (!('ownerNote' in request.resource.data) || request.resource.data.ownerNote == '') &&
+                           (!('revokedAt' in request.resource.data) || request.resource.data.revokedAt == null) &&
+                           request.resource.data.requestedAt == request.time &&
+                           request.resource.data.updatedAt == request.time
+                         )
+                       );
+
+      allow update: if isAuthenticated() &&
+                       isUniverseMember() &&
+                       isValidUniverseAccessGrant(request.resource.data, grantId) &&
+                       (
+                         // Case A: Universe owner updating grant for their own universe
+                         (
+                           resource.data.ownerUid == request.auth.uid &&
+                           isUniverseOwner(resource.data.universeId, request.auth.uid) &&
+                           request.resource.data.grantId == resource.data.grantId &&
+                           request.resource.data.universeId == resource.data.universeId &&
+                           request.resource.data.ownerUid == resource.data.ownerUid &&
+                           request.resource.data.visitorUid == resource.data.visitorUid &&
+                           (request.resource.data.visitorChar == resource.data.visitorChar || (request.resource.data.visitorChar in ['abil', 'syma'] && resource.data.visitorChar in ['abil', 'syma']))
+                         ) ||
+                         // Case B: Visitor re-requesting access (never elevating privileges)
+                         (
+                           resource.data.visitorUid == request.auth.uid &&
+                           resource.data.status in ['pending', 'rejected', 'revoked'] &&
+                           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'requestMessage', 'requestedAt', 'updatedAt', 'visitorName']) &&
+                           request.resource.data.status == 'pending' &&
+                           request.resource.data.requestedAt == request.time &&
+                           request.resource.data.updatedAt == request.time
+                         )
+                       );
+
+      allow delete: if isAuthenticated() &&
+                       isUniverseMember() &&
+                       resource.data.ownerUid == request.auth.uid &&
+                       isUniverseOwner(resource.data.universeId, request.auth.uid);
+    }
+
+    // 19. My Universe, My Rules — Visitor History & Active Sessions (universe_visit_logs)
+    match /universe_visit_logs/{visitId} {
+      allow get: if isAuthenticated() &&
+                    isUniverseMember() &&
+                    (
+                      resource == null ||
+                      (resource.data.ownerUid == request.auth.uid && isUniverseOwner(resource.data.universeId, request.auth.uid)) ||
+                      resource.data.visitorUid == request.auth.uid
+                    );
+
+      allow list: if isAuthenticated() &&
+                     isUniverseMember() &&
+                     (
+                       (resource.data.ownerUid == request.auth.uid && isUniverseOwner(resource.data.universeId, request.auth.uid)) ||
+                       resource.data.visitorUid == request.auth.uid
+                     );
+
+      allow create: if isAuthenticated() &&
+                       isUniverseMember() &&
+                       isValidUniverseVisitLog(request.resource.data, visitId) &&
+                       request.resource.data.visitorUid == request.auth.uid &&
+                       request.resource.data.status == 'active' &&
+                       request.resource.data.enteredAt == request.time &&
+                       request.resource.data.lastHeartbeatAt == request.time &&
+                       (!('exitedAt' in request.resource.data) || request.resource.data.exitedAt == null) &&
+                       (!('durationSeconds' in request.resource.data) || request.resource.data.durationSeconds == 0) &&
+                       (!('endedReason' in request.resource.data) || request.resource.data.endedReason == '') &&
+                       canEnterUniverse(request.resource.data.universeId, request.auth.uid);
+
+      allow update: if isAuthenticated() &&
+                       isUniverseMember() &&
+                       isValidUniverseVisitLog(request.resource.data, visitId) &&
+                       request.resource.data.diff(resource.data).removedKeys().size() == 0 &&
+                       request.resource.data.visitId == resource.data.visitId &&
+                       request.resource.data.universeId == resource.data.universeId &&
+                       request.resource.data.ownerUid == resource.data.ownerUid &&
+                       request.resource.data.visitorUid == resource.data.visitorUid &&
+                       request.resource.data.visitorChar == resource.data.visitorChar &&
+                       request.resource.data.enteredAt == resource.data.enteredAt &&
+                       resource.data.status == 'active' &&
+                       (
+                         // Visitor updating own active session (heartbeat, clean exit, or timeout recovery)
+                         (
+                           resource.data.visitorUid == request.auth.uid &&
+                           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'lastHeartbeatAt', 'exitedAt', 'durationSeconds', 'endedReason']) &&
+                           (
+                             (request.resource.data.status == 'active' && request.resource.data.lastHeartbeatAt == request.time && (!('exitedAt' in request.resource.data) || request.resource.data.exitedAt == null)) ||
+                             (request.resource.data.status == 'completed' && request.resource.data.exitedAt == request.time && (!('endedReason' in request.resource.data) || request.resource.data.endedReason in ['user_exit', 'access_revoked'])) ||
+                             (request.resource.data.status == 'inactive_timeout' && (!('exitedAt' in request.resource.data) || request.resource.data.exitedAt == null) && request.resource.data.endedReason in ['connection_lost_timeout', 'superseded_session'])
+                           )
+                         ) ||
+                         // Universe owner closing/revoking or timing out a live visitor session in their own universe
+                         (
+                           resource.data.ownerUid == request.auth.uid &&
+                           isUniverseOwner(resource.data.universeId, request.auth.uid) &&
+                           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'exitedAt', 'durationSeconds', 'endedReason']) &&
+                           (
+                             (request.resource.data.status == 'completed' && request.resource.data.exitedAt == request.time && request.resource.data.endedReason == 'access_revoked') ||
+                             (request.resource.data.status == 'inactive_timeout' && (!('exitedAt' in request.resource.data) || request.resource.data.exitedAt == null) && request.resource.data.endedReason in ['connection_lost_timeout', 'owner_cleanup'])
+                           )
+                         )
+                       );
+
+      allow delete: if false;
     }
 
     // Default deny for any unmatched collection

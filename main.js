@@ -24,6 +24,10 @@ import {
 import { setActiveUserCharacter as setActiveUserStories } from './stories.js';
 import { setActiveUserCharacter as setActiveUserMessages } from './messages.js';
 import { setActiveUserCharacter as setActiveUserGames } from './games.js';
+import { initOurMemoryDriveShortcuts } from './our_memory_drive.js';
+import { stopActiveUniverseVisitSession } from './universe_rules.js';
+import { initUniverseRulesView } from './universe_rules_view.js';
+import { initUniverseRulesGuard } from './universe_rules_guard.js';
 
 
 
@@ -284,30 +288,66 @@ export async function ensureUniversesController() {
           }
         },
         onNavigateKotakPos: async (originUniverse, explicitChar = null, initialTab = 'inbox', prefillOptions = null) => {
-          const ctrl = await ensureKotakPosController();
-          if (ctrl && typeof ctrl.openKotakPos === 'function') {
-            const verifiedAuthChar = auth?.currentUser ? getVerifiedCharacterKey(auth.currentUser) : null;
-            let charFallback = verifiedAuthChar || activeCharacterKey || explicitChar;
-            if (!charFallback) {
-              if (originUniverse === 'us_again' || originUniverse === 'usagain' || originUniverse === 'ela') {
-                charFallback = 'ela';
-              } else if (originUniverse === 'pinwheel' || originUniverse === 'abil' || originUniverse === 'syma') {
-                charFallback = 'abil';
-              } else if (originUniverse === 'yawn' || originUniverse === 'akhira') {
-                charFallback = 'akhira';
-              } else if (originUniverse === 'shadow') {
-                charFallback = 'lele';
-              } else if (originUniverse === 'to_you' || originUniverse === 'toyou') {
-                charFallback = 'lala';
-              } else if (originUniverse === 'ash' || originUniverse === 'ruben') {
-                charFallback = 'ruben';
-              } else if (originUniverse === 'hot' || originUniverse === 'royan') {
-                charFallback = 'royan';
-              } else {
-                charFallback = 'nyanya';
+          // Immediately reveal #view-kotak-pos with origin theme BEFORE awaiting dynamic module import
+          const viewKp = document.getElementById('view-kotak-pos');
+          if (viewKp) {
+            const normTheme = originUniverse === 'to_you' || originUniverse === 'toyou' ? 'theme-toyou'
+              : originUniverse === 'shadow' ? 'theme-shadow'
+              : originUniverse === 'pinwheel' || originUniverse === 'abil' || originUniverse === 'syma' ? 'theme-pinwheel'
+              : originUniverse === 'yawn' || originUniverse === 'akhira' ? 'theme-yawn'
+              : originUniverse === 'us_again' || originUniverse === 'usagain' || originUniverse === 'ela' ? 'theme-usagain'
+              : originUniverse === 'ash' || originUniverse === 'ruben' ? 'theme-ash'
+              : originUniverse === 'hot' || originUniverse === 'royan' ? 'theme-hot'
+              : 'theme-kidult';
+            viewKp.classList.remove(
+              'theme-kidult', 'theme-toyou', 'theme-to_you', 'theme-shadow',
+              'theme-pinwheel', 'theme-yawn', 'theme-usagain', 'theme-ash', 'theme-hot', 'theme-royan'
+            );
+            viewKp.classList.add(normTheme, 'active');
+            viewKp.setAttribute('aria-hidden', 'false');
+          }
+          try {
+            const ctrl = await ensureKotakPosController();
+            if (ctrl && typeof ctrl.openKotakPos === 'function') {
+              const verifiedAuthChar = auth?.currentUser ? getVerifiedCharacterKey(auth.currentUser) : null;
+              let charFallback = verifiedAuthChar || activeCharacterKey || explicitChar;
+              if (!charFallback) {
+                if (originUniverse === 'us_again' || originUniverse === 'usagain' || originUniverse === 'ela') {
+                  charFallback = 'ela';
+                } else if (originUniverse === 'pinwheel' || originUniverse === 'abil' || originUniverse === 'syma') {
+                  charFallback = 'abil';
+                } else if (originUniverse === 'yawn' || originUniverse === 'akhira') {
+                  charFallback = 'akhira';
+                } else if (originUniverse === 'shadow') {
+                  charFallback = 'lele';
+                } else if (originUniverse === 'to_you' || originUniverse === 'toyou') {
+                  charFallback = 'lala';
+                } else if (originUniverse === 'ash' || originUniverse === 'ruben') {
+                  charFallback = 'ruben';
+                } else if (originUniverse === 'hot' || originUniverse === 'royan') {
+                  charFallback = 'royan';
+                } else {
+                  charFallback = 'nyanya';
+                }
               }
+              ctrl.openKotakPos(originUniverse, charFallback, initialTab || 'inbox', prefillOptions || null);
             }
-            ctrl.openKotakPos(originUniverse, charFallback, initialTab || 'inbox', prefillOptions || null);
+          } catch (err) {
+            console.error('[KotakPos] Failed to load/open controller:', err);
+            const inboxGridEl = document.getElementById('mailbox-inbox-grid');
+            if (inboxGridEl) {
+              inboxGridEl.innerHTML = `<div style="grid-column:1/-1; padding:1.5rem; border-radius:16px; background:rgba(244,63,94,0.16); border:1px solid rgba(251,113,133,0.45); color:#fecdd3; text-align:center;">⚠️ Gagal memuat sistem Kotak Pos: ${String(err?.message || 'Error modul')}. Klik Kembali untuk pulang ke universe.</div>`;
+            }
+            const retBtn = document.getElementById('btn-mailbox-return-univ');
+            if (retBtn && !retBtn.dataset.fallbackBound) {
+              retBtn.dataset.fallbackBound = '1';
+              retBtn.addEventListener('click', () => {
+                if (viewKp) {
+                  viewKp.classList.remove('active');
+                  viewKp.setAttribute('aria-hidden', 'true');
+                }
+              });
+            }
           }
         },
         onNavigateShadowGazebo: async () => {
@@ -697,6 +737,12 @@ export async function ensureShadowCrystalTowerController() {
 function initApp() {
   initStarsCanvas();
   setupEventListeners();
+  initOurMemoryDriveShortcuts();
+  window.universeRulesController = initUniverseRulesView({
+    onShowToast: showToast,
+    onReturnToUniverses: showUniversesView
+  });
+  initUniverseRulesGuard({ onShowToast: showToast });
   initAuthObserver();
 
   // Instantly release initial selection UI to user
@@ -820,6 +866,12 @@ function initAuthObserver() {
         dbMigrateUniverseState(user).catch((e) => console.warn('Universe state migration notice:', e));
         if (window.universesController?.syncUniverseStateActiveCharacter) {
           window.universesController.syncUniverseStateActiveCharacter(verifiedChar, user);
+        }
+        if (window.kotakPosController?.syncKotakPosActiveCharacter) {
+          window.kotakPosController.syncKotakPosActiveCharacter(verifiedChar, user);
+        }
+        if (window.messagesController?.syncMessagesActiveCharacter) {
+          window.messagesController.syncMessagesActiveCharacter(verifiedChar);
         }
 
         // Keep character selection active on initial load so the user always chooses their character first
@@ -1073,6 +1125,7 @@ async function selectCharacter(charKey) {
 function returnToSelection() {
   if (isSubmitting) return;
 
+  try { window.universesController?.pauseShadowMusic?.({ silent: true }); } catch (_) {}
   activeCharacterKey = null;
   sessionStorage.removeItem('activeUniverseSession');
 
@@ -1443,6 +1496,8 @@ function safeStopLocalCamera(notify = false) {
 }
 export async function showUniversesView() {
   await ensureUniversesController();
+  stopActiveUniverseVisitSession({ reason: 'user_exit', graceful: true }).catch(() => {});
+  window.universeRulesController?.syncActiveUniverseFloatingUI(null);
   isPreviewingUniverses = true;
   if (viewSelection) {
     viewSelection.classList.remove('active');
@@ -1519,6 +1574,8 @@ function lockdownPrivateUniverse() {
   if (isPreviewingUniverses || (typeof window !== 'undefined' && window.isPreviewingUniverses)) {
     return;
   }
+  stopActiveUniverseVisitSession({ reason: 'user_exit', graceful: true }).catch(() => {});
+  window.universeRulesController?.syncActiveUniverseFloatingUI(null);
   const allProtectedViews = [
     'view-private-universe',
     'view-kidult-world',

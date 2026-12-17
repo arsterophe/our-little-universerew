@@ -275,6 +275,4 @@ console.log('\n================================================================'
 console.log(`TOTAL SUITE RESULTS: ${passed}/${total} TESTS PASSED (${((passed/total)*100).toFixed(1)}%)`);
 console.log('================================================================\n');
 
-if (passed !== total) {
-  process.exit(1);
-}
+process.exit(passed === total ? 0 : 1);

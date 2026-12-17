@@ -88,11 +88,16 @@ export function initKotakPosView({
   let activeReplyContext = null; // { messageId, recipientCharacter, recipientName, originalTitle }
   let isSendingLetter = false;
   let pendingClientRequestId = null;
+  let isLoadingLetters = false;
+  let lettersLoadError = '';
+  let syncTimeoutId = null;
 
-  // Dynamic UI helpers (Reply Context Banner, Inline Error Alert, Refresh Button)
+  // Dynamic UI helpers (Reply Context Banner, Inline Error Alert, Refresh Button, Loading/Error states)
   let replyBannerEl = document.getElementById('mailbox-reply-context-banner');
   let composeErrorEl = document.getElementById('mailbox-compose-error-banner');
   let btnRefreshInbox = document.getElementById('btn-mailbox-refresh');
+  let inboxLoadingEl = document.getElementById('mailbox-inbox-loading-state');
+  let inboxErrorEl = document.getElementById('mailbox-inbox-error-state');
 
   function ensureDynamicControls() {
     if (!replyBannerEl && panelCompose && inputTitle) {
@@ -131,6 +136,39 @@ export function initKotakPosView({
         });
         header.appendChild(btnRefreshInbox);
       }
+    }
+
+    if (!inboxLoadingEl && panelInbox && inboxGrid) {
+      inboxLoadingEl = document.createElement('div');
+      inboxLoadingEl.id = 'mailbox-inbox-loading-state';
+      inboxLoadingEl.className = 'mailbox-empty-state';
+      inboxLoadingEl.style.display = 'none';
+      inboxLoadingEl.innerHTML = `
+        <span class="empty-state-icon" aria-hidden="true">⏳</span>
+        <h3>Memuat Kotak Pos...</h3>
+        <p>Mengambil surat pribadi yang ditujukan khusus untuk akunmu.</p>
+      `;
+      panelInbox.insertBefore(inboxLoadingEl, inboxGrid);
+    }
+
+    if (!inboxErrorEl && panelInbox && inboxGrid) {
+      inboxErrorEl = document.createElement('div');
+      inboxErrorEl.id = 'mailbox-inbox-error-state';
+      inboxErrorEl.className = 'mailbox-empty-state';
+      inboxErrorEl.style.display = 'none';
+      inboxErrorEl.innerHTML = `
+        <span class="empty-state-icon" aria-hidden="true">⚠️</span>
+        <h3 id="mailbox-inbox-error-title">Gagal Memuat Surat</h3>
+        <p id="mailbox-inbox-error-desc">Terjadi kendala saat menghubungkan ke kotak pos.</p>
+        <button type="button" class="btn-empty-compose" id="btn-retry-load-inbox">
+          <span>🔄</span>
+          <span>Coba Muat Ulang</span>
+        </button>
+      `;
+      panelInbox.insertBefore(inboxErrorEl, inboxGrid);
+      inboxErrorEl.querySelector('#btn-retry-load-inbox')?.addEventListener('click', () => {
+        syncLettersData();
+      });
     }
   }
 
@@ -490,6 +528,12 @@ export function initKotakPosView({
   // ==========================================================================
 
   function syncLettersData() {
+    ensureDynamicControls();
+    if (syncTimeoutId) {
+      clearTimeout(syncTimeoutId);
+      syncTimeoutId = null;
+    }
+
     const authUser = auth?.currentUser || null;
     const verifiedChar = authUser
       ? normalizeMailboxCharacterKey(getVerifiedCharacterKey(authUser) || identifyUserCharacter(authUser))
@@ -501,7 +545,9 @@ export function initKotakPosView({
     }
 
     allLetters = [];
+    lettersLoadError = '';
     if (!activeAuthUser || !activeAuthUser.uid) {
+      isLoadingLetters = false;
       if (unsubscribeRealtime) {
         try { unsubscribeRealtime(); } catch (_) {}
         unsubscribeRealtime = null;
@@ -511,14 +557,18 @@ export function initKotakPosView({
     }
 
     // Load cached letters strictly for this authenticated UID
+    let hasCached = false;
     try {
       const cached = JSON.parse(localStorage.getItem(`olu_letters_${activeAuthUser.uid}`) || '[]');
       if (Array.isArray(cached) && cached.length > 0) {
         allLetters = cached
           .map(normalizeLetterRecord)
           .filter(l => l && (l.senderUid === activeAuthUser.uid || l.recipientUid === activeAuthUser.uid));
+        hasCached = allLetters.length > 0;
       }
     } catch (_) {}
+
+    isLoadingLetters = !hasCached;
     renderLetters();
 
     // Clean previous listener
@@ -527,37 +577,78 @@ export function initKotakPosView({
       unsubscribeRealtime = null;
     }
 
+    if (isLoadingLetters) {
+      syncTimeoutId = setTimeout(() => {
+        if (isLoadingLetters) {
+          isLoadingLetters = false;
+          renderLetters();
+        }
+      }, 3000);
+    }
+
     // Subscribe realtime
     unsubscribeRealtime = dbSubscribeLetters(activeAuthUser, (letters) => {
+      if (syncTimeoutId) {
+        clearTimeout(syncTimeoutId);
+        syncTimeoutId = null;
+      }
+      isLoadingLetters = false;
+      lettersLoadError = '';
       allLetters = (letters || []).map(normalizeLetterRecord).filter(Boolean);
       renderLetters();
     }, (err) => {
       console.warn('Realtime letters error:', err);
       // Fallback one-time fetch
       dbFetchLetters(activeAuthUser).then(letters => {
+        if (syncTimeoutId) {
+          clearTimeout(syncTimeoutId);
+          syncTimeoutId = null;
+        }
+        isLoadingLetters = false;
         allLetters = (letters || []).map(normalizeLetterRecord).filter(Boolean);
         renderLetters();
-      }).catch(() => {});
+      }).catch((fetchErr) => {
+        if (syncTimeoutId) {
+          clearTimeout(syncTimeoutId);
+          syncTimeoutId = null;
+        }
+        isLoadingLetters = false;
+        if (allLetters.length === 0) {
+          lettersLoadError = fetchErr?.message || err?.message || 'Gagal menyinkronkan surat dengan server.';
+        }
+        renderLetters();
+      });
     });
   }
 
   async function forceRefreshInbox() {
+    ensureDynamicControls();
     const authUser = auth?.currentUser || null;
     if (!authUser || !authUser.uid) {
       if (onShowToast) onShowToast('Silakan login dengan akun karaktermu terlebih dahulu.');
       return;
     }
+    isLoadingLetters = allLetters.length === 0;
+    lettersLoadError = '';
+    renderLetters();
     if (btnRefreshInbox) {
       btnRefreshInbox.disabled = true;
       btnRefreshInbox.innerHTML = '<span>⏳</span><span>Menyegarkan...</span>';
     }
     try {
       const letters = await dbFetchLetters(authUser);
+      isLoadingLetters = false;
+      lettersLoadError = '';
       allLetters = (letters || []).map(normalizeLetterRecord).filter(Boolean);
       renderLetters();
       if (onShowToast) onShowToast('🔄 Kotak Pos telah disegarkan dengan data terbaru.');
     } catch (err) {
       console.warn('Refresh inbox failed:', err);
+      isLoadingLetters = false;
+      if (allLetters.length === 0) {
+        lettersLoadError = err?.message || 'Gagal menyegarkan kotak pos. Coba lagi saat koneksi stabil.';
+      }
+      renderLetters();
       if (onShowToast) onShowToast('Gagal menyegarkan kotak pos. Coba lagi saat koneksi stabil.');
     } finally {
       if (btnRefreshInbox) {
@@ -584,16 +675,17 @@ export function initKotakPosView({
   }
 
   function renderLetters() {
+    ensureDynamicControls();
     const currentUid = activeAuthUser?.uid || '';
 
-    // Filter letters
-    const inboxLetters = allLetters.filter(l =>
-      l.recipientUid === currentUid && !l.deletedByRecipient
-    );
+    // Filter letters strictly to active authenticated participant
+    const inboxLetters = currentUid
+      ? allLetters.filter(l => l.recipientUid === currentUid && !l.deletedByRecipient)
+      : [];
 
-    const sentLetters = allLetters.filter(l =>
-      l.senderUid === currentUid && !l.deletedBySender
-    );
+    const sentLetters = currentUid
+      ? allLetters.filter(l => l.senderUid === currentUid && !l.deletedBySender)
+      : [];
 
     // Calculate unread count
     const unreadCount = inboxLetters.filter(l => !l.read).length;
@@ -609,12 +701,28 @@ export function initKotakPosView({
     if (inboxTotalEl) inboxTotalEl.textContent = String(inboxLetters.length);
     if (sentTotalEl) sentTotalEl.textContent = String(sentLetters.length);
 
-    // Render Inbox
+    // Render Inbox (Loading -> Error -> Empty -> Cards)
     if (inboxGrid) {
       inboxGrid.innerHTML = '';
-      if (inboxLetters.length === 0) {
+      if (isLoadingLetters && inboxLetters.length === 0) {
+        if (inboxLoadingEl) inboxLoadingEl.style.display = 'flex';
+        if (inboxErrorEl) inboxErrorEl.style.display = 'none';
+        if (emptyInbox) emptyInbox.style.display = 'none';
+      } else if (lettersLoadError && inboxLetters.length === 0) {
+        if (inboxLoadingEl) inboxLoadingEl.style.display = 'none';
+        if (inboxErrorEl) {
+          inboxErrorEl.style.display = 'flex';
+          const desc = inboxErrorEl.querySelector('#mailbox-inbox-error-desc');
+          if (desc) desc.textContent = lettersLoadError;
+        }
+        if (emptyInbox) emptyInbox.style.display = 'none';
+      } else if (inboxLetters.length === 0) {
+        if (inboxLoadingEl) inboxLoadingEl.style.display = 'none';
+        if (inboxErrorEl) inboxErrorEl.style.display = 'none';
         if (emptyInbox) emptyInbox.style.display = 'flex';
       } else {
+        if (inboxLoadingEl) inboxLoadingEl.style.display = 'none';
+        if (inboxErrorEl) inboxErrorEl.style.display = 'none';
         if (emptyInbox) emptyInbox.style.display = 'none';
         inboxLetters.forEach(letter => {
           inboxGrid.appendChild(createLetterCard(letter, 'inbox'));
@@ -723,6 +831,112 @@ export function initKotakPosView({
   // 6. READ LETTER MODAL
   // ==========================================================================
 
+  function getLetterConversationThread(targetLetter) {
+    if (!targetLetter || !activeAuthUser?.uid) return [];
+    const uid = activeAuthUser.uid;
+    const visibleLetters = allLetters.filter(l => {
+      if (!l || (l.senderUid !== uid && l.recipientUid !== uid)) return false;
+      if (l.senderUid === uid && l.deletedBySender) return false;
+      if (l.recipientUid === uid && l.deletedByRecipient) return false;
+      return true;
+    });
+
+    const byId = new Map();
+    const childrenByParent = new Map();
+    for (const l of visibleLetters) {
+      byId.set(l.id, l);
+      if (l.replyToMessageId) {
+        if (!childrenByParent.has(l.replyToMessageId)) {
+          childrenByParent.set(l.replyToMessageId, []);
+        }
+        childrenByParent.get(l.replyToMessageId).push(l.id);
+      }
+    }
+
+    // Walk up to root of replyToMessageId chain (with cycle guard)
+    let root = byId.get(targetLetter.id) || targetLetter;
+    const visitedUp = new Set([root.id]);
+    while (root.replyToMessageId && byId.has(root.replyToMessageId) && !visitedUp.has(root.replyToMessageId)) {
+      root = byId.get(root.replyToMessageId);
+      visitedUp.add(root.id);
+    }
+
+    // BFS downward from root
+    const thread = [];
+    const visitedDown = new Set([root.id]);
+    const queue = [root];
+    while (queue.length > 0) {
+      const node = queue.shift();
+      thread.push(node);
+      const childIds = childrenByParent.get(node.id) || [];
+      for (const cid of childIds) {
+        if (!visitedDown.has(cid) && byId.has(cid)) {
+          visitedDown.add(cid);
+          queue.push(byId.get(cid));
+        }
+      }
+    }
+
+    thread.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+    return thread;
+  }
+
+  function renderThreadHistorySection(activeLetter) {
+    const scrollContainer = sheetCard?.querySelector('.letter-sheet-scroll');
+    if (!scrollContainer) return;
+    let threadWrap = scrollContainer.querySelector('#mailbox-letter-thread-section');
+    const thread = getLetterConversationThread(activeLetter);
+
+    if (thread.length <= 1) {
+      if (threadWrap) threadWrap.remove();
+      return;
+    }
+
+    if (!threadWrap) {
+      threadWrap = document.createElement('section');
+      threadWrap.id = 'mailbox-letter-thread-section';
+      threadWrap.className = 'letter-thread-section';
+      scrollContainer.appendChild(threadWrap);
+    }
+
+    const currentUid = activeAuthUser?.uid || '';
+    threadWrap.innerHTML = `
+      <div class="letter-thread-header">
+        <span>💬 Rangkaian Percakapan (${thread.length} surat)</span>
+      </div>
+      <div class="letter-thread-list">
+        ${thread.map((item, idx) => {
+          const isCurrent = item.id === activeLetter.id;
+          const sentByMe = item.senderUid === currentUid;
+          const readPill = sentByMe
+            ? (item.read ? '✓✓ Dibaca' : '📬 Terkirim')
+            : (item.read ? '✓ Dibaca' : '💌 Baru');
+          const snippet = String(item.body || '').replace(/\s+/g, ' ').slice(0, 90);
+          return `
+            <button type="button" class="letter-thread-item ${isCurrent ? 'current' : ''}" data-thread-letter-id="${escapeHtml(item.id)}">
+              <div class="letter-thread-item-top">
+                <strong>#${idx + 1} · ${sentByMe ? `Anda → ${escapeHtml(item.recipientName || item.recipientCharacter)}` : `${escapeHtml(item.senderName || item.senderCharacter)} → Anda`}</strong>
+                <span>${readPill} · ${escapeHtml(formatDate(item.createdAt))}</span>
+              </div>
+              <div class="letter-thread-item-title">${escapeHtml(item.title || 'Surat Tanpa Judul')}</div>
+              <div class="letter-thread-item-snippet">${escapeHtml(snippet)}${(item.body || '').length > 90 ? '...' : ''}</div>
+            </button>
+          `;
+        }).join('')}
+      </div>
+    `;
+
+    threadWrap.querySelectorAll('.letter-thread-item').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-thread-letter-id');
+        const target = allLetters.find(l => l.id === id);
+        if (target && target.id !== activeLetter.id) {
+          openReadModal(target);
+        }
+      });
+    });
+  }
+
   function openReadModal(letter) {
     const normalized = normalizeLetterRecord(letter) || letter;
     // Enforce client-side participant boundary before rendering modal
@@ -741,21 +955,27 @@ export function initKotakPosView({
     if (sheetName) sheetName.textContent = normalized.senderName || 'Sahabat';
     if (sheetSub) {
       const originLabel = formatUniverseDisplayLabel(normalized.senderUniverseId || normalized.universeOrigin || normalized.senderCharacter);
-      const replySuffix = normalized.replyToMessageId ? ' · ↩ Surat Balasan' : '';
-      sheetSub.textContent = `DARI UNIVERSE ${originLabel}${replySuffix}`;
+      const recipientLabel = formatUniverseDisplayLabel(normalized.recipientUniverseId || normalized.recipientCharacter);
+      const replySuffix = normalized.replyToMessageId ? ' · ↩ Lanjutan Percakapan' : '';
+      sheetSub.textContent = isRecipient
+        ? `DARI UNIVERSE ${originLabel}${replySuffix}`
+        : `KEPADA ${String(normalized.recipientName || normalized.recipientCharacter || 'SAHABAT').toUpperCase()} (${recipientLabel})${replySuffix}`;
     }
     if (sheetDate) {
-      const statusText = normalized.read && normalized.readAt
-        ? ` · Dibaca ${formatDate(normalized.readAt)}`
-        : (!isRecipient ? ' · Menunggu dibaca' : '');
+      const statusText = normalized.read
+        ? (normalized.readAt ? ` · ✓✓ Dibaca ${formatDate(normalized.readAt)}` : ' · ✓ Sudah Dibaca')
+        : (!isRecipient ? ' · 📬 Belum dibaca penerima' : '');
       sheetDate.textContent = `${formatDate(normalized.createdAt)}${statusText}`;
     }
     if (sheetTitle) sheetTitle.textContent = normalized.title || 'Surat Tanpa Judul';
     if (sheetBody) sheetBody.textContent = normalized.body || '';
 
-    // Show Reply button strictly for incoming letters so recipient replies to original sender
+    // Allow both replying (from Inbox) and continuing an existing conversation (from Sent)
     if (btnSheetReply) {
-      btnSheetReply.style.display = isRecipient ? 'inline-flex' : 'none';
+      btnSheetReply.style.display = 'inline-flex';
+      btnSheetReply.innerHTML = isRecipient
+        ? '<span>✍️ Balas Surat</span>'
+        : '<span>↩ Lanjutkan Percakapan</span>';
     }
 
     // Mark as read if user is the recipient and it's unread
@@ -784,6 +1004,8 @@ export function initKotakPosView({
       });
     }
 
+    renderThreadHistorySection(normalized);
+
     readModal.classList.add('open');
     readModal.setAttribute('aria-hidden', 'false');
 
@@ -807,12 +1029,16 @@ export function initKotakPosView({
     });
   }
 
-  // Reply from modal
+  // Reply / Continue Conversation from modal (supports both Inbox & Sent)
   if (btnSheetReply) {
     btnSheetReply.addEventListener('click', () => {
       if (!activeModalLetter) return;
-      const targetChar = normalizeMailboxCharacterKey(activeModalLetter.senderCharacter)
-        || normalizeMailboxCharacterKey(activeModalLetter.senderUniverseId || activeModalLetter.universeOrigin);
+      const isRecipient = activeAuthUser?.uid && activeModalLetter.recipientUid === activeAuthUser.uid;
+      const targetChar = isRecipient
+        ? (normalizeMailboxCharacterKey(activeModalLetter.senderCharacter)
+          || normalizeMailboxCharacterKey(activeModalLetter.senderUniverseId || activeModalLetter.universeOrigin))
+        : (normalizeMailboxCharacterKey(activeModalLetter.recipientCharacter)
+          || normalizeMailboxCharacterKey(activeModalLetter.recipientUniverseId));
       if (!targetChar || targetChar === activeUserCharKey) {
         if (onShowToast) onShowToast('Tidak dapat membalas ke diri sendiri.');
         return;
@@ -825,7 +1051,7 @@ export function initKotakPosView({
       activeReplyContext = {
         messageId: originalId,
         recipientCharacter: targetChar,
-        recipientName: targetCfg.name || activeModalLetter.senderName || targetChar,
+        recipientName: targetCfg.name || (isRecipient ? activeModalLetter.senderName : activeModalLetter.recipientName) || targetChar,
         originalTitle
       };
       pendingClientRequestId = null;

@@ -384,9 +384,12 @@ export function initBirthdaySoundtrack(options = {}) {
     }
     if (isMuted) return;
 
-    // Ensure PINWHEEL BGM never overlaps the Birthday Soundtrack
+    // Ensure PINWHEEL & other universe BGM never overlap the Birthday Soundtrack
     if (typeof onPauseBackgroundAudio === 'function') {
       try { onPauseBackgroundAudio(); } catch (_) {}
+    }
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      try { window.dispatchEvent(new CustomEvent('olu:universe-bgm-start', { detail: { source: 'birthday-soundtrack' } })); } catch (_) {}
     }
 
     if (!isPlaying) {
@@ -492,6 +495,9 @@ export function initBirthdaySoundtrack(options = {}) {
     isMuted = Boolean(nextMuted);
     if (persist) {
       writeMutedPreference(isMuted);
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+        try { window.dispatchEvent(new CustomEvent('olu:audio-muted-change', { detail: { muted: isMuted, source: 'birthday-soundtrack' } })); } catch (_) {}
+      }
     }
     if (isMuted) {
       if (audioCtx && masterGain) {

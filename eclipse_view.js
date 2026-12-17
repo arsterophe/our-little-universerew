@@ -21,7 +21,7 @@ import {
   playEclipseChordSuccess
 } from './eclipse_state.js';
 
-export function initEclipseView({ onShowToast, onTriggerSparkle, onNavigateBack } = {}) {
+export function initEclipseView({ onShowToast, onTriggerSparkle, onNavigateBack, onOpenKotakPos } = {}) {
   // DOM Elements
   const eclipseView = document.getElementById('view-eclipse');
   const stageEl = document.getElementById('eclipse-stage');
@@ -869,7 +869,16 @@ export function initEclipseView({ onShowToast, onTriggerSparkle, onNavigateBack 
     if (!modalBackdrop || !modalTitle || !modalBody) return;
     modalTitle.innerHTML = '💌 Kotak Surat Kerajaan Sahabat';
     modalBody.innerHTML = `
-      <div style="display: flex; flex-direction: column; gap: 10px;">
+      <div style="display: flex; flex-direction: column; gap: 12px;">
+        <div class="eclipse-item-card" style="border-color: rgba(192, 132, 252, 0.55); background: rgba(32, 22, 68, 0.85);">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+            <div>
+              <h4 class="eclipse-item-card-title">✉ Kotak Pos Kristal — Sistem Surat Global SHADOW</h4>
+              <p class="eclipse-item-card-desc">Kirim, baca, balas, dan lanjutkan surat pribadi dengan seluruh 7 universe sahabat.</p>
+            </div>
+            <button type="button" class="eclipse-btn-primary" id="btn-eclipse-open-kotak-pos">💌 Buka Kotak Pos Global</button>
+          </div>
+        </div>
         <div class="eclipse-item-card">
           <h4 class="eclipse-item-card-title">Dari Nyanya ⭐: "Untuk Sahabat Penjagaku"</h4>
           <p class="eclipse-item-card-desc">"Terima kasih telah menciptakan tempat yang begitu hangat bagi mimpi-mimpiku, Lele. Gazebo malam selalu menantimu."</p>
@@ -880,6 +889,14 @@ export function initEclipseView({ onShowToast, onTriggerSparkle, onNavigateBack 
         </div>
       </div>
     `;
+    modalBody.querySelector('#btn-eclipse-open-kotak-pos')?.addEventListener('click', () => {
+      closeEclipseSanctuary();
+      if (typeof onOpenKotakPos === 'function') {
+        onOpenKotakPos('inbox');
+      } else if (window.kotakPosController?.openKotakPos) {
+        window.kotakPosController.openKotakPos('shadow', 'lele', 'inbox');
+      }
+    });
     modalBackdrop.classList.add('active');
   }
 

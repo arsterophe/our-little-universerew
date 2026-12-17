@@ -74,6 +74,12 @@ export function openMessagesView(fromView = 'view-private-universe', charKey = n
     'view-kidult-world',
     'view-toyou-world',
     'view-shadow-world',
+    'view-pinwheel-world',
+    'view-yawn-world',
+    'view-ash-world',
+    'view-usagain-world',
+    'view-hot-world',
+    'view-kotak-pos',
     'view-orbit',
     'view-moments',
     'view-photobooth',
@@ -474,7 +480,13 @@ function renderMessageThread(messages) {
       } else if (msg.status === 'failed') {
         statusHtml = `<span class="msg-status-indicator failed" title="Gagal terkirim">⚠️ Gagal</span>`;
       } else {
-        statusHtml = `<span class="msg-status-indicator" title="Terkirim ke Cloud">✓</span>`;
+        const normKey = (k) => (k === 'syma' ? 'abil' : k);
+        const readMap = msg.readBy && typeof msg.readBy === 'object' ? msg.readBy : {};
+        const currentNorm = normKey(current);
+        const recipientRead = Object.keys(readMap).some((readerKey) => normKey(readerKey) !== currentNorm && Boolean(readMap[readerKey]));
+        statusHtml = recipientRead
+          ? `<span class="msg-status-indicator read" title="Sudah dibaca">✓✓</span>`
+          : `<span class="msg-status-indicator" title="Terkirim (belum dibaca)">✓</span>`;
       }
     }
 

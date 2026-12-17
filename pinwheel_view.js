@@ -288,6 +288,9 @@ export function initPinwheelWorld(options = {}) {
     isPlayingMusic = !isPlayingMusic;
     getAudioContext();
     if (isPlayingMusic) {
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+        try { window.dispatchEvent(new CustomEvent('olu:universe-bgm-start', { detail: { source: 'pinwheel' } })); } catch (_) {}
+      }
       vinylEl?.classList.add('is-playing');
       if (btnPlay) btnPlay.textContent = '⏸';
       startMusicMelody();

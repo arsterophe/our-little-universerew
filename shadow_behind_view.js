@@ -115,6 +115,9 @@ export function switchShadowBehindChapter(targetCh) {
 }
 
 export function openBehindShadow({ onShowToast, onTriggerSparkle } = {}) {
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    try { window.dispatchEvent(new CustomEvent('olu:universe-bgm-start', { detail: { source: 'shadow-behind' } })); } catch (_) {}
+  }
   const ov = document.getElementById('shadow-behind-overlay');
   if (ov) {
     ov.classList.add('active');

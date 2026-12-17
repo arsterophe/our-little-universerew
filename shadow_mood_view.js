@@ -5,6 +5,13 @@
  */
 
 export const LELE_UID = '1ArxphLQpAOoOIvH9BKYw0ebD1e2';
+export const SHADOW_TRACK_TITLE = 'Shadow';
+export const SHADOW_TRACK_ARTIST = 'SEVENTEEN';
+export const SHADOW_TRACK_DISPLAY = '♫ Shadow — SEVENTEEN';
+export const SHADOW_AUDIO_URL = new URL('./Audio/Shadow(MP3_160K).mp3', import.meta.url).href;
+
+const GLOBAL_MUTE_STORAGE_KEY = 'olu_audio_muted';
+const SHADOW_VOLUME_STORAGE_KEY = 'olu_shadow_music_vol';
 
 export const SHADOW_MOODS = {
   bahagia: {
@@ -196,11 +203,42 @@ export function initShadowMoodView({
   getActiveAuthUser = null,
   onTriggerSparkle = null,
   onShowToast = null,
+  onPauseOtherAudio = null,
   updateElementState = null
 } = {}) {
   let currentShadowMoodKey = 'tenang';
   let currentShadowSideKey = 'eclipse';
   let isShadowMoodMusicActive = false;
+
+  function readGlobalMute() {
+    try {
+      return localStorage.getItem(GLOBAL_MUTE_STORAGE_KEY) === 'true';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function writeGlobalMute(muted) {
+    try {
+      localStorage.setItem(GLOBAL_MUTE_STORAGE_KEY, muted ? 'true' : 'false');
+    } catch (_) {}
+  }
+
+  function readSavedVolume() {
+    try {
+      const raw = localStorage.getItem(SHADOW_VOLUME_STORAGE_KEY);
+      if (raw !== null) {
+        const parsed = parseFloat(raw);
+        if (!Number.isNaN(parsed)) {
+          return Math.max(0, Math.min(1, parsed));
+        }
+      }
+    } catch (_) {}
+    return 0.7;
+  }
+
+  let shadowMusicVolume = readSavedVolume();
+  let isShadowMusicMuted = readGlobalMute();
 
   function resolveUserUid(activeUser = null) {
     if (activeUser?.uid) return activeUser.uid;
@@ -228,6 +266,10 @@ export function initShadowMoodView({
   const shadowMoodSong = document.getElementById('shadow-mood-song');
   const btnShadowMoodPlay = document.getElementById('btn-shadow-mood-play');
   const shadowMoodMusicIcon = document.getElementById('shadow-mood-music-icon');
+  const btnShadowMusicMute = document.getElementById('btn-shadow-music-mute');
+  const sliderShadowMusicVol = document.getElementById('slider-shadow-music-vol');
+  const shadowAudioEl = document.getElementById('shadow-mood-audio')
+    || (typeof Audio === 'function' ? new Audio(SHADOW_AUDIO_URL) : null);
   const shadowMoodOptionsBar = document.getElementById('shadow-mood-options-bar');
   const shadowMoodOptionPills = document.querySelectorAll('.shadow-mood-option-pill');
 
@@ -253,7 +295,10 @@ export function initShadowMoodView({
 
     if (shadowMoodIcon) shadowMoodIcon.textContent = moodData.icon;
     if (shadowMoodText) shadowMoodText.textContent = moodData.label;
-    if (shadowMoodSong) shadowMoodSong.textContent = moodData.songTitle;
+    if (shadowMoodSong) {
+      shadowMoodSong.textContent = SHADOW_TRACK_DISPLAY;
+      shadowMoodSong.title = `${SHADOW_TRACK_TITLE} — ${SHADOW_TRACK_ARTIST}`;
+    }
 
     // Update active pill
     if (shadowMoodOptionPills && shadowMoodOptionPills.length > 0) {
@@ -318,12 +363,12 @@ export function initShadowMoodView({
       if (onShowToast) {
         onShowToast(
           isShadowMoodMusicActive
-            ? `☾ Mood hari ini: ${moodData.icon} ${moodData.label} · Memutar: ${moodData.songTitle} ♫`
-            : `☾ Mood hari ini: ${moodData.icon} ${moodData.label} · Rekomendasi lagu: ${moodData.songTitle} ♫`
+            ? `☾ Mood hari ini: ${moodData.icon} ${moodData.label} · Memutar: ${SHADOW_TRACK_TITLE} — ${SHADOW_TRACK_ARTIST} ♫`
+            : `☾ Mood hari ini: ${moodData.icon} ${moodData.label} · ${SHADOW_TRACK_DISPLAY}`
         );
       }
 
-      if (isShadowMoodMusicActive) {
+      if (isShadowMoodMusicActive && !shadowAudioEl) {
         playShadowChord(moodData.roots);
       }
     }
@@ -399,8 +444,10 @@ export function initShadowMoodView({
         }
       }
 
-      // Play thematic chord
-      playShadowChord(sideData.roots, 1.6);
+      // Play thematic chord only when MP3 track is not playing (prevents audio collision)
+      if (!isShadowMoodMusicActive && !isShadowMusicMuted) {
+        playShadowChord(sideData.roots, 1.6);
+      }
     }
   }
 
@@ -541,21 +588,229 @@ export function initShadowMoodView({
     });
   }
 
-  // Sound Play Toggle
+  function updateShadowMusicUI() {
+    if (shadowMoodSong) {
+      shadowMoodSong.textContent = SHADOW_TRACK_DISPLAY;
+      shadowMoodSong.title = `${SHADOW_TRACK_TITLE} — ${SHADOW_TRACK_ARTIST}`;
+    }
+    if (btnShadowMoodPlay) {
+      btnShadowMoodPlay.classList.toggle('is-playing', isShadowMoodMusicActive);
+      btnShadowMoodPlay.setAttribute('aria-pressed', isShadowMoodMusicActive ? 'true' : 'false');
+      btnShadowMoodPlay.title = isShadowMoodMusicActive
+        ? `Jeda ${SHADOW_TRACK_TITLE} — ${SHADOW_TRACK_ARTIST}`
+        : `Putar ${SHADOW_TRACK_TITLE} — ${SHADOW_TRACK_ARTIST}`;
+    }
+    if (shadowMoodMusicIcon) {
+      shadowMoodMusicIcon.textContent = isShadowMoodMusicActive ? '⏸' : '▶';
+    }
+    if (btnShadowMusicMute) {
+      btnShadowMusicMute.classList.toggle('is-muted', isShadowMusicMuted || shadowMusicVolume === 0);
+      btnShadowMusicMute.setAttribute('aria-pressed', isShadowMusicMuted ? 'true' : 'false');
+      btnShadowMusicMute.textContent = (isShadowMusicMuted || shadowMusicVolume === 0)
+        ? '🔇'
+        : (shadowMusicVolume <= 0.45 ? '🔉' : '🔊');
+    }
+    if (sliderShadowMusicVol) {
+      sliderShadowMusicVol.value = isShadowMusicMuted ? 0 : Math.round(shadowMusicVolume * 100);
+    }
+  }
+
+  function syncShadowAudioProperties() {
+    if (!shadowAudioEl) {
+      updateShadowMusicUI();
+      return;
+    }
+    if (!shadowAudioEl.src || shadowAudioEl.getAttribute('src') !== SHADOW_AUDIO_URL) {
+      // Preserve explicit attribute check without triggering autoplay
+      if (!shadowAudioEl.src) {
+        shadowAudioEl.src = SHADOW_AUDIO_URL;
+      }
+    }
+    shadowAudioEl.loop = true;
+    shadowAudioEl.autoplay = false;
+    shadowAudioEl.muted = Boolean(isShadowMusicMuted);
+    shadowAudioEl.volume = isShadowMusicMuted ? 0 : shadowMusicVolume;
+    updateShadowMusicUI();
+  }
+
+  function pauseShadowMusic({ silent = true } = {}) {
+    isShadowMoodMusicActive = false;
+    if (shadowAudioEl && !shadowAudioEl.paused) {
+      try {
+        shadowAudioEl.pause();
+      } catch (_) {}
+    }
+    updateShadowMusicUI();
+    if (!silent && onShowToast) {
+      onShowToast(`⏸ ${SHADOW_TRACK_TITLE} — ${SHADOW_TRACK_ARTIST} dijeda ✧`);
+    }
+  }
+
+  async function playShadowMusic({ silent = false } = {}) {
+    isShadowMusicMuted = readGlobalMute();
+    syncShadowAudioProperties();
+
+    if (typeof onPauseOtherAudio === 'function') {
+      try { onPauseOtherAudio(); } catch (_) {}
+    }
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      try {
+        window.dispatchEvent(new CustomEvent('olu:universe-bgm-start', {
+          detail: { source: 'shadow-mood' }
+        }));
+      } catch (_) {}
+    }
+
+    if (!shadowAudioEl) return false;
+    if (!shadowAudioEl.src) {
+      shadowAudioEl.src = SHADOW_AUDIO_URL;
+    }
+
+    isShadowMoodMusicActive = true;
+    updateShadowMusicUI();
+
+    try {
+      const playPromise = shadowAudioEl.play();
+      if (playPromise && typeof playPromise.then === 'function') {
+        await playPromise;
+      }
+      if (!silent && onShowToast) {
+        if (isShadowMusicMuted || shadowMusicVolume === 0) {
+          onShowToast(`🔇 Audio sedang bisu (Mute) · ${SHADOW_TRACK_TITLE} — ${SHADOW_TRACK_ARTIST}`);
+        } else {
+          onShowToast(`♫ Memutar: ${SHADOW_TRACK_TITLE} — ${SHADOW_TRACK_ARTIST} ✧`);
+        }
+      }
+      return true;
+    } catch (err) {
+      isShadowMoodMusicActive = false;
+      updateShadowMusicUI();
+      if (!silent && onShowToast) {
+        onShowToast(`✧ Klik tombol Putar untuk mendengarkan ${SHADOW_TRACK_TITLE} — ${SHADOW_TRACK_ARTIST}`);
+      }
+      console.warn('SHADOW audio playback prevented or unavailable:', err);
+      return false;
+    }
+  }
+
+  function toggleShadowMusic() {
+    if (isShadowMoodMusicActive) {
+      pauseShadowMusic({ silent: false });
+    } else {
+      playShadowMusic({ silent: false });
+    }
+  }
+
+  function setShadowMusicVolume(nextVol, { persist = true } = {}) {
+    const clamped = Math.max(0, Math.min(1, Number(nextVol)));
+    shadowMusicVolume = Number.isNaN(clamped) ? 0.7 : clamped;
+    if (shadowMusicVolume > 0 && isShadowMusicMuted) {
+      isShadowMusicMuted = false;
+      writeGlobalMute(false);
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+        try {
+          window.dispatchEvent(new CustomEvent('olu:audio-muted-change', { detail: { muted: false, source: 'shadow-mood' } }));
+        } catch (_) {}
+      }
+    }
+    if (persist) {
+      try { localStorage.setItem(SHADOW_VOLUME_STORAGE_KEY, String(shadowMusicVolume)); } catch (_) {}
+    }
+    syncShadowAudioProperties();
+  }
+
+  function setShadowMusicMuted(nextMuted, { persist = true, notify = true } = {}) {
+    isShadowMusicMuted = Boolean(nextMuted);
+    if (persist) {
+      writeGlobalMute(isShadowMusicMuted);
+    }
+    syncShadowAudioProperties();
+    if (notify && typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      try {
+        window.dispatchEvent(new CustomEvent('olu:audio-muted-change', { detail: { muted: isShadowMusicMuted, source: 'shadow-mood' } }));
+      } catch (_) {}
+    }
+    return isShadowMusicMuted;
+  }
+
+  function toggleShadowMusicMute() {
+    const next = setShadowMusicMuted(!isShadowMusicMuted, { persist: true, notify: true });
+    if (onShowToast) {
+      onShowToast(next
+        ? `🔇 Audio SHADOW dibisukan (${SHADOW_TRACK_TITLE} — ${SHADOW_TRACK_ARTIST})`
+        : `🔊 Audio SHADOW aktif (${SHADOW_TRACK_TITLE} — ${SHADOW_TRACK_ARTIST})`);
+    }
+    return next;
+  }
+
+  function syncAudioMutePreference() {
+    isShadowMusicMuted = readGlobalMute();
+    syncShadowAudioProperties();
+  }
+
+  // Configure MP3 player safely (zero autoplay on page load)
+  if (shadowAudioEl) {
+    shadowAudioEl.preload = 'none';
+    shadowAudioEl.loop = true;
+    shadowAudioEl.autoplay = false;
+    shadowAudioEl.src = SHADOW_AUDIO_URL;
+    shadowAudioEl.addEventListener('play', () => {
+      isShadowMoodMusicActive = true;
+      updateShadowMusicUI();
+    });
+    shadowAudioEl.addEventListener('pause', () => {
+      if (isShadowMoodMusicActive) {
+        isShadowMoodMusicActive = false;
+        updateShadowMusicUI();
+      }
+    });
+    shadowAudioEl.addEventListener('ended', () => {
+      if (!shadowAudioEl.loop) {
+        isShadowMoodMusicActive = false;
+        updateShadowMusicUI();
+      }
+    });
+    syncShadowAudioProperties();
+  }
+
+  // Sound Play Toggle (Shadow — SEVENTEEN)
   if (btnShadowMoodPlay) {
     btnShadowMoodPlay.addEventListener('click', (e) => {
       e.stopPropagation();
-      isShadowMoodMusicActive = !isShadowMoodMusicActive;
-      btnShadowMoodPlay.classList.toggle('is-playing', isShadowMoodMusicActive);
-      if (shadowMoodMusicIcon) {
-        shadowMoodMusicIcon.textContent = isShadowMoodMusicActive ? '⏸' : '▶';
+      toggleShadowMusic();
+    });
+  }
+
+  if (btnShadowMusicMute) {
+    btnShadowMusicMute.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleShadowMusicMute();
+    });
+  }
+
+  if (sliderShadowMusicVol) {
+    sliderShadowMusicVol.addEventListener('input', (e) => {
+      e.stopPropagation();
+      const val = parseFloat(e.target.value);
+      setShadowMusicVolume(Number.isNaN(val) ? 0.7 : val / 100);
+    });
+    sliderShadowMusicVol.addEventListener('click', (e) => e.stopPropagation());
+  }
+
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('olu:universe-bgm-start', (e) => {
+      if (e?.detail?.source && e.detail.source !== 'shadow-mood') {
+        pauseShadowMusic({ silent: true });
       }
-      const moodData = SHADOW_MOODS[currentShadowMoodKey] || SHADOW_MOODS.tenang;
-      if (isShadowMoodMusicActive) {
-        playShadowChord(moodData.roots);
-        if (onShowToast) onShowToast(`♫ Memutar ${moodData.songTitle}: ${moodData.songDesc} ✧`);
-      } else {
-        if (onShowToast) onShowToast('⏸ Alunan musik suasana dijeda ✧');
+    });
+    window.addEventListener('olu:audio-muted-change', (e) => {
+      if (e?.detail?.source !== 'shadow-mood') {
+        syncAudioMutePreference();
+      }
+    });
+    window.addEventListener('storage', (e) => {
+      if (e?.key === GLOBAL_MUTE_STORAGE_KEY) {
+        syncAudioMutePreference();
       }
     });
   }
@@ -600,6 +855,21 @@ export function initShadowMoodView({
     toggleShadowMoodPicker,
     openShadowMoodHistory,
     closeShadowMoodHistory,
-    renderShadowMoodHistory
+    renderShadowMoodHistory,
+    playShadowMusic,
+    pauseShadowMusic,
+    toggleShadowMusic,
+    setShadowMusicVolume,
+    setShadowMusicMuted,
+    toggleShadowMusicMute,
+    syncAudioMutePreference,
+    getMusicStatus: () => ({
+      title: SHADOW_TRACK_TITLE,
+      artist: SHADOW_TRACK_ARTIST,
+      src: SHADOW_AUDIO_SRC,
+      isPlaying: isShadowMoodMusicActive,
+      isMuted: isShadowMusicMuted,
+      volume: shadowMusicVolume
+    })
   };
 }
