@@ -171,6 +171,11 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
   let unsubOwnerVisits = null;
   let unsubOwnerGrants = null;
   let unsubVisitorGrants = null;
+  let unsubBgOwnerPending = null;
+  let bgWatchedUniverseId = null;
+  let knownPendingVisitorUids = new Set();
+  let bgPendingWatcherPrimed = false;
+  let feedbackAutoHideTimer = null;
   let liveTickerTimer = null;
 
   let selectedVisitorUid = null;
@@ -228,7 +233,7 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
           </button>
         </nav>
 
-        <div class="ur-feedback-banner" id="ur-console-feedback" style="margin:0 1.35rem 0.6rem;"></div>
+        <div class="ur-feedback-banner" id="ur-console-feedback" role="status" aria-live="polite"></div>
         <div class="ur-dialog-body" id="ur-modal-body"></div>
       </div>
     `;
@@ -246,6 +251,7 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
       btn.addEventListener('click', () => {
         activeTab = btn.getAttribute('data-ur-tab') || 'config';
         ownerBackdrop.querySelectorAll('.ur-tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+        clearConsoleFeedback();
         renderOwnerConsoleBody();
       });
     });
@@ -292,7 +298,7 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
       floatingOwnerBtn.id = 'btn-owner-my-universe-rules';
       floatingOwnerBtn.className = 'ur-floating-owner-btn';
       floatingOwnerBtn.setAttribute('aria-label', 'Buka My Universe, My Rules');
-      floatingOwnerBtn.innerHTML = `<span>🛡️</span><span>My Universe, My Rules</span>`;
+      floatingOwnerBtn.innerHTML = `<span>🛡️</span><span>My Universe, My Rules</span><span class="ur-floating-pending-badge" id="ur-floating-pending-badge" style="display:none;">0</span>`;
       floatingOwnerBtn.addEventListener('click', () => {
         if (currentViewedUniverseId) {
           openOwnerRulesModal(currentViewedUniverseId);
@@ -315,6 +321,62 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
     }
   }
 
+  function syncFloatingPendingBadge(count) {
+    const badge = floatingOwnerBtn?.querySelector('#ur-floating-pending-badge');
+    if (badge) {
+      badge.style.display = count > 0 ? 'inline-flex' : 'none';
+      badge.textContent = String(count);
+    }
+  }
+
+  function stopOwnerPendingWatcher() {
+    if (unsubBgOwnerPending) {
+      try { unsubBgOwnerPending(); } catch (_) {}
+      unsubBgOwnerPending = null;
+    }
+    bgWatchedUniverseId = null;
+    knownPendingVisitorUids = new Set();
+    bgPendingWatcherPrimed = false;
+    syncFloatingPendingBadge(0);
+  }
+
+  function startOwnerPendingWatcher(universeId) {
+    const def = getUniverseDefinition(universeId);
+    if (!def || !isUniverseOwner(def.universeId)) {
+      stopOwnerPendingWatcher();
+      return;
+    }
+    if (bgWatchedUniverseId === def.universeId && unsubBgOwnerPending) return;
+
+    stopOwnerPendingWatcher();
+    bgWatchedUniverseId = def.universeId;
+    bgPendingWatcherPrimed = false;
+    knownPendingVisitorUids = new Set();
+
+    unsubBgOwnerPending = subscribeUniverseGrants(def.universeId, (grants) => {
+      const pendingList = grants.filter(g => g.status === GRANT_STATUS.PENDING);
+      syncFloatingPendingBadge(pendingList.length);
+
+      const nextPendingSet = new Set(pendingList.map(g => g.visitorUid));
+      if (bgPendingWatcherPrimed) {
+        for (const req of pendingList) {
+          if (!knownPendingVisitorUids.has(req.visitorUid)) {
+            const origin = getCharacterOriginUniverse(req.visitorUid) || getCharacterOriginUniverse(req.visitorChar);
+            const originLabel = origin ? `${origin.symbol} ${origin.universeName}` : (req.visitorChar || 'OLU');
+            const alertMsg = `📩 Permintaan akses baru dari ${req.visitorName || req.visitorChar} (${originLabel}) ke ${def.universeName}!`;
+            if (ownerBackdrop?.classList.contains('open')) {
+              showConsoleFeedback(alertMsg, 'info');
+            } else if (onShowToast) {
+              onShowToast(alertMsg);
+            }
+          }
+        }
+      }
+      knownPendingVisitorUids = nextPendingSet;
+      bgPendingWatcherPrimed = true;
+    }, () => {});
+  }
+
   function updateCountsBadges() {
     if (!ownerBackdrop) return;
     let pendingCount = 0;
@@ -326,6 +388,7 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
       pendingEl.style.display = pendingCount > 0 ? 'inline-block' : 'none';
       pendingEl.textContent = String(pendingCount);
     }
+    syncFloatingPendingBadge(pendingCount);
 
   let liveCount = 0;
     const now = getServerNowMs();
@@ -344,18 +407,35 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
   let isLoadingOwnerConsole = false;
 
   function clearConsoleFeedback() {
+    if (feedbackAutoHideTimer) {
+      clearTimeout(feedbackAutoHideTimer);
+      feedbackAutoHideTimer = null;
+    }
     const el = ownerBackdrop?.querySelector('#ur-console-feedback');
     if (el) {
-      el.textContent = '';
+      el.innerHTML = '';
       el.className = 'ur-feedback-banner';
     }
   }
 
-  function showConsoleFeedback(msg, type = 'success') {
+  function showConsoleFeedback(msg, type = 'success', sticky = false) {
+    if (feedbackAutoHideTimer) {
+      clearTimeout(feedbackAutoHideTimer);
+      feedbackAutoHideTimer = null;
+    }
     const el = ownerBackdrop?.querySelector('#ur-console-feedback');
     if (el) {
-      el.textContent = msg;
       el.className = `ur-feedback-banner visible ${type}`;
+      el.innerHTML = `
+        <span class="ur-feedback-text">${escapeHtml(msg)}</span>
+        <button type="button" class="ur-feedback-dismiss" aria-label="Tutup notifikasi">✕</button>
+      `;
+      el.querySelector('.ur-feedback-dismiss')?.addEventListener('click', clearConsoleFeedback);
+      if (type !== 'error' && !sticky) {
+        feedbackAutoHideTimer = setTimeout(() => {
+          clearConsoleFeedback();
+        }, 6500);
+      }
     }
     if (onShowToast) onShowToast(msg);
   }
@@ -448,8 +528,8 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
     const configStatusBanner = cfgErrBanner
       ? `<div class="ur-feedback-banner visible error">❌ Izin gagal dimuat (${escapeHtml(cfgErrBanner?.code || 'error')}): ${escapeHtml(cfgErrBanner?.message || '')}${isPermDeniedErr ? ' — Pastikan Firestore Security Rules terbaru telah di-deploy pada project Firebase aktif.' : ''}</div>`
       : (!ownerConfigState?.isConfigured
-        ? `<div class="ur-feedback-banner visible" style="background:rgba(245,158,11,0.14); border-color:rgba(251,191,36,0.45); color:#fde68a;">⚙️ Izin belum dikonfigurasi — Belum ada dokumen mode untuk ${escapeHtml(def.universeName)} di Firestore. Pilih mode masuk di bawah lalu klik <strong>Simpan Mode Universe</strong>.</div>`
-        : `<div class="ur-feedback-banner visible success">✅ Izin berhasil dimuat dari Firestore · Mode aktif: <strong>${escapeHtml(defaultModeLabel(ownerConfigState.defaultMode))}</strong></div>`);
+        ? `<div class="ur-feedback-banner visible warning">⚙️ Mode universe belum tersimpan di Firestore untuk ${escapeHtml(def.universeName)}. Pilih mode di bawah lalu klik <strong>Simpan Mode Universe</strong>.</div>`
+        : '');
 
     body.innerHTML = `
       ${configStatusBanner}
@@ -806,8 +886,8 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
       : (cfgErr
         ? `<div class="ur-feedback-banner visible error">❌ Mode default universe gagal dimuat (${escapeHtml(cfgErr?.code || 'error')}): ${escapeHtml(cfgErr?.message || '')}</div>`
         : (!ownerConfigState?.isConfigured
-          ? `<div class="ur-feedback-banner visible" style="background:rgba(245,158,11,0.14); border-color:rgba(251,191,36,0.45); color:#fde68a;">⚙️ Izin belum dikonfigurasi — Belum ada pengaturan mode universe di Firestore. Atur mode di Tab 1 atau simpan izin khusus per pengunjung di bawah.</div>`
-          : `<div class="ur-feedback-banner visible success">✅ Izin berhasil dimuat dari Firestore (${ownerGrantsMap.size} izin khusus tersimpan)</div>`));
+          ? `<div class="ur-feedback-banner visible warning">⚙️ Mode default universe belum tersimpan di Firestore. Kamu tetap bisa langsung mengatur dan menyimpan izin khusus per pengunjung di bawah.</div>`
+          : ''));
 
     body.innerHTML = `
       ${visitorsStatusBanner}
@@ -1176,7 +1256,7 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
     });
 
     body.innerHTML = `
-      ${ownerSectionErrors.visits ? `<div class="ur-feedback-banner visible error">❌ Riwayat kunjungan gagal dimuat (${escapeHtml(ownerSectionErrors.visits?.code || 'error')}): ${escapeHtml(ownerSectionErrors.visits?.message || '')}</div>` : `<div class="ur-feedback-banner visible success">✅ Riwayat &amp; status kunjungan berhasil dimuat dari Firestore</div>`}
+      ${ownerSectionErrors.visits ? `<div class="ur-feedback-banner visible error">❌ Riwayat kunjungan gagal dimuat (${escapeHtml(ownerSectionErrors.visits?.code || 'error')}): ${escapeHtml(ownerSectionErrors.visits?.message || '')}</div>` : ''}
       <div class="ur-section-card">
         <h3 class="ur-section-title">
           <span>🟢 Live Visitors — Sedang Berkunjung ke ${escapeHtml(def.universeName)} (${liveSessions.length})</span>
@@ -1551,6 +1631,9 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
         const msgInput = card.querySelector(`.ur-vr-msg[data-u="${uId}"]`);
         const msg = msgInput?.value || '';
         const fb = card.querySelector('#ur-vr-feedback');
+        const origLabel = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = '⏳ Mengirim...';
         try {
           const saved = await requestUniverseAccess(uId, msg);
           visitorOwnGrantsMap.set(uId, saved);
@@ -1560,7 +1643,12 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
             nextFb.textContent = `✅ Permintaan akses ke ${getUniverseDefinition(uId)?.universeName || uId} terkirim!`;
             nextFb.className = 'ur-feedback-banner visible success';
           }
+          if (onShowToast) onShowToast(`💌 Permintaan akses ke ${getUniverseDefinition(uId)?.universeName || uId} berhasil dikirim!`);
         } catch (err) {
+          if (document.body.contains(btn)) {
+            btn.disabled = false;
+            btn.textContent = origLabel;
+          }
           if (fb) {
             fb.textContent = `❌ ${err?.message || 'Gagal mengirim permintaan.'}`;
             fb.className = 'ur-feedback-banner visible error';
@@ -1718,15 +1806,28 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
     card.querySelector('#btn-ur-send-request')?.addEventListener('click', async () => {
       const msg = card.querySelector('#ur-request-msg')?.value || '';
       const fb = card.querySelector('#ur-gate-feedback');
+      const btn = card.querySelector('#btn-ur-send-request');
+      const origLabel = btn?.textContent || '💌 Kirim Permintaan Akses';
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = '⏳ Mengirim ke server...';
+      }
       try {
         await requestUniverseAccess(def.universeId, msg);
         if (fb) {
           fb.textContent = `✅ Permintaan akses terkirim kepada ${def.ownerName}! Menunggu persetujuan.`;
           fb.className = 'ur-feedback-banner visible success';
         }
-        const btn = card.querySelector('#btn-ur-send-request');
-        if (btn) btn.disabled = true;
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = '✓ Permintaan Terkirim';
+        }
+        if (onShowToast) onShowToast(`💌 Permintaan akses ke ${def.universeName} berhasil dikirim kepada ${def.ownerName}.`);
       } catch (err) {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = origLabel;
+        }
         if (fb) {
           fb.textContent = `❌ ${err?.message || 'Gagal mengirim permintaan.'}`;
           fb.className = 'ur-feedback-banner visible error';
@@ -1749,8 +1850,15 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
     ensureFloatingControlsDOM();
     currentViewedUniverseId = normalizeUniverseId(universeId);
 
+    const actor = resolveAuthenticatedActor();
     const ctx = getActiveUniverseContext();
     const isOwnerHere = Boolean(currentViewedUniverseId && isUniverseOwner(currentViewedUniverseId));
+
+    if (actor?.universeId) {
+      startOwnerPendingWatcher(actor.universeId);
+    } else {
+      stopOwnerPendingWatcher();
+    }
 
     if (floatingOwnerBtn) {
       floatingOwnerBtn.setAttribute('data-universe', currentViewedUniverseId || '');

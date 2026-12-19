@@ -131,7 +131,7 @@ const FEATURE_CONTAINER_MAP = [
   { selector: '#view-moments, #pinwheel-gallery-modal, #yawn-gallery-modal, #ash-gallery-modal, #usagain-gallery-modal', featureKey: 'moments' },
   { selector: '#view-photobooth', featureKey: 'photobooth' },
   { selector: '#view-orbit', featureKey: 'orbit' },
-  { selector: '#view-shadow-behind, #view-kidult-behind, #view-toyou-behind, #view-pinwheel-behind, #view-yawn-behind, #view-lotus-behind, #view-ash-behind', featureKey: 'behind' },
+  { selector: '#view-shadow-behind, #view-kidult-behind, #view-toyou-behind, #view-pinwheel-behind, #view-yawn-behind, #view-lotus-behind, #view-ash-behind, #ash-behind-overlay, #hot-behind-overlay', featureKey: 'behind' },
   { selector: '#view-art-gallery, #view-shadow-art-gallery', featureKey: 'art_gallery' },
   { selector: '#view-shadow-garden, #usagain-garden-modal', featureKey: 'garden' },
   { selector: '#view-shadow-gazebo, #view-kidult-gazebo, #view-toyou-gazebo, #view-pinwheel-gazebo, #view-yawn-gazebo, #view-usagain-gazebo, #view-hot-gazebo', featureKey: 'gazebo' },

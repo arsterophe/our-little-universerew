@@ -678,6 +678,7 @@ export function evaluateUniverseAccess({
         isOwner: false,
         accessLevel: ACCESS_LEVELS.FULL_ACCESS,
         reason: 'granted_full',
+        config,
         grant,
         allowedFeatures: allFeatureKeys,
         featurePermissions,
@@ -694,6 +695,7 @@ export function evaluateUniverseAccess({
         isOwner: false,
         accessLevel: effectiveLevel,
         reason: effectiveLevel === ACCESS_LEVELS.FULL_ACCESS ? 'granted_full' : 'granted_limited',
+        config,
         grant,
         allowedFeatures: derivedAllowedFeatures,
         featurePermissions,
@@ -709,6 +711,7 @@ export function evaluateUniverseAccess({
         isOwner: false,
         accessLevel: ACCESS_LEVELS.LIMITED_ACCESS,
         reason: 'granted_limited',
+        config,
         grant,
         allowedFeatures: derivedAllowedFeatures,
         featurePermissions,
@@ -724,6 +727,7 @@ export function evaluateUniverseAccess({
         isOwner: false,
         accessLevel: ACCESS_LEVELS.VIEW_ONLY,
         reason: 'granted_view_only',
+        config,
         grant,
         allowedFeatures: derivedAllowedFeatures,
         featurePermissions,
@@ -742,6 +746,7 @@ export function evaluateUniverseAccess({
       isOwner: false,
       accessLevel: ACCESS_LEVELS.NO_ACCESS,
       reason: 'private_lock',
+      config,
       allowedFeatures: [],
       featurePermissions: Object.fromEntries(allFeatureKeys.map(k => [k, FEATURE_PERMISSIONS.DENIED])),
       isViewOnly: false,
@@ -754,6 +759,7 @@ export function evaluateUniverseAccess({
       isOwner: false,
       accessLevel: ACCESS_LEVELS.NO_ACCESS,
       reason: 'approval_required',
+      config,
       allowedFeatures: [],
       featurePermissions: Object.fromEntries(allFeatureKeys.map(k => [k, FEATURE_PERMISSIONS.DENIED])),
       isViewOnly: false,
@@ -769,6 +775,7 @@ export function evaluateUniverseAccess({
       isOwner: false,
       accessLevel: ACCESS_LEVELS.LIMITED_ACCESS,
       reason: 'default_limited_access',
+      config,
       allowedFeatures: defAllowed,
       featurePermissions: defPerms,
       isViewOnly: defAllView,
@@ -781,6 +788,7 @@ export function evaluateUniverseAccess({
     isOwner: false,
     accessLevel: ACCESS_LEVELS.FULL_ACCESS,
     reason: 'default_open_friends',
+    config,
     allowedFeatures: allFeatureKeys,
     featurePermissions: Object.fromEntries(allFeatureKeys.map(k => [k, FEATURE_PERMISSIONS.ALLOWED])),
     isViewOnly: false,
@@ -1741,7 +1749,7 @@ export async function startUniverseVisitSession(universeKeyOrAlias, evaluation, 
       unsubGrant: null,
       unsubConfig: null,
       onRevoked: typeof onRevoked === 'function' ? onRevoked : null,
-      latestConfig: null,
+      latestConfig: evaluation.config || null,
       latestGrant: evaluation.grant || null
     };
     activeVisitContext = ctx;
@@ -2130,6 +2138,25 @@ export function isSpecialBirthdayExemptTarget(targetId = '') {
 // Best-effort unload/refresh cleanup: pause timers & listeners while preserving active visitId for F5 refresh resume.
 // True tab closes automatically transition to inactive_timeout via VISIT_STALE_TIMEOUT_MS in classifyVisitSession.
 if (typeof window !== 'undefined') {
+  // Handle network reconnect cleanly without creating duplicate visit records
+  window.addEventListener('online', () => {
+    const ctx = activeVisitContext;
+    if (!ctx || !hasLiveFirestore()) return;
+    const durSec = Math.max(0, Math.round((getServerNowMs() - (ctx.startedAtMs || getServerNowMs())) / 1000));
+    updateDoc(doc(db, 'universe_visit_logs', ctx.visitId), {
+      status: VISIT_STATUS.ACTIVE,
+      lastHeartbeatAt: serverTimestamp(),
+      durationSeconds: durSec
+    }).catch((err) => {
+      if (err?.code === 'permission-denied' && activeVisitContext === ctx && ctx.onRevoked) {
+        clearUniverseRulesCache(ctx.universeId);
+        const revCallback = ctx.onRevoked;
+        stopActiveUniverseVisitSession({ reason: 'access_revoked', graceful: true }).catch(() => {});
+        revCallback({ reason: 'revoked', error: err });
+      }
+    });
+  });
+
   window.addEventListener('pagehide', () => {
     const ctx = activeVisitContext;
     if (!ctx) return;
