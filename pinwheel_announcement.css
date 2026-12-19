@@ -1,0 +1,558 @@
+/* ==========================================================================
+   PINWHEEL — SECRET IN-GAME ANNOUNCEMENT PANEL (SYMA)
+   Aesthetic: In-game Event Notice · Midnight Blue, Violet, Soft Lavender, Silver
+   ========================================================================== */
+
+/* Base (closed / exit) state — NEVER set display unconditionally on <dialog> */
+dialog.pw-announce-dialog {
+  padding: 0;
+  margin: auto;
+  border: none;
+  background: transparent;
+  color: #eef2ff;
+  width: min(92vw, 620px);
+  max-width: min(92vw, 620px);
+  max-height: min(90dvh, 780px);
+  overflow: visible;
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  box-sizing: border-box;
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 0.34s;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-behavior: allow-discrete;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.pw-announce-dialog {
+    transform: translateY(14px) scale(0.95);
+  }
+}
+
+/* Modal scroll containment (Modern Web Guidance) */
+dialog.pw-announce-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+/* Open state — scoped strictly to [open] & supports Firefox/Safari exit fallback */
+dialog.pw-announce-dialog[open] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+dialog.pw-announce-dialog[open]:where(:not([data-closing])) {
+  opacity: 1;
+}
+
+@starting-style {
+  dialog.pw-announce-dialog[open]:where(:not([data-closing])) {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.pw-announce-dialog[open]:where(:not([data-closing])) {
+    transform: translateY(0) scale(1);
+  }
+
+  @starting-style {
+    dialog.pw-announce-dialog[open]:where(:not([data-closing])) {
+      transform: translateY(16px) scale(0.94);
+    }
+  }
+}
+
+/* Backdrop */
+dialog.pw-announce-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: radial-gradient(circle at 50% 32%, rgba(56, 36, 114, 0.42) 0%, rgba(5, 7, 22, 0.72) 70%);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  opacity: 0;
+  transition-property: opacity, display, overlay;
+  transition-duration: 0.32s;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+dialog.pw-announce-dialog[open]:where(:not([data-closing]))::backdrop {
+  opacity: 1;
+}
+
+@starting-style {
+  dialog.pw-announce-dialog[open]:where(:not([data-closing]))::backdrop {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.pw-announce-dialog,
+  dialog.pw-announce-dialog::backdrop {
+    transition-duration: 0.12s;
+  }
+}
+
+/* Main In-Game Event Card Frame */
+.pw-announce-frame {
+  position: relative;
+  width: 100%;
+  max-height: min(90dvh, 780px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 22px;
+  overflow: hidden;
+  background:
+    radial-gradient(120% 85% at 50% 0%, rgba(124, 58, 237, 0.24) 0%, rgba(15, 19, 52, 0.96) 52%, rgba(8, 10, 29, 0.98) 100%);
+  border: 1px solid rgba(216, 180, 254, 0.44);
+  box-shadow:
+    0 0 0 1px rgba(226, 232, 240, 0.14) inset,
+    0 0 42px rgba(139, 92, 246, 0.34),
+    0 24px 64px rgba(3, 5, 18, 0.82);
+  box-sizing: border-box;
+}
+
+/* Luminous Silver-Lavender Corner Accents */
+.pw-announce-corner {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  pointer-events: none;
+  z-index: 4;
+  opacity: 0.78;
+}
+
+.pw-announce-corner--tl {
+  top: 6px;
+  left: 6px;
+  border-top: 1.5px solid rgba(226, 232, 240, 0.72);
+  border-left: 1.5px solid rgba(226, 232, 240, 0.72);
+  border-top-left-radius: 14px;
+}
+
+.pw-announce-corner--tr {
+  top: 6px;
+  right: 6px;
+  border-top: 1.5px solid rgba(226, 232, 240, 0.72);
+  border-right: 1.5px solid rgba(226, 232, 240, 0.72);
+  border-top-right-radius: 14px;
+}
+
+.pw-announce-corner--bl {
+  bottom: 6px;
+  left: 6px;
+  border-bottom: 1.5px solid rgba(196, 181, 253, 0.6);
+  border-left: 1.5px solid rgba(196, 181, 253, 0.6);
+  border-bottom-left-radius: 14px;
+}
+
+.pw-announce-corner--br {
+  bottom: 6px;
+  right: 6px;
+  border-bottom: 1.5px solid rgba(196, 181, 253, 0.6);
+  border-right: 1.5px solid rgba(196, 181, 253, 0.6);
+  border-bottom-right-radius: 14px;
+}
+
+/* Top-Right Close (X) Button */
+.pw-announce-close-icon {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 6;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid rgba(226, 232, 240, 0.42);
+  background: rgba(11, 14, 38, 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #f1f5f9;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 4px 16px rgba(4, 6, 20, 0.5), 0 0 14px rgba(167, 139, 250, 0.25);
+  transition: transform 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.pw-announce-close-icon:hover {
+  background: rgba(76, 42, 133, 0.85);
+  border-color: rgba(248, 250, 252, 0.8);
+  box-shadow: 0 0 18px rgba(196, 181, 253, 0.52);
+  transform: scale(1.06);
+}
+
+.pw-announce-close-icon:focus-visible {
+  outline: 2px solid #e9d5ff;
+  outline-offset: 2px;
+}
+
+/* Layout Wrapper */
+.pw-announce-layout {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(196, 181, 253, 0.35) transparent;
+}
+
+/* Hero Illustration Stage (Preserves 1672x941 Original Artwork Without Cropping) */
+.pw-announce-media {
+  position: relative;
+  width: 100%;
+  flex-shrink: 0;
+  padding: 12px 12px 0;
+  box-sizing: border-box;
+}
+
+.pw-announce-media-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1672 / 941;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #080b1f;
+  border: 1px solid rgba(216, 180, 254, 0.32);
+  box-shadow: 0 10px 28px rgba(4, 6, 20, 0.55), 0 0 24px rgba(124, 58, 237, 0.24);
+}
+
+.pw-announce-illustration {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.pw-announce-media-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(13, 18, 46, 0.12) 0%, rgba(13, 18, 46, 0) 28%, rgba(13, 18, 46, 0) 76%, rgba(11, 14, 38, 0.34) 100%),
+    radial-gradient(80% 70% at 50% 0%, rgba(226, 232, 240, 0.08) 0%, transparent 65%);
+}
+
+/* Text & Action Content Area */
+.pw-announce-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 18px 28px 22px;
+  box-sizing: border-box;
+  gap: 10px;
+}
+
+.pw-announce-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: rgba(91, 33, 182, 0.28);
+  border: 1px solid rgba(196, 181, 253, 0.38);
+  color: #ddd6fe;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  box-shadow: 0 0 14px rgba(139, 92, 246, 0.2);
+}
+
+.pw-announce-badge-star {
+  color: #f8fafc;
+  font-size: 0.72rem;
+}
+
+.pw-announce-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.pw-announce-title {
+  margin: 0;
+  font-family: 'Cinzel', 'Cormorant Garamond', Georgia, serif;
+  font-size: clamp(1.32rem, 2.8vw, 1.72rem);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.22;
+  background: linear-gradient(180deg, #ffffff 0%, #e2e8f0 48%, #c4b5fd 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 12px rgba(167, 139, 250, 0.32));
+}
+
+.pw-announce-subtitle {
+  margin: 0;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: clamp(0.98rem, 2vw, 1.12rem);
+  font-weight: 600;
+  font-style: italic;
+  letter-spacing: 0.05em;
+  color: #c4b5fd;
+}
+
+.pw-announce-divider {
+  width: min(100%, 260px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 2px 0;
+}
+
+.pw-announce-divider-line {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(216, 180, 254, 0.55), transparent);
+}
+
+.pw-announce-divider-gem {
+  color: #e2e8f0;
+  font-size: 0.82rem;
+  text-shadow: 0 0 10px rgba(196, 181, 253, 0.75);
+}
+
+.pw-announce-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 48ch;
+}
+
+.pw-announce-text {
+  margin: 0;
+  font-size: clamp(0.88rem, 1.8vw, 0.96rem);
+  line-height: 1.65;
+  color: #e2e8f0;
+  font-weight: 400;
+}
+
+.pw-announce-footer {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.pw-announce-closing {
+  margin: 0;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: clamp(0.92rem, 1.9vw, 1.02rem);
+  font-style: italic;
+  letter-spacing: 0.03em;
+  color: #ddd6fe;
+  opacity: 0.92;
+}
+
+.pw-announce-close-btn {
+  min-width: 148px;
+  min-height: 42px;
+  padding: 10px 28px;
+  border-radius: 999px;
+  border: 1px solid rgba(226, 232, 240, 0.45);
+  background: linear-gradient(135deg, rgba(76, 29, 149, 0.88) 0%, rgba(49, 46, 129, 0.92) 55%, rgba(67, 56, 202, 0.88) 100%);
+  color: #f8fafc;
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-size: 0.88rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.14) inset,
+    0 6px 20px rgba(7, 10, 29, 0.55),
+    0 0 20px rgba(139, 92, 246, 0.34);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease, filter 0.2s ease;
+}
+
+.pw-announce-close-btn:hover {
+  transform: translateY(-1px);
+  border-color: rgba(248, 250, 252, 0.78);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.24) inset,
+    0 10px 24px rgba(7, 10, 29, 0.65),
+    0 0 26px rgba(196, 181, 253, 0.55);
+  filter: brightness(1.08);
+}
+
+.pw-announce-close-btn:active {
+  transform: translateY(0);
+}
+
+.pw-announce-close-btn:focus-visible {
+  outline: 2px solid #e9d5ff;
+  outline-offset: 3px;
+}
+
+/* ==========================================================================
+   RESPONSIVE: MOBILE PORTRAIT (e.g. 390 x 844)
+   ========================================================================== */
+@media (max-width: 560px) {
+  dialog.pw-announce-dialog {
+    width: calc(100vw - 24px);
+    max-width: calc(100vw - 24px);
+    max-height: 88dvh;
+  }
+
+  .pw-announce-frame {
+    border-radius: 18px;
+    max-height: 88dvh;
+  }
+
+  .pw-announce-media {
+    padding: 10px 10px 0;
+  }
+
+  .pw-announce-media-frame {
+    border-radius: 12px;
+  }
+
+  .pw-announce-close-icon {
+    top: 12px;
+    right: 12px;
+    width: 38px;
+    height: 38px;
+  }
+
+  .pw-announce-content {
+    padding: 14px 18px 18px;
+    gap: 8px;
+  }
+
+  .pw-announce-badge {
+    font-size: 0.62rem;
+    letter-spacing: 0.13em;
+    padding: 3px 11px;
+  }
+
+  .pw-announce-title {
+    font-size: 1.24rem;
+  }
+
+  .pw-announce-subtitle {
+    font-size: 0.96rem;
+  }
+
+  .pw-announce-text {
+    font-size: 0.87rem;
+    line-height: 1.58;
+  }
+
+  .pw-announce-close-btn {
+    width: 100%;
+    max-width: 240px;
+  }
+}
+
+/* ==========================================================================
+   RESPONSIVE: MOBILE LANDSCAPE (e.g. 844 x 390)
+   Clean 2-column horizontal event banner preserving full 16:9 Alle artwork
+   ========================================================================== */
+@media (max-height: 520px) and (min-width: 560px) {
+  dialog.pw-announce-dialog {
+    width: min(94vw, 768px);
+    max-width: min(94vw, 768px);
+    max-height: calc(100dvh - 20px);
+  }
+
+  .pw-announce-frame {
+    max-height: calc(100dvh - 20px);
+    border-radius: 18px;
+  }
+
+  .pw-announce-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    align-items: center;
+    overflow: hidden;
+  }
+
+  .pw-announce-media {
+    padding: 12px 0 12px 12px;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .pw-announce-media-frame {
+    width: 100%;
+    max-height: calc(100dvh - 46px);
+    aspect-ratio: 1672 / 941;
+    border-radius: 12px;
+  }
+
+  .pw-announce-content {
+    padding: 14px 20px 14px 18px;
+    gap: 6px;
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+    justify-content: center;
+  }
+
+  .pw-announce-badge {
+    font-size: 0.58rem;
+    padding: 3px 10px;
+  }
+
+  .pw-announce-title {
+    font-size: 1.12rem;
+  }
+
+  .pw-announce-subtitle {
+    font-size: 0.88rem;
+  }
+
+  .pw-announce-divider {
+    width: 160px;
+    margin: 0;
+  }
+
+  .pw-announce-body {
+    gap: 6px;
+  }
+
+  .pw-announce-text {
+    font-size: 0.78rem;
+    line-height: 1.48;
+  }
+
+  .pw-announce-footer {
+    gap: 8px;
+    margin-top: 2px;
+  }
+
+  .pw-announce-closing {
+    font-size: 0.82rem;
+  }
+
+  .pw-announce-close-btn {
+    min-width: 120px;
+    min-height: 34px;
+    padding: 6px 22px;
+    font-size: 0.8rem;
+  }
+
+  .pw-announce-close-icon {
+    top: 10px;
+    right: 10px;
+    width: 34px;
+    height: 34px;
+    font-size: 0.9rem;
+  }
+}

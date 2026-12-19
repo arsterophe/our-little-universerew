@@ -109,8 +109,10 @@ if (isFirebaseConfigured()) {
       });
     });
 
-    // Preload house states from IndexedDB into memory cache
-    preloadAllHouseStates().catch(() => { });
+    // Defer IndexedDB house states preloading off the critical startup path
+    setTimeout(() => {
+      preloadAllHouseStates().catch(() => { });
+    }, 1500);
   } catch (err) {
     console.error('Inisialisasi Firebase gagal:', err);
   }
@@ -392,25 +394,18 @@ export async function loginWithFirebase(selectedCharacterKey, email, password) {
   );
   const user = userCredential.user;
 
-  // Force user reload and refresh ID token so request.auth.token immediately contains email_verified: true
-  try {
-    if (typeof user.reload === 'function') {
-      await user.reload();
-    }
-    if (typeof user.getIdToken === 'function') {
-      await user.getIdToken(true);
-    }
-  } catch (refreshErr) {
-    console.warn('Notice refreshing ID token on login:', refreshErr);
-  }
-
-  // 2. Strict character validation (Never trust UI selection alone)
+  // 2. Strict character validation immediately (Never trust UI selection alone)
   const authCheck = verifyCharacterAuthorization(user, selectedCharacterKey);
 
   if (!authCheck.authorized) {
     // Immediately log out to prevent unauthorized session
     await signOut(auth);
     throw new Error(authCheck.reason);
+  }
+
+  // Keep ID token warm quietly in background without blocking universe entry
+  if (typeof user.getIdToken === 'function') {
+    user.getIdToken(false).catch(() => { });
   }
 
   return {
@@ -4284,6 +4279,12 @@ export async function dbSendLetter({
     throw new Error('Pengguna harus login untuk mengirim surat di Kotak Pos.');
   }
 
+  if (typeof currentUser.getIdToken === 'function') {
+    try {
+      await currentUser.getIdToken();
+    } catch (_) { }
+  }
+
   const verifiedSenderChar = normalizeMailboxCharacterKey(getVerifiedCharacterKey(currentUser));
   if (!verifiedSenderChar) {
     throw new Error('Akun pengirim tidak terdaftar sebagai karakter resmi Our Little Universe.');
@@ -4430,11 +4431,17 @@ function isAuthorizedLetterParticipant(letter, uid) {
 /**
  * Fetch digital letters for the authenticated user (both received and sent).
  */
-export async function dbFetchLetters(authUser) {
+export async function dbFetchLetters(authUser, { throwOnPermissionError = false } = {}) {
   if (!authUser || !authUser.uid || !db) return [];
   if (auth?.currentUser?.uid && authUser.uid !== auth.currentUser.uid) {
     console.warn('[KotakPos] Rejected unauthorized fetch attempt for another UID.');
     return [];
+  }
+
+  if (typeof authUser.getIdToken === 'function') {
+    try {
+      await authUser.getIdToken();
+    } catch (_) { }
   }
 
   try {
@@ -4469,6 +4476,9 @@ export async function dbFetchLetters(authUser) {
   } catch (err) {
     console.warn('Notice fetching letters from Firestore:', err);
     if (err?.code === 'permission-denied') {
+      if (throwOnPermissionError) {
+        throw new Error('Missing or insufficient permissions saat mengakses Kotak Pos Firestore.');
+      }
       return [];
     }
     // Return cache only if offline/transient error
@@ -4508,7 +4518,7 @@ export function dbSubscribeLetters(authUser, onUpdate, onError) {
   let sentSettled = false;
 
   function notify() {
-    if (!recSettled || !sentSettled) return;
+    if (!recSettled && !sentSettled) return;
     const merged = new Map([...recItems, ...sentItems]);
     const list = Array.from(merged.values())
       .map(normalizeLetterRecord)

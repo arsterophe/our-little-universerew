@@ -268,6 +268,33 @@
   box-shadow: 0 0 16px rgba(239, 68, 68, 0.45);
 }
 
+.univ-special-birthday-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.8rem;
+  background: rgba(56, 189, 248, 0.16);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(125, 211, 252, 0.42);
+  border-radius: 999px;
+  color: #e0f2fe;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  box-shadow: 0 4px 14px rgba(14, 165, 233, 0.22);
+}
+
+.univ-special-birthday-pill:hover {
+  background: rgba(56, 189, 248, 0.28);
+  border-color: rgba(186, 230, 253, 0.75);
+  color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.45);
+}
+
 .univ-profile-avatar {
   width: 32px;
   height: 32px;
@@ -4396,6 +4423,8 @@ body:has(.view-kidult-world.active) {
   box-shadow: 0 8px 24px rgba(12, 32, 26, 0.55), 0 0 14px rgba(254, 240, 138, 0.25);
   box-sizing: border-box;
   flex-shrink: 0;
+  max-width: 100%;
+  flex-shrink: 1;
   transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -4425,6 +4454,8 @@ body:has(.view-kidult-world.active) {
   display: flex;
   flex-direction: column;
   line-height: 1.15;
+  min-width: 0;
+  flex: 1;
 }
 
 .toyou-mood-header-text {
@@ -4474,16 +4505,73 @@ body:has(.view-kidult-world.active) {
   transform: rotate(180deg);
 }
 
+.toyou-mood-music-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  margin-top: 2px;
+}
+
 .toyou-mood-song-title {
   font-family: 'Plus Jakarta Sans', sans-serif;
   font-size: 0.62rem;
   color: #fed7aa;
   letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1;
+  min-width: 0;
+}
+
+.toyou-music-vol-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.btn-toyou-music-mute {
+  background: transparent;
+  border: none;
+  color: #fef08a;
+  cursor: pointer;
+  padding: 2px;
+  font-size: 0.72rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.9;
+  transition: transform 0.2s ease, opacity 0.2s ease, color 0.2s ease;
+}
+
+.btn-toyou-music-mute:hover {
+  transform: scale(1.12);
+  opacity: 1;
+  color: #ffffff;
+}
+
+.btn-toyou-music-mute.is-muted {
+  color: #cbd5e1;
+  opacity: 0.72;
+}
+
+.toyou-music-vol-slider {
+  width: 52px;
+  height: 4px;
+  accent-color: #f59e0b;
+  cursor: pointer;
+  margin: 0;
 }
 
 .toyou-mood-play-btn {
   width: 28px;
   height: 28px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
   background: linear-gradient(135deg, #f59e0b 0%, #ec4899 100%);
   border: 1px solid rgba(254, 240, 138, 0.7);
@@ -4492,6 +4580,7 @@ body:has(.view-kidult-world.active) {
   align-items: center;
   justify-content: center;
   font-size: 0.72rem;
+  font-size: 0.74rem;
   cursor: pointer;
   box-shadow: 0 0 12px rgba(245, 158, 11, 0.55);
   transition: all 0.2s ease;
@@ -4502,6 +4591,25 @@ body:has(.view-kidult-world.active) {
 .toyou-mood-play-btn:hover {
   transform: scale(1.1);
   box-shadow: 0 0 18px rgba(254, 240, 138, 0.85);
+}
+
+.toyou-mood-play-btn.is-playing {
+  background: linear-gradient(135deg, #fbbf24 0%, #f472b6 55%, #34d399 100%);
+  border-color: #fef08a;
+  box-shadow: 0 0 18px rgba(254, 240, 138, 0.85);
+  animation: toyouPulseGlow 2s infinite ease-in-out;
+}
+
+@keyframes toyouPulseGlow {
+
+  0%,
+  100% {
+    box-shadow: 0 0 12px rgba(245, 158, 11, 0.55);
+  }
+
+  50% {
+    box-shadow: 0 0 22px rgba(254, 240, 138, 0.9);
+  }
 }
 
 /* --- HORIZONTAL MOOD OPTIONS BAR (TO YOU) --- */
@@ -6137,6 +6245,7 @@ body:has(.view-kidult-world.active) {
 .shadow-location-panel {
   position: absolute;
   left: 2.2%;
+  bottom: 120px;
   bottom: 176px;
   width: min(370px, calc(100vw - 2.5rem));
   z-index: 48;

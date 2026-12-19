@@ -19,6 +19,7 @@ import { initPinwheelPhotographyView } from './pinwheel_photography_view.js';
 import { initPinwheelVisionStudioView } from './pinwheel_vision_studio_view.js';
 import { initPinwheelResidenceView } from './pinwheel_residence_view.js';
 import { initBirthdayWorkshopController } from './birthday_workshop.js';
+import { initPinwheelAnnouncementController } from './pinwheel_announcement.js';
 import {
   initPinwheelBehindView,
   openBehindPinwheel as openDedicatedBehindPinwheel,
@@ -33,12 +34,13 @@ import {
 // Default Syma UID (from Firebase Authentication)
 const SYMA_CANONICAL_UID = 'Euc0JLt3kWMveUEIjBwXHfOfvQD3';
 
-// Music Tracks for The Nine Tailed Sanctuary
-const MUSIC_TRACKS = [
-  { title: 'Moonlight Whispers', sub: 'Now Playing ♫', scale: [261.63, 293.66, 329.63, 392.00, 440.00, 523.25] },
-  { title: 'Sakura Rainfall', sub: 'Now Playing ♫', scale: [329.63, 349.23, 392.00, 493.88, 523.25, 659.25] },
-  { title: 'Nine-Tailed Dream', sub: 'Now Playing ♫', scale: [220.00, 261.63, 293.66, 329.63, 392.00, 440.00] }
-];
+export const PINWHEEL_TRACK_TITLE = 'Pinwheel (바람개비)';
+export const PINWHEEL_TRACK_ARTIST = 'SEVENTEEN VOCAL TEAM';
+export const PINWHEEL_TRACK_DISPLAY = '♫ Pinwheel (바람개비) — SEVENTEEN VOCAL TEAM';
+export const PINWHEEL_AUDIO_URL = new URL('./Audio/Seventeen (세븐틴) _ SVT VOCAL TEAM - Pinwheel (바람개비) [Teen_ Age 2nd Full Album] (Audio)(MP3_160K).mp3', import.meta.url).href;
+
+const GLOBAL_MUTE_STORAGE_KEY = 'olu_audio_muted';
+const PINWHEEL_VOLUME_STORAGE_KEY = 'olu_pinwheel_music_vol';
 
 // Fish Species for the Fishing Pond
 const FISH_SPECIES = [
@@ -50,14 +52,40 @@ const FISH_SPECIES = [
 ];
 
 export function initPinwheelWorld(options = {}) {
-  const { onShowToast, onTriggerSparkle, onNavigateStarMessages, onNavigateKotakPos, onOpenResidence } = options;
+  const { onShowToast, onTriggerSparkle, onNavigateStarMessages, onNavigateKotakPos, onOpenResidence, onPauseOtherAudio } = options;
 
   let audioCtx = null;
-  let isPlayingMusic = false;
-  let currentTrackIndex = 0;
-  let musicTimer = null;
-  let musicProgress = 0;
-  let musicProgressTimer = null;
+  let isPinwheelMusicActive = false;
+
+  function readGlobalMute() {
+    try {
+      return localStorage.getItem(GLOBAL_MUTE_STORAGE_KEY) === 'true';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function writeGlobalMute(muted) {
+    try {
+      localStorage.setItem(GLOBAL_MUTE_STORAGE_KEY, muted ? 'true' : 'false');
+    } catch (_) {}
+  }
+
+  function readSavedVolume() {
+    try {
+      const raw = localStorage.getItem(PINWHEEL_VOLUME_STORAGE_KEY);
+      if (raw !== null) {
+        const parsed = parseFloat(raw);
+        if (!Number.isNaN(parsed)) {
+          return Math.max(0, Math.min(1, parsed));
+        }
+      }
+    } catch (_) {}
+    return 0.7;
+  }
+
+  let pinwheelMusicVolume = readSavedVolume();
+  let isPinwheelMusicMuted = readGlobalMute();
 
   let canvas = null;
   let ctx = null;
@@ -85,8 +113,16 @@ export function initPinwheelWorld(options = {}) {
   const musicSubEl = document.getElementById('pinwheel-music-sub');
   const progressFillEl = document.getElementById('pinwheel-music-progress-fill');
   const btnPlay = document.getElementById('btn-music-play');
+  const playIconBottomEl = document.getElementById('pinwheel-play-icon');
   const btnPrev = document.getElementById('btn-music-prev');
   const btnNext = document.getElementById('btn-music-next');
+  const btnPinwheelMusicMute = document.getElementById('btn-pinwheel-music-mute');
+  const sliderPinwheelMusicVol = document.getElementById('slider-pinwheel-music-vol');
+  const pinwheelMoodSong = document.getElementById('pinwheel-mood-song');
+  const btnPinwheelMoodPlay = document.getElementById('btn-pinwheel-mood-play');
+  const pinwheelMoodPlayIcon = document.getElementById('pinwheel-mood-play-icon');
+  const pinwheelAudioEl = document.getElementById('pinwheel-mood-audio')
+    || (typeof Audio === 'function' ? new Audio(PINWHEEL_AUDIO_URL) : null);
 
   // Big Action Buttons
   const btnGallery = document.getElementById('btn-pinwheel-gallery');
@@ -134,6 +170,7 @@ export function initPinwheelWorld(options = {}) {
   }
 
   function playTone(freq, duration = 1.2, type = 'sine', gainVal = 0.12) {
+    if (isPinwheelMusicMuted) return;
     const ctx = getAudioContext();
     if (!ctx) return;
     try {
@@ -169,11 +206,9 @@ export function initPinwheelWorld(options = {}) {
     onTriggerSparkle,
     getAuthUser: () => auth?.currentUser || null,
     onPauseBackgroundAudio: () => {
-      if (isPlayingMusic) {
-        toggleMusicPlayback();
-        const bgmToggleBtn = document.getElementById('btn-toggle-bgm');
-        if (bgmToggleBtn) bgmToggleBtn.textContent = 'OFF';
-      }
+      pausePinwheelMusic({ silent: true });
+      const bgmToggleBtn = document.getElementById('btn-toggle-bgm');
+      if (bgmToggleBtn) bgmToggleBtn.textContent = 'OFF';
       if (pinwheelGazeboCtrl) {
         pinwheelGazeboCtrl.stopPinwheelMelody?.();
         pinwheelGazeboCtrl.stopAmbientSound?.();
@@ -187,6 +222,13 @@ export function initPinwheelWorld(options = {}) {
       }
     }
   }) : null;
+
+  // Initialize Secret In-Game Announcement Controller (Syma · PINWHEEL only)
+  const pinwheelAnnouncementCtrl = typeof initPinwheelAnnouncementController === 'function'
+    ? initPinwheelAnnouncementController({
+      getAuthUser: () => auth?.currentUser || null
+    })
+    : null;
 
   // Initialize The Whispering Pond Fishing Simulator Controller
   const fishingPondCtrl = typeof initFishingPondController === 'function' ? initFishingPondController({
@@ -254,66 +296,218 @@ export function initPinwheelWorld(options = {}) {
     }
   }) : null;
 
-  function startMusicMelody() {
-    if (musicTimer) clearInterval(musicTimer);
-    const track = MUSIC_TRACKS[currentTrackIndex];
-    let noteIdx = 0;
+  function updatePinwheelMusicUI() {
+    if (pinwheelMoodSong) {
+      pinwheelMoodSong.textContent = PINWHEEL_TRACK_DISPLAY;
+      pinwheelMoodSong.title = `${PINWHEEL_TRACK_TITLE} — ${PINWHEEL_TRACK_ARTIST}`;
+    }
+    if (btnPinwheelMoodPlay) {
+      btnPinwheelMoodPlay.classList.toggle('is-playing', isPinwheelMusicActive);
+      btnPinwheelMoodPlay.setAttribute('aria-pressed', isPinwheelMusicActive ? 'true' : 'false');
+      btnPinwheelMoodPlay.title = isPinwheelMusicActive
+        ? `Jeda ${PINWHEEL_TRACK_TITLE} — ${PINWHEEL_TRACK_ARTIST}`
+        : `Putar ${PINWHEEL_TRACK_TITLE} — ${PINWHEEL_TRACK_ARTIST}`;
+    }
+    if (pinwheelMoodPlayIcon) {
+      pinwheelMoodPlayIcon.textContent = isPinwheelMusicActive ? '⏸' : '▶';
+    }
+    if (btnPinwheelMusicMute) {
+      btnPinwheelMusicMute.classList.toggle('is-muted', isPinwheelMusicMuted || pinwheelMusicVolume === 0);
+      btnPinwheelMusicMute.setAttribute('aria-pressed', isPinwheelMusicMuted ? 'true' : 'false');
+      btnPinwheelMusicMute.textContent = (isPinwheelMusicMuted || pinwheelMusicVolume === 0)
+        ? '🔇'
+        : (pinwheelMusicVolume <= 0.45 ? '🔉' : '🔊');
+    }
+    if (sliderPinwheelMusicVol) {
+      sliderPinwheelMusicVol.value = isPinwheelMusicMuted ? 0 : Math.round(pinwheelMusicVolume * 100);
+    }
 
-    musicTimer = setInterval(() => {
-      if (!isPlayingMusic) return;
-      const freq = track.scale[noteIdx % track.scale.length];
-      playTone(freq, 1.4, 'sine', 0.08);
-      // Occasional chime
-      if (Math.random() > 0.6) {
-        setTimeout(() => {
-          if (isPlayingMusic) playTone(freq * 1.5, 0.8, 'triangle', 0.04);
-        }, 300);
+    if (musicTitleEl) musicTitleEl.textContent = PINWHEEL_TRACK_TITLE;
+    if (musicSubEl) musicSubEl.textContent = `${PINWHEEL_TRACK_ARTIST} · PINWHEEL`;
+    if (vinylEl) vinylEl.classList.toggle('is-playing', isPinwheelMusicActive);
+    if (playIconBottomEl) playIconBottomEl.textContent = isPinwheelMusicActive ? '⏸' : '▶';
+    if (btnPlay) {
+      btnPlay.classList.toggle('is-playing', isPinwheelMusicActive);
+      btnPlay.setAttribute('aria-pressed', isPinwheelMusicActive ? 'true' : 'false');
+      if (!playIconBottomEl) btnPlay.textContent = isPinwheelMusicActive ? '⏸' : '▶';
+    }
+    const bgmToggleBtn = document.getElementById('btn-toggle-bgm');
+    if (bgmToggleBtn) bgmToggleBtn.textContent = isPinwheelMusicActive ? 'ON' : 'OFF';
+    if (progressFillEl && pinwheelAudioEl && Number.isFinite(pinwheelAudioEl.duration) && pinwheelAudioEl.duration > 0) {
+      const pct = Math.max(0, Math.min(100, (pinwheelAudioEl.currentTime / pinwheelAudioEl.duration) * 100));
+      progressFillEl.style.width = `${pct.toFixed(1)}%`;
+    } else if (progressFillEl && !isPinwheelMusicActive) {
+      progressFillEl.style.width = '0%';
+    }
+  }
+
+  function syncPinwheelAudioProperties() {
+    if (!pinwheelAudioEl) {
+      updatePinwheelMusicUI();
+      return;
+    }
+    if (!pinwheelAudioEl.src) {
+      pinwheelAudioEl.src = PINWHEEL_AUDIO_URL;
+    }
+    pinwheelAudioEl.loop = true;
+    pinwheelAudioEl.autoplay = false;
+    pinwheelAudioEl.muted = Boolean(isPinwheelMusicMuted);
+    pinwheelAudioEl.volume = isPinwheelMusicMuted ? 0 : pinwheelMusicVolume;
+    updatePinwheelMusicUI();
+  }
+
+  function pausePinwheelMusic({ silent = true } = {}) {
+    isPinwheelMusicActive = false;
+    if (pinwheelAudioEl && !pinwheelAudioEl.paused) {
+      try {
+        pinwheelAudioEl.pause();
+      } catch (_) {}
+    }
+    updatePinwheelMusicUI();
+    if (!silent && onShowToast) {
+      onShowToast(`⏸ ${PINWHEEL_TRACK_TITLE} — ${PINWHEEL_TRACK_ARTIST} dijeda ☁️`);
+    }
+  }
+
+  async function playPinwheelMusic({ silent = false } = {}) {
+    if (birthdayWorkshopCtrl?.soundtrack?.isPlaying?.()) {
+      return false;
+    }
+    isPinwheelMusicMuted = readGlobalMute();
+    syncPinwheelAudioProperties();
+
+    if (typeof onPauseOtherAudio === 'function') {
+      try { onPauseOtherAudio(); } catch (_) {}
+    }
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      try {
+        window.dispatchEvent(new CustomEvent('olu:universe-bgm-start', {
+          detail: { source: 'pinwheel-mood' }
+        }));
+      } catch (_) {}
+    }
+
+    if (!pinwheelAudioEl) return false;
+    if (!pinwheelAudioEl.src) {
+      pinwheelAudioEl.src = PINWHEEL_AUDIO_URL;
+    }
+
+    isPinwheelMusicActive = true;
+    updatePinwheelMusicUI();
+
+    try {
+      const playPromise = pinwheelAudioEl.play();
+      if (playPromise && typeof playPromise.then === 'function') {
+        await playPromise;
       }
-      noteIdx = (noteIdx + Math.floor(Math.random() * 2) + 1);
-    }, 750);
+      if (!silent && onShowToast) {
+        if (isPinwheelMusicMuted || pinwheelMusicVolume === 0) {
+          onShowToast(`🔇 Audio sedang bisu (Mute) · ${PINWHEEL_TRACK_TITLE} — ${PINWHEEL_TRACK_ARTIST}`);
+        } else {
+          onShowToast(`♫ Memutar: ${PINWHEEL_TRACK_TITLE} — ${PINWHEEL_TRACK_ARTIST} ☁️`);
+        }
+      }
+      return true;
+    } catch (err) {
+      isPinwheelMusicActive = false;
+      updatePinwheelMusicUI();
+      if (!silent && onShowToast) {
+        onShowToast(`☁️ Klik tombol Putar untuk mendengarkan ${PINWHEEL_TRACK_TITLE} — ${PINWHEEL_TRACK_ARTIST}`);
+      }
+      console.warn('PINWHEEL audio playback prevented or unavailable:', err);
+      return false;
+    }
+  }
 
-    // Progress bar loop
-    if (musicProgressTimer) clearInterval(musicProgressTimer);
-    musicProgressTimer = setInterval(() => {
-      if (!isPlayingMusic) return;
-      musicProgress = (musicProgress + 1) % 100;
-      if (progressFillEl) progressFillEl.style.width = `${musicProgress}%`;
-    }, 600);
+  function togglePinwheelMusic() {
+    if (isPinwheelMusicActive) {
+      pausePinwheelMusic({ silent: false });
+    } else {
+      playPinwheelMusic({ silent: false });
+    }
+  }
+
+  function setPinwheelMusicVolume(nextVol, { persist = true } = {}) {
+    const clamped = Math.max(0, Math.min(1, Number(nextVol)));
+    pinwheelMusicVolume = Number.isNaN(clamped) ? 0.7 : clamped;
+    if (pinwheelMusicVolume > 0 && isPinwheelMusicMuted) {
+      isPinwheelMusicMuted = false;
+      writeGlobalMute(false);
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+        try {
+          window.dispatchEvent(new CustomEvent('olu:audio-muted-change', { detail: { muted: false, source: 'pinwheel-mood' } }));
+        } catch (_) {}
+      }
+    }
+    if (persist) {
+      try { localStorage.setItem(PINWHEEL_VOLUME_STORAGE_KEY, String(pinwheelMusicVolume)); } catch (_) {}
+    }
+    syncPinwheelAudioProperties();
+  }
+
+  function setPinwheelMusicMuted(nextMuted, { persist = true, notify = true } = {}) {
+    isPinwheelMusicMuted = Boolean(nextMuted);
+    if (persist) {
+      writeGlobalMute(isPinwheelMusicMuted);
+    }
+    syncPinwheelAudioProperties();
+    if (notify && typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      try {
+        window.dispatchEvent(new CustomEvent('olu:audio-muted-change', { detail: { muted: isPinwheelMusicMuted, source: 'pinwheel-mood' } }));
+      } catch (_) {}
+    }
+    return isPinwheelMusicMuted;
+  }
+
+  function togglePinwheelMusicMute() {
+    const next = setPinwheelMusicMuted(!isPinwheelMusicMuted, { persist: true, notify: true });
+    if (onShowToast) {
+      onShowToast(next
+        ? `🔇 Audio PINWHEEL dibisukan (${PINWHEEL_TRACK_TITLE} — ${PINWHEEL_TRACK_ARTIST})`
+        : `🔊 Audio PINWHEEL aktif (${PINWHEEL_TRACK_TITLE} — ${PINWHEEL_TRACK_ARTIST})`);
+    }
+    return next;
+  }
+
+  function syncPinwheelAudioMutePreference() {
+    isPinwheelMusicMuted = readGlobalMute();
+    syncPinwheelAudioProperties();
+  }
+
+  if (pinwheelAudioEl) {
+    pinwheelAudioEl.preload = 'none';
+    pinwheelAudioEl.loop = true;
+    pinwheelAudioEl.autoplay = false;
+    pinwheelAudioEl.src = PINWHEEL_AUDIO_URL;
+    pinwheelAudioEl.addEventListener('play', () => {
+      isPinwheelMusicActive = true;
+      updatePinwheelMusicUI();
+    });
+    pinwheelAudioEl.addEventListener('pause', () => {
+      if (isPinwheelMusicActive) {
+        isPinwheelMusicActive = false;
+        updatePinwheelMusicUI();
+      }
+    });
+    pinwheelAudioEl.addEventListener('timeupdate', updatePinwheelMusicUI);
+    pinwheelAudioEl.addEventListener('ended', () => {
+      if (!pinwheelAudioEl.loop) {
+        isPinwheelMusicActive = false;
+        updatePinwheelMusicUI();
+      }
+    });
+    syncPinwheelAudioProperties();
   }
 
   function toggleMusicPlayback() {
-    if (!isPlayingMusic && birthdayWorkshopCtrl?.soundtrack?.isPlaying?.()) {
-      return;
-    }
-    isPlayingMusic = !isPlayingMusic;
-    getAudioContext();
-    if (isPlayingMusic) {
-      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
-        try { window.dispatchEvent(new CustomEvent('olu:universe-bgm-start', { detail: { source: 'pinwheel' } })); } catch (_) {}
-      }
-      vinylEl?.classList.add('is-playing');
-      if (btnPlay) btnPlay.textContent = '⏸';
-      startMusicMelody();
-      if (onShowToast) onShowToast(`♫ Memutar musik: ${MUSIC_TRACKS[currentTrackIndex].title}`);
-    } else {
-      vinylEl?.classList.remove('is-playing');
-      if (btnPlay) btnPlay.textContent = '▶';
-      if (musicTimer) clearInterval(musicTimer);
-      if (musicProgressTimer) clearInterval(musicProgressTimer);
-    }
+    togglePinwheelMusic();
   }
 
-  function changeTrack(direction = 1) {
-    currentTrackIndex = (currentTrackIndex + direction + MUSIC_TRACKS.length) % MUSIC_TRACKS.length;
-    const track = MUSIC_TRACKS[currentTrackIndex];
-    if (musicTitleEl) musicTitleEl.textContent = track.title;
-    if (musicSubEl) musicSubEl.textContent = track.sub;
-    musicProgress = 0;
-    if (progressFillEl) progressFillEl.style.width = '0%';
-    if (isPlayingMusic) {
-      startMusicMelody();
-      if (onShowToast) onShowToast(`♫ Lagu berganti: ${track.title}`);
+  function changeTrack() {
+    if (pinwheelAudioEl) {
+      try { pinwheelAudioEl.currentTime = 0; } catch (_) {}
     }
+    if (onShowToast) onShowToast(`♫ Soundtrack PINWHEEL: ${PINWHEEL_TRACK_TITLE} — ${PINWHEEL_TRACK_ARTIST} ☁️`);
   }
 
   // =========================================================================
@@ -881,16 +1075,12 @@ export function initPinwheelWorld(options = {}) {
   const pinwheelMoodContainer = document.getElementById('pinwheel-mood-container');
   const pinwheelMoodIcon = document.getElementById('pinwheel-mood-icon');
   const pinwheelMoodText = document.getElementById('pinwheel-mood-text');
-  const pinwheelMoodSong = document.getElementById('pinwheel-mood-song');
   const pinwheelProfileMood = document.getElementById('pinwheel-profile-mood');
   const btnPinwheelToggleMoodPicker = document.getElementById('btn-pinwheel-toggle-mood-picker');
   const pinwheelMoodOptionsBar = document.getElementById('pinwheel-mood-options-bar');
   const pinwheelMoodPills = document.querySelectorAll('.pinwheel-mood-option-pill');
-  const btnPinwheelMoodPlay = document.getElementById('btn-pinwheel-mood-play');
-  const pinwheelMoodPlayIcon = document.getElementById('pinwheel-mood-play-icon');
 
   let currentPinwheelMoodKey = 'tenang';
-  let isPinwheelMoodMusicActive = false;
 
   function resolvePinwheelMoodUid(explicitUid = null) {
     if (explicitUid) return explicitUid;
@@ -908,7 +1098,10 @@ export function initPinwheelWorld(options = {}) {
 
     if (pinwheelMoodIcon) pinwheelMoodIcon.textContent = moodData.icon;
     if (pinwheelMoodText) pinwheelMoodText.textContent = moodData.label;
-    if (pinwheelMoodSong) pinwheelMoodSong.textContent = moodData.songTitle;
+    if (pinwheelMoodSong) {
+      pinwheelMoodSong.textContent = PINWHEEL_TRACK_DISPLAY;
+      pinwheelMoodSong.title = `${PINWHEEL_TRACK_TITLE} — ${PINWHEEL_TRACK_ARTIST}`;
+    }
     if (pinwheelProfileMood) pinwheelProfileMood.textContent = `${moodData.icon} ${moodData.label}`;
 
     if (pinwheelMoodPills && pinwheelMoodPills.length > 0) {
@@ -943,9 +1136,11 @@ export function initPinwheelWorld(options = {}) {
         } catch (_) { }
       }
 
-      (moodData.roots || [261.63, 329.63, 392.00]).forEach((freq, idx) => {
-        setTimeout(() => playTone(freq, 0.7, 'sine', 0.05), idx * 55);
-      });
+      if (!isPinwheelMusicActive && !isPinwheelMusicMuted) {
+        (moodData.roots || [261.63, 329.63, 392.00]).forEach((freq, idx) => {
+          setTimeout(() => playTone(freq, 0.7, 'sine', 0.05), idx * 55);
+        });
+      }
 
       if (onTriggerSparkle) {
         onTriggerSparkle(150, window.innerHeight - 110);
@@ -955,9 +1150,9 @@ export function initPinwheelWorld(options = {}) {
           onShowToast(`✨ Pratinjau Mood Syma: ${moodData.icon} ${moodData.label} (login sebagai Syma untuk menyimpan permanen)`);
         } else {
           onShowToast(
-            isPinwheelMoodMusicActive
-              ? `✨ Mood Syma hari ini: ${moodData.icon} ${moodData.label} · Memutar: ${moodData.songTitle} ♫`
-              : `✨ Mood Syma hari ini: ${moodData.icon} ${moodData.label} · Tersimpan ✧`
+            isPinwheelMusicActive
+              ? `✨ Mood Syma hari ini: ${moodData.icon} ${moodData.label} · Memutar: ${PINWHEEL_TRACK_TITLE} — ${PINWHEEL_TRACK_ARTIST} ♫`
+              : `✨ Mood Syma hari ini: ${moodData.icon} ${moodData.label} · ${PINWHEEL_TRACK_DISPLAY}`
           );
         }
       }
@@ -1034,25 +1229,43 @@ export function initPinwheelWorld(options = {}) {
   if (btnPinwheelMoodPlay) {
     btnPinwheelMoodPlay.addEventListener('click', (e) => {
       e.stopPropagation();
-      isPinwheelMoodMusicActive = !isPinwheelMoodMusicActive;
-      const moodData = PINWHEEL_MOODS[currentPinwheelMoodKey] || PINWHEEL_MOODS.tenang;
-      if (pinwheelMoodPlayIcon) {
-        pinwheelMoodPlayIcon.textContent = isPinwheelMoodMusicActive ? '⏸' : '▶';
-      }
-      if (isPinwheelMoodMusicActive) {
-        (moodData.roots || [261.63, 329.63, 392.00]).forEach((freq, idx) => {
-          setTimeout(() => playTone(freq, 0.9, 'sine', 0.06), idx * 90);
-        });
-      }
       if (onTriggerSparkle) {
         onTriggerSparkle(e.clientX || 140, e.clientY || window.innerHeight - 110);
       }
-      if (onShowToast) {
-        onShowToast(
-          isPinwheelMoodMusicActive
-            ? `♫ Memutar ${moodData.songTitle}: ${moodData.songDesc} ✧`
-            : '⏸ Alunan musik mood Syma dijeda ✧'
-        );
+      togglePinwheelMusic();
+    });
+  }
+
+  if (btnPinwheelMusicMute) {
+    btnPinwheelMusicMute.addEventListener('click', (e) => {
+      e.stopPropagation();
+      togglePinwheelMusicMute();
+    });
+  }
+
+  if (sliderPinwheelMusicVol) {
+    sliderPinwheelMusicVol.addEventListener('input', (e) => {
+      e.stopPropagation();
+      const val = parseFloat(e.target.value);
+      setPinwheelMusicVolume(Number.isNaN(val) ? 0.7 : val / 100);
+    });
+    sliderPinwheelMusicVol.addEventListener('click', (e) => e.stopPropagation());
+  }
+
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('olu:universe-bgm-start', (e) => {
+      if (e?.detail?.source && e.detail.source !== 'pinwheel-mood') {
+        pausePinwheelMusic({ silent: true });
+      }
+    });
+    window.addEventListener('olu:audio-muted-change', (e) => {
+      if (e?.detail?.source !== 'pinwheel-mood') {
+        syncPinwheelAudioMutePreference();
+      }
+    });
+    window.addEventListener('storage', (e) => {
+      if (e?.key === GLOBAL_MUTE_STORAGE_KEY) {
+        syncPinwheelAudioMutePreference();
       }
     });
   }
@@ -1083,6 +1296,7 @@ export function initPinwheelWorld(options = {}) {
   // =========================================================================
   function openTelescope(e) {
     if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+    pausePinwheelMusic({ silent: true });
     if (onTriggerSparkle) {
       const x = e?.clientX || window.innerWidth / 2;
       const y = e?.clientY || window.innerHeight / 3;
@@ -1181,6 +1395,7 @@ export function initPinwheelWorld(options = {}) {
 
   function openPinwheelMailbox(e) {
     if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+    pausePinwheelMusic({ silent: true });
     if (onTriggerSparkle) {
       const x = e?.clientX || window.innerWidth / 2;
       const y = e?.clientY || window.innerHeight / 3;
@@ -1229,8 +1444,7 @@ export function initPinwheelWorld(options = {}) {
   const btnToggleBgm = document.getElementById('btn-toggle-bgm');
   if (btnToggleBgm) {
     btnToggleBgm.addEventListener('click', () => {
-      toggleMusicPlayback();
-      btnToggleBgm.textContent = isPlayingMusic ? 'ON' : 'OFF';
+      togglePinwheelMusic();
     });
   }
 
@@ -1395,6 +1609,7 @@ export function initPinwheelWorld(options = {}) {
 
   function openBehindPinwheel() {
     closeAllPinwheelModals();
+    pausePinwheelMusic({ silent: true });
     pinwheelBehindCtrl?.open();
   }
 
@@ -1448,8 +1663,9 @@ export function initPinwheelWorld(options = {}) {
       profAvatar.src = '/assets/card_abil_hd.jpg';
     }
 
-    // Restore Syma mood (Firestore state / UID-scoped localStorage)
+    // Restore Syma mood (Firestore state / UID-scoped localStorage) & sync mute without autoplay
     restorePinwheelMood(currentActiveUid);
+    syncPinwheelAudioMutePreference();
 
     // Sync Cat Garden cloud state for current viewer / Syma
     // Sync Cat Garden cloud state & Secret Birthday Author visibility
@@ -1459,12 +1675,16 @@ export function initPinwheelWorld(options = {}) {
     // Subscribe real-time unread mailbox badge
     subscribeMailboxUnread(currentActiveUid);
 
+    // Evaluate and display Syma's in-game announcement when eligible
+    void pinwheelAnnouncementCtrl?.maybeShowOnEnter?.(user);
+
     if (onShowToast) {
       onShowToast("Selamat datang di Syma's Universe — The Nine Tailed Sanctuary ☁️");
     }
   }
 
   function closePinwheelWorld() {
+    pinwheelAnnouncementCtrl?.close?.({ markDismissed: false });
     closeAllPinwheelModals();
     closeBehindPinwheel();
     if (viewWorld) {
@@ -1478,10 +1698,8 @@ export function initPinwheelWorld(options = {}) {
       mailboxUnsub = null;
     }
 
-    // Pause music
-    if (isPlayingMusic) {
-      toggleMusicPlayback();
-    }
+    // Pause music cleanly when exiting PINWHEEL
+    pausePinwheelMusic({ silent: true });
 
     // Stop canvas animation
     if (animFrameId) {
@@ -1532,18 +1750,46 @@ export function initPinwheelWorld(options = {}) {
     renderFishingCollection,
     toggleMusicPlayback,
     changeTrack,
+    playPinwheelMusic,
+    pausePinwheelMusic,
+    togglePinwheelMusic,
+    setPinwheelMusicVolume,
+    setPinwheelMusicMuted,
+    togglePinwheelMusicMute,
+    syncAudioMutePreference: syncPinwheelAudioMutePreference,
+    getMusicStatus: () => ({
+      title: PINWHEEL_TRACK_TITLE,
+      artist: PINWHEEL_TRACK_ARTIST,
+      src: PINWHEEL_AUDIO_URL,
+      isPlaying: isPinwheelMusicActive,
+      isMuted: isPinwheelMusicMuted,
+      volume: pinwheelMusicVolume
+    }),
     applyPinwheelMood,
     restorePinwheelMood,
     togglePinwheelMoodPicker,
     getCurrentPinwheelMood: () => currentPinwheelMoodKey,
     PINWHEEL_MOODS,
     birthdayWorkshopController: birthdayWorkshopCtrl,
+    pinwheelAnnouncementController: pinwheelAnnouncementCtrl,
     openAuthorWorkshop: () => birthdayWorkshopCtrl?.openAuthorWorkshop?.(),
     openSecretBirthdayGift: () => birthdayWorkshopCtrl?.openSecretGiftFromIcon?.()
   };
 
   if (typeof window !== 'undefined') {
     window.pinwheelWorldController = controllerInstance;
+  }
+
+  if (viewWorld && typeof MutationObserver === 'function') {
+    const pinwheelVisObserver = new MutationObserver(() => {
+      if (!viewWorld.classList.contains('active')) {
+        pinwheelAnnouncementCtrl?.close?.({ markDismissed: false });
+        if (isPinwheelMusicActive) {
+          pausePinwheelMusic({ silent: true });
+        }
+      }
+    });
+    pinwheelVisObserver.observe(viewWorld, { attributes: true, attributeFilter: ['class'] });
   }
 
   return controllerInstance;

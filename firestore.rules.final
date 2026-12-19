@@ -869,11 +869,38 @@ service cloud.firestore {
     }
 
     // --- 17. Universe Access Configs Validation ---
+    function isValidUniverseFeatureKeyList(featList) {
+      return featList is list &&
+             featList.size() <= 25 &&
+             featList.hasOnly([
+               'residence', 'greenhouse', 'river', 'gazebo', 'observatory', 'mailbox',
+               'stories', 'behind', 'moments', 'photobooth', 'orbit', 'songs_we_share',
+               'our_memory_drive', 'atelier', 'garden', 'kolam_berendam', 'sungai_kristal',
+               'pond_river', 'art_gallery', 'studio', 'fishing_pond', 'cat_garden',
+               'games', 'cinema', 'library', 'pond', 'engineering_lab', 'gaming',
+               'music_room', 'gecko_sanctuary'
+             ]);
+    }
+
+    function isValidFeaturePermissionsMap(permMap, maxSize) {
+      return permMap is map &&
+             permMap.size() <= maxSize &&
+             permMap.keys().hasOnly([
+               'residence', 'greenhouse', 'river', 'gazebo', 'observatory', 'mailbox',
+               'stories', 'behind', 'moments', 'photobooth', 'orbit', 'songs_we_share',
+               'our_memory_drive', 'atelier', 'garden', 'kolam_berendam', 'sungai_kristal',
+               'pond_river', 'art_gallery', 'studio', 'fishing_pond', 'cat_garden',
+               'games', 'cinema', 'library', 'pond', 'engineering_lab', 'gaming',
+               'music_room', 'gecko_sanctuary'
+             ]) &&
+             permMap.values().hasOnly(['allowed', 'view_only', 'denied']);
+    }
+
     function isValidUniverseAccessConfig(data, universeId) {
       return data.keys().hasOnly([
                'universeId', 'ownerUid', 'ownerChar', 'defaultMode',
-               'requireApprovalForRequests', 'allowAccessRequests',
-               'welcomeNote', 'updatedAt', 'updatedBy'
+               'defaultFeaturePermissions', 'requireApprovalForRequests',
+               'allowAccessRequests', 'welcomeNote', 'updatedAt', 'updatedBy'
              ]) &&
              hasRequiredFields(['universeId', 'ownerUid', 'ownerChar', 'defaultMode', 'updatedAt', 'updatedBy']) &&
              data.universeId == universeId &&
@@ -881,7 +908,8 @@ service cloud.firestore {
              isUniverseOwner(universeId, data.ownerUid) &&
              data.ownerChar in ['nyanya', 'lala', 'lele', 'abil', 'syma', 'akhira', 'ela', 'ruben', 'royan'] &&
              isValidStarCharacterMapping(data.ownerUid, data.ownerChar) &&
-             data.defaultMode in ['open_friends', 'approval_required', 'private_lock'] &&
+             data.defaultMode in ['open_friends', 'limited_access', 'approval_required', 'private_lock'] &&
+             (!('defaultFeaturePermissions' in data) || isValidFeaturePermissionsMap(data.defaultFeaturePermissions, 30)) &&
              (!('requireApprovalForRequests' in data) || data.requireApprovalForRequests is bool) &&
              (!('allowAccessRequests' in data) || data.allowAccessRequests is bool) &&
              (!('welcomeNote' in data) || (data.welcomeNote is string && data.welcomeNote.size() <= 300)) &&
@@ -894,8 +922,8 @@ service cloud.firestore {
       return data.keys().hasOnly([
                'grantId', 'universeId', 'ownerUid', 'visitorUid', 'visitorChar',
                'visitorName', 'status', 'accessLevel', 'allowedFeatures',
-               'isTemporary', 'expiresAt', 'requestMessage', 'ownerNote',
-               'grantedBy', 'requestedAt', 'updatedAt', 'revokedAt'
+               'featurePermissions', 'isTemporary', 'startsAt', 'expiresAt', 'requestMessage',
+               'ownerNote', 'grantedBy', 'requestedAt', 'updatedAt', 'revokedAt'
              ]) &&
              hasRequiredFields([
                'grantId', 'universeId', 'ownerUid', 'visitorUid', 'visitorChar',
@@ -913,8 +941,10 @@ service cloud.firestore {
              (!('visitorName' in data) || (data.visitorName is string && data.visitorName.size() <= 100)) &&
              data.status in ['pending', 'approved', 'rejected', 'revoked'] &&
              data.accessLevel in ['full_access', 'limited_access', 'view_only', 'no_access'] &&
-             data.allowedFeatures is list && data.allowedFeatures.size() <= 25 &&
+             isValidUniverseFeatureKeyList(data.allowedFeatures) &&
+             (!('featurePermissions' in data) || isValidFeaturePermissionsMap(data.featurePermissions, 30)) &&
              (!('isTemporary' in data) || data.isTemporary is bool) &&
+             (!('startsAt' in data) || data.startsAt == null || data.startsAt is timestamp || data.startsAt is number) &&
              (!('expiresAt' in data) || data.expiresAt == null || data.expiresAt is timestamp || data.expiresAt is number) &&
              (!('requestMessage' in data) || (data.requestMessage is string && data.requestMessage.size() <= 300)) &&
              (!('ownerNote' in data) || (data.ownerNote is string && data.ownerNote.size() <= 300)) &&
@@ -928,7 +958,7 @@ service cloud.firestore {
     function isValidUniverseVisitLog(data, visitId) {
       return data.keys().hasOnly([
                'visitId', 'universeId', 'ownerUid', 'visitorUid', 'visitorChar',
-               'visitorName', 'accessLevelSnapshot', 'status', 'enteredAt',
+               'visitorName', 'visitorOriginUniverse', 'accessLevelSnapshot', 'status', 'enteredAt',
                'lastHeartbeatAt', 'exitedAt', 'durationSeconds', 'endedReason',
                'deviceHint'
              ]) &&
@@ -945,6 +975,7 @@ service cloud.firestore {
              data.visitorChar in ['nyanya', 'lala', 'lele', 'abil', 'syma', 'akhira', 'ela', 'ruben', 'royan'] &&
              isValidStarCharacterMapping(data.visitorUid, data.visitorChar) &&
              (!('visitorName' in data) || (data.visitorName is string && data.visitorName.size() <= 100)) &&
+             (!('visitorOriginUniverse' in data) || (data.visitorOriginUniverse is string && data.visitorOriginUniverse.size() <= 60)) &&
              (!('accessLevelSnapshot' in data) || data.accessLevelSnapshot in ['full_access', 'limited_access', 'view_only']) &&
              data.status in ['active', 'completed', 'inactive_timeout'] &&
              (data.enteredAt is timestamp || data.enteredAt is number) &&
@@ -959,6 +990,12 @@ service cloud.firestore {
       return g.status == 'approved' &&
              g.accessLevel in ['full_access', 'limited_access', 'view_only'] &&
              (
+               !('startsAt' in g) ||
+               g.startsAt == null ||
+               (g.startsAt is timestamp && request.time >= g.startsAt) ||
+               (g.startsAt is number && request.time.toMillis() >= g.startsAt)
+             ) &&
+             (
                !('expiresAt' in g) ||
                g.expiresAt == null ||
                (g.expiresAt is timestamp && request.time < g.expiresAt) ||
@@ -966,12 +1003,99 @@ service cloud.firestore {
              );
     }
 
+    function isFeatureKeyInList(featList, featureKey) {
+      return featList is list && (
+        featureKey in featList ||
+        (featureKey in ['kolam_berendam', 'sungai_kristal'] && 'pond_river' in featList)
+      );
+    }
+
+    function isGrantFeatureAllowed(g, featureKey) {
+      return isGrantCurrentlyValid(g) && (
+        (
+          ('featurePermissions' in g) &&
+          g.featurePermissions is map &&
+          g.featurePermissions.size() > 0 &&
+          (
+            (featureKey in g.featurePermissions) ?
+              (g.featurePermissions[featureKey] in ['allowed', 'view_only']) :
+              (
+                (featureKey in ['kolam_berendam', 'sungai_kristal'] && 'pond_river' in g.featurePermissions) ?
+                  (g.featurePermissions['pond_river'] in ['allowed', 'view_only']) :
+                  (
+                    g.accessLevel == 'full_access' ||
+                    (g.accessLevel == 'limited_access' && ('allowedFeatures' in g) && isFeatureKeyInList(g.allowedFeatures, featureKey)) ||
+                    (g.accessLevel == 'view_only' && (!('allowedFeatures' in g) || !(g.allowedFeatures is list) || g.allowedFeatures.size() == 0 || isFeatureKeyInList(g.allowedFeatures, featureKey)))
+                  )
+              )
+          )
+        ) ||
+        (
+          (!('featurePermissions' in g) || !(g.featurePermissions is map) || g.featurePermissions.size() == 0) &&
+          (
+            g.accessLevel == 'full_access' ||
+            (g.accessLevel == 'limited_access' && ('allowedFeatures' in g) && isFeatureKeyInList(g.allowedFeatures, featureKey)) ||
+            (g.accessLevel == 'view_only' && (!('allowedFeatures' in g) || !(g.allowedFeatures is list) || g.allowedFeatures.size() == 0 || isFeatureKeyInList(g.allowedFeatures, featureKey)))
+          )
+        )
+      );
+    }
+
+    function isConfigDefaultFeatureAllowed(c, featureKey) {
+      return c.defaultMode == 'open_friends' ||
+             (
+               c.defaultMode == 'limited_access' &&
+               (
+                 (
+                   ('defaultFeaturePermissions' in c) &&
+                   c.defaultFeaturePermissions is map &&
+                   c.defaultFeaturePermissions.size() > 0 &&
+                   (
+                     (featureKey in c.defaultFeaturePermissions) ?
+                       (c.defaultFeaturePermissions[featureKey] in ['allowed', 'view_only']) :
+                       (
+                         (featureKey in ['kolam_berendam', 'sungai_kristal'] && 'pond_river' in c.defaultFeaturePermissions) ?
+                           (c.defaultFeaturePermissions['pond_river'] in ['allowed', 'view_only']) :
+                           (featureKey in ['residence', 'garden', 'gazebo', 'pond', 'kolam_berendam', 'sungai_kristal', 'pond_river', 'art_gallery', 'library', 'stories', 'behind', 'moments'])
+                       )
+                   )
+                 ) ||
+                 (
+                   (!('defaultFeaturePermissions' in c) || !(c.defaultFeaturePermissions is map) || c.defaultFeaturePermissions.size() == 0) &&
+                   (featureKey in ['residence', 'garden', 'gazebo', 'pond', 'kolam_berendam', 'sungai_kristal', 'pond_river', 'art_gallery', 'library', 'stories', 'behind', 'moments'])
+                 )
+               )
+             );
+    }
+
     function canEnterUniverse(universeId, visitorUid) {
       let gPath = /databases/$(database)/documents/universe_access_grants/$(universeId + '__' + visitorUid);
       let cPath = /databases/$(database)/documents/universe_access_configs/$(universeId);
-      return exists(gPath) ?
-             isGrantCurrentlyValid(get(gPath).data) :
-             (!exists(cPath) || get(cPath).data.defaultMode == 'open_friends');
+      return isValidUniverseId(universeId) &&
+             isCanonicalStarUser(visitorUid) &&
+             (
+               isUniverseOwner(universeId, visitorUid) ||
+               (
+                 exists(gPath) ?
+                   isGrantCurrentlyValid(get(gPath).data) :
+                   (!exists(cPath) || get(cPath).data.defaultMode in ['open_friends', 'limited_access'])
+               )
+             );
+    }
+
+    function canUseUniverseFeature(universeId, visitorUid, featureKey) {
+      let gPath = /databases/$(database)/documents/universe_access_grants/$(universeId + '__' + visitorUid);
+      let cPath = /databases/$(database)/documents/universe_access_configs/$(universeId);
+      return isValidUniverseId(universeId) &&
+             isCanonicalStarUser(visitorUid) &&
+             (
+               isUniverseOwner(universeId, visitorUid) ||
+               (
+                 exists(gPath) ?
+                   isGrantFeatureAllowed(get(gPath).data, featureKey) :
+                   (!exists(cPath) || isConfigDefaultFeatureAllowed(get(cPath).data, featureKey))
+               )
+             );
     }
 
     // ===============================================================
@@ -1469,15 +1593,15 @@ service cloud.firestore {
     // 17. My Universe, My Rules — Universe Access Configs (universe_access_configs)
     match /universe_access_configs/{universeId} {
       allow get: if isAuthenticated() &&
-                    isUniverseMember() &&
+                    isCanonicalStarUser(request.auth.uid) &&
                     isValidUniverseId(universeId);
 
       allow list: if isAuthenticated() &&
-                     isUniverseMember() &&
+                     isCanonicalStarUser(request.auth.uid) &&
                      resource.data.ownerUid == request.auth.uid;
 
       allow create: if isAuthenticated() &&
-                       isUniverseMember() &&
+                       isCanonicalStarUser(request.auth.uid) &&
                        isValidUniverseId(universeId) &&
                        isUniverseOwner(universeId, request.auth.uid) &&
                        request.resource.data.ownerUid == request.auth.uid &&
@@ -1485,7 +1609,7 @@ service cloud.firestore {
                        isValidUniverseAccessConfig(request.resource.data, universeId);
 
       allow update: if isAuthenticated() &&
-                       isUniverseMember() &&
+                       isCanonicalStarUser(request.auth.uid) &&
                        isValidUniverseId(universeId) &&
                        isUniverseOwner(universeId, request.auth.uid) &&
                        request.resource.data.ownerUid == request.auth.uid &&
@@ -1501,7 +1625,7 @@ service cloud.firestore {
     // 18. My Universe, My Rules — Universe Access Grants & Requests (universe_access_grants)
     match /universe_access_grants/{grantId} {
       allow get: if isAuthenticated() &&
-                    isUniverseMember() &&
+                    isCanonicalStarUser(request.auth.uid) &&
                     (
                       (resource == null && isOwnGrantPath(grantId, request.auth.uid)) ||
                       (
@@ -1514,14 +1638,11 @@ service cloud.firestore {
                     );
 
       allow list: if isAuthenticated() &&
-                     isUniverseMember() &&
-                     (
-                       (resource.data.ownerUid == request.auth.uid && isUniverseOwner(resource.data.universeId, request.auth.uid)) ||
-                       resource.data.visitorUid == request.auth.uid
-                     );
+                     isCanonicalStarUser(request.auth.uid) &&
+                     (resource.data.ownerUid == request.auth.uid || resource.data.visitorUid == request.auth.uid);
 
       allow create: if isAuthenticated() &&
-                       isUniverseMember() &&
+                       isCanonicalStarUser(request.auth.uid) &&
                        isValidUniverseAccessGrant(request.resource.data, grantId) &&
                        (
                          // Case A: Universe owner creating grant directly for another canonical member
@@ -1538,7 +1659,9 @@ service cloud.firestore {
                            request.resource.data.status == 'pending' &&
                            request.resource.data.accessLevel == 'no_access' &&
                            request.resource.data.allowedFeatures.size() == 0 &&
+                           (!('featurePermissions' in request.resource.data) || request.resource.data.featurePermissions.size() == 0) &&
                            (!('isTemporary' in request.resource.data) || request.resource.data.isTemporary == false) &&
+                           (!('startsAt' in request.resource.data) || request.resource.data.startsAt == null) &&
                            (!('expiresAt' in request.resource.data) || request.resource.data.expiresAt == null) &&
                            (!('grantedBy' in request.resource.data) || request.resource.data.grantedBy == '') &&
                            (!('ownerNote' in request.resource.data) || request.resource.data.ownerNote == '') &&
@@ -1549,7 +1672,7 @@ service cloud.firestore {
                        );
 
       allow update: if isAuthenticated() &&
-                       isUniverseMember() &&
+                       isCanonicalStarUser(request.auth.uid) &&
                        isValidUniverseAccessGrant(request.resource.data, grantId) &&
                        (
                          // Case A: Universe owner updating grant for their own universe
@@ -1562,19 +1685,31 @@ service cloud.firestore {
                            request.resource.data.visitorUid == resource.data.visitorUid &&
                            (request.resource.data.visitorChar == resource.data.visitorChar || (request.resource.data.visitorChar in ['abil', 'syma'] && resource.data.visitorChar in ['abil', 'syma']))
                          ) ||
-                         // Case B: Visitor re-requesting access (never elevating privileges)
+                         // Case B: Visitor requesting or re-requesting access (never elevating privileges)
                          (
                            resource.data.visitorUid == request.auth.uid &&
-                           resource.data.status in ['pending', 'rejected', 'revoked'] &&
-                           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'requestMessage', 'requestedAt', 'updatedAt', 'visitorName']) &&
+                           resource.data.status in ['pending', 'rejected', 'revoked', 'approved'] &&
+                           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'requestMessage', 'requestedAt', 'updatedAt', 'visitorName', 'accessLevel', 'allowedFeatures', 'featurePermissions', 'isTemporary', 'startsAt', 'expiresAt', 'revokedAt', 'grantedBy']) &&
+                           request.resource.data.grantId == resource.data.grantId &&
+                           request.resource.data.universeId == resource.data.universeId &&
+                           request.resource.data.ownerUid == resource.data.ownerUid &&
+                           request.resource.data.visitorUid == resource.data.visitorUid &&
                            request.resource.data.status == 'pending' &&
+                           request.resource.data.accessLevel == 'no_access' &&
+                           request.resource.data.allowedFeatures.size() == 0 &&
+                           (!('featurePermissions' in request.resource.data) || request.resource.data.featurePermissions.size() == 0) &&
+                           (!('isTemporary' in request.resource.data) || request.resource.data.isTemporary == false) &&
+                           (!('startsAt' in request.resource.data) || request.resource.data.startsAt == null) &&
+                           (!('expiresAt' in request.resource.data) || request.resource.data.expiresAt == null) &&
+                           (!('revokedAt' in request.resource.data) || request.resource.data.revokedAt == null) &&
+                           (!('grantedBy' in request.resource.data) || request.resource.data.grantedBy == '') &&
                            request.resource.data.requestedAt == request.time &&
                            request.resource.data.updatedAt == request.time
                          )
                        );
 
       allow delete: if isAuthenticated() &&
-                       isUniverseMember() &&
+                       isCanonicalStarUser(request.auth.uid) &&
                        resource.data.ownerUid == request.auth.uid &&
                        isUniverseOwner(resource.data.universeId, request.auth.uid);
     }
@@ -1582,22 +1717,22 @@ service cloud.firestore {
     // 19. My Universe, My Rules — Visitor History & Active Sessions (universe_visit_logs)
     match /universe_visit_logs/{visitId} {
       allow get: if isAuthenticated() &&
-                    isUniverseMember() &&
+                    isCanonicalStarUser(request.auth.uid) &&
                     (
                       resource == null ||
                       (resource.data.ownerUid == request.auth.uid && isUniverseOwner(resource.data.universeId, request.auth.uid)) ||
-                      resource.data.visitorUid == request.auth.uid
+                      (resource.data.visitorUid == request.auth.uid && resource.data.status == 'active')
                     );
 
       allow list: if isAuthenticated() &&
-                     isUniverseMember() &&
+                     isCanonicalStarUser(request.auth.uid) &&
                      (
-                       (resource.data.ownerUid == request.auth.uid && isUniverseOwner(resource.data.universeId, request.auth.uid)) ||
-                       resource.data.visitorUid == request.auth.uid
+                       resource.data.ownerUid == request.auth.uid ||
+                       (resource.data.visitorUid == request.auth.uid && resource.data.status == 'active')
                      );
 
       allow create: if isAuthenticated() &&
-                       isUniverseMember() &&
+                       isCanonicalStarUser(request.auth.uid) &&
                        isValidUniverseVisitLog(request.resource.data, visitId) &&
                        request.resource.data.visitorUid == request.auth.uid &&
                        request.resource.data.status == 'active' &&
@@ -1609,7 +1744,7 @@ service cloud.firestore {
                        canEnterUniverse(request.resource.data.universeId, request.auth.uid);
 
       allow update: if isAuthenticated() &&
-                       isUniverseMember() &&
+                       isCanonicalStarUser(request.auth.uid) &&
                        isValidUniverseVisitLog(request.resource.data, visitId) &&
                        request.resource.data.diff(resource.data).removedKeys().size() == 0 &&
                        request.resource.data.visitId == resource.data.visitId &&
@@ -1620,12 +1755,12 @@ service cloud.firestore {
                        request.resource.data.enteredAt == resource.data.enteredAt &&
                        resource.data.status == 'active' &&
                        (
-                         // Visitor updating own active session (heartbeat, clean exit, or timeout recovery)
+                         // Visitor updating own active session (heartbeat/resume across reload, clean exit, or stale timeout recovery)
                          (
                            resource.data.visitorUid == request.auth.uid &&
                            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'lastHeartbeatAt', 'exitedAt', 'durationSeconds', 'endedReason']) &&
                            (
-                             (request.resource.data.status == 'active' && request.resource.data.lastHeartbeatAt == request.time && (!('exitedAt' in request.resource.data) || request.resource.data.exitedAt == null)) ||
+                             (request.resource.data.status == 'active' && canEnterUniverse(resource.data.universeId, request.auth.uid) && request.resource.data.lastHeartbeatAt == request.time && (!('exitedAt' in request.resource.data) || request.resource.data.exitedAt == null) && (!('endedReason' in request.resource.data) || request.resource.data.endedReason == '')) ||
                              (request.resource.data.status == 'completed' && request.resource.data.exitedAt == request.time && (!('endedReason' in request.resource.data) || request.resource.data.endedReason in ['user_exit', 'access_revoked'])) ||
                              (request.resource.data.status == 'inactive_timeout' && (!('exitedAt' in request.resource.data) || request.resource.data.exitedAt == null) && request.resource.data.endedReason in ['connection_lost_timeout', 'superseded_session'])
                            )
@@ -1636,9 +1771,10 @@ service cloud.firestore {
                            isUniverseOwner(resource.data.universeId, request.auth.uid) &&
                            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'exitedAt', 'durationSeconds', 'endedReason']) &&
                            (
-                             (request.resource.data.status == 'completed' && request.resource.data.exitedAt == request.time && request.resource.data.endedReason == 'access_revoked') ||
-                             (request.resource.data.status == 'inactive_timeout' && (!('exitedAt' in request.resource.data) || request.resource.data.exitedAt == null) && request.resource.data.endedReason in ['connection_lost_timeout', 'owner_cleanup'])
-                           )
+                             (request.resource.data.status == 'completed' && request.resource.data.exitedAt == request.time) ||
+                             (request.resource.data.status == 'inactive_timeout' && (!('exitedAt' in request.resource.data) || request.resource.data.exitedAt == null))
+                           ) &&
+                           request.resource.data.endedReason in ['access_revoked', 'connection_lost_timeout', 'owner_cleanup']
                          )
                        );
 

@@ -136,6 +136,52 @@ export const OFFICIAL_RELEASE_EPOCH_MS = Date.freeze
   ? Object.freeze({ ms: Date.parse('2027-01-20T00:00:00+07:00') }).ms
   : Date.parse('2027-01-20T00:00:00+07:00');
 
+export const SPECIAL_ACCESS_EXEMPT_IDS = Object.freeze([
+  'syma_birthday_surprise',
+  'author_workshop',
+  'birthday_scenes_preview'
+]);
+
+export const SPECIAL_BIRTHDAY_ROUTE_TOKENS = Object.freeze([
+  'syma-birthday-surprise',
+  'birthday-surprise',
+  'author-workshop',
+  'the-letter-that-never-asked-for-a-reply'
+]);
+
+const SPECIAL_BIRTHDAY_HASH_SET = new Set(SPECIAL_BIRTHDAY_ROUTE_TOKENS.map(t => `#${t}`));
+const SPECIAL_BIRTHDAY_PAGE_SET = new Set(SPECIAL_BIRTHDAY_ROUTE_TOKENS);
+
+/**
+ * Pure URL parser for detecting direct or manually-tampered Birthday Surprise / Author Workshop routes.
+ */
+export function parseSpecialBirthdayRouteIntent(loc = typeof window !== 'undefined' ? window.location : null) {
+  if (!loc) return { matched: false };
+  const rawHash = String(loc.hash || '').split('?')[0].trim().toLowerCase();
+  const params = new URLSearchParams(String(loc.search || ''));
+  const pageParam = String(params.get('page') || '').trim().toLowerCase();
+  const surpriseParam = String(params.get('surprise') || '').trim().toLowerCase();
+  const workshopParam = String(params.get('workshop') || '').trim().toLowerCase();
+  const sceneParam = String(params.get('scene') || '').trim().toLowerCase();
+
+  const matched =
+    SPECIAL_BIRTHDAY_HASH_SET.has(rawHash) ||
+    SPECIAL_BIRTHDAY_PAGE_SET.has(pageParam) ||
+    surpriseParam === 'syma' ||
+    workshopParam === 'syma' ||
+    workshopParam === 'lele';
+
+  if (!matched) return { matched: false };
+
+  let requestedMode = 'auto';
+  if (rawHash === '#author-workshop' || pageParam === 'author-workshop' || workshopParam === 'syma' || workshopParam === 'lele') {
+    requestedMode = 'workshop';
+  } else if (sceneParam === 'preview') {
+    requestedMode = 'preview';
+  }
+  return { matched: true, rawHash, requestedMode };
+}
+
 export const WORKSHOP_STATUSES = [
   'Not Started',
   'In Progress',
@@ -343,6 +389,97 @@ export function evaluateReleaseAccess({
   };
 }
 
+/**
+ * Resolves special birthday access role strictly by verified Firebase UID + canonical mapping.
+ * Never grants access based solely on UI selection or display name.
+ */
+export function resolveSpecialBirthdayRole(user) {
+  if (isVerifiedAuthorLele(user)) return 'author';
+  if (isVerifiedRecipientSyma(user)) return 'recipient';
+  return 'denied';
+}
+
+/**
+ * Checks whether a target identifier is scoped strictly inside Syma's Birthday Surprise exception.
+ * Never unlocks PINWHEEL universe entry or other PINWHEEL features (Story, Behind, Gazebo, Telescope, Mailbox, Art Gallery, etc.).
+ */
+export function isSpecialBirthdayExemptTarget(targetId = '') {
+  return SPECIAL_ACCESS_EXEMPT_IDS.includes(String(targetId || '').trim());
+}
+
+/**
+ * Dedicated standalone access policy evaluator for Syma Birthday Surprise & Author Workshop.
+ * Completely independent from My Universe, My Rules universe approval/grants.
+ */
+export async function evaluateSpecialBirthdayAccess({
+  user = null,
+  fetchTimeImpl = null,
+  firestoreUnlockedByRule = false,
+  authorOverrideNowMs = null
+} = {}) {
+  const role = resolveSpecialBirthdayRole(user);
+  if (role === 'author') {
+    return {
+      allowed: true,
+      role: 'author',
+      uid: user.uid,
+      bypassUniverseRules: true,
+      grantsPinwheelAccess: false,
+      canOpenWorkshop: true,
+      canEditDraft: true,
+      canPreviewAllScenes: true,
+      canViewReleaseStatus: true,
+      requiresSymaApproval: false,
+      requiresAccessRequest: false,
+      exemptTargets: SPECIAL_ACCESS_EXEMPT_IDS,
+      reason: 'verified-author-lele'
+    };
+  }
+
+  if (role === 'recipient') {
+    const serverTime = Number.isFinite(authorOverrideNowMs)
+      ? { nowMs: authorOverrideNowMs, serverTimeVerified: true }
+      : await fetchTrustedServerTimeMs(fetchTimeImpl);
+    const releaseEval = evaluateReleaseAccess({
+      serverNowMs: serverTime.nowMs,
+      serverTimeVerified: serverTime.serverTimeVerified,
+      firestoreUnlockedByRule,
+      isAuthorPreview: false
+    });
+    return {
+      allowed: true,
+      role: 'recipient',
+      uid: user.uid,
+      bypassUniverseRules: true,
+      grantsPinwheelAccess: false,
+      canOpenWorkshop: false,
+      canOpenSurprisePage: true,
+      canViewGiftContent: Boolean(releaseEval.isUnlocked),
+      showPreparationOnly: !releaseEval.isUnlocked,
+      requiresAccessRequest: false,
+      requiresOwnerApproval: false,
+      neverExpires: true,
+      releaseAccess: releaseEval,
+      exemptTargets: SPECIAL_ACCESS_EXEMPT_IDS,
+      reason: releaseEval.isUnlocked ? 'verified-recipient-unlocked' : 'verified-recipient-before-release'
+    };
+  }
+
+  return {
+    allowed: false,
+    role: 'denied',
+    uid: user?.uid || null,
+    bypassUniverseRules: false,
+    grantsPinwheelAccess: false,
+    canOpenWorkshop: false,
+    canOpenSurprisePage: false,
+    canViewGiftContent: false,
+    showPreparationOnly: false,
+    exemptTargets: [],
+    reason: 'restricted-to-author-and-recipient'
+  };
+}
+
 function getWorkshopStorageKey(uid = AUTHOR_LELE_UID) {
   return `olu_author_workshop_v1_${uid}`;
 }
@@ -489,6 +626,14 @@ export function initBirthdayWorkshopController(options = {}) {
 
   function isLele() {
     return isVerifiedAuthorLele(resolveUser());
+  }
+
+  function isSyma() {
+    return isVerifiedRecipientSyma(resolveUser());
+  }
+
+  function getViewerRole() {
+    return resolveSpecialBirthdayRole(resolveUser());
   }
 
   function loadWorkshopLocal() {
@@ -652,22 +797,66 @@ export function initBirthdayWorkshopController(options = {}) {
   }
 
   function syncAuthorVisibility() {
+    const user = resolveUser();
+    const role = resolveSpecialBirthdayRole(user);
     const btnWorkshop = document.getElementById('btn-pinwheel-author-workshop');
     if (btnWorkshop) {
-      const leleOk = isLele();
+      const leleOk = role === 'author';
       btnWorkshop.style.display = leleOk ? 'inline-flex' : 'none';
       btnWorkshop.setAttribute('aria-hidden', leleOk ? 'false' : 'true');
+    }
+
+    const btnHubSpecial = document.getElementById('btn-hub-special-birthday');
+    if (btnHubSpecial) {
+      const labelEl = btnHubSpecial.querySelector('.hub-special-label');
+      const iconEl = btnHubSpecial.querySelector('.hub-special-icon');
+      if (role === 'author') {
+        btnHubSpecial.style.display = 'inline-flex';
+        btnHubSpecial.setAttribute('aria-hidden', 'false');
+        btnHubSpecial.setAttribute('data-special-role', 'author');
+        btnHubSpecial.setAttribute('title', 'The Author\'s Workshop — Syma Birthday Surprise (Tanpa Izin PINWHEEL)');
+        if (iconEl) iconEl.textContent = '🪶';
+        if (labelEl) labelEl.textContent = 'Author Workshop';
+      } else if (role === 'recipient') {
+        btnHubSpecial.style.display = 'inline-flex';
+        btnHubSpecial.setAttribute('aria-hidden', 'false');
+        btnHubSpecial.setAttribute('data-special-role', 'recipient');
+        btnHubSpecial.setAttribute('title', 'A Little Surprise...');
+        if (iconEl) iconEl.textContent = '✉️';
+        if (labelEl) labelEl.textContent = 'A Little Surprise';
+      } else {
+        btnHubSpecial.style.display = 'none';
+        btnHubSpecial.setAttribute('aria-hidden', 'true');
+        btnHubSpecial.removeAttribute('data-special-role');
+      }
+    }
+
+    const btnGift = document.getElementById('btn-pinwheel-secret-gift');
+    if (btnGift) {
+      const canSeeGiftIcon = role === 'author' || role === 'recipient';
+      btnGift.style.display = canSeeGiftIcon ? '' : 'none';
+      btnGift.setAttribute('aria-hidden', canSeeGiftIcon ? 'false' : 'true');
     }
   }
 
   async function checkSymaReleaseStatus() {
+    if (!isSyma()) {
+      return {
+        isUnlocked: false,
+        neverExpires: true,
+        reason: 'unauthorized-viewer',
+        releaseIsoWib: OFFICIAL_RELEASE_ISO_WIB,
+        releaseFormattedWib: '20 Januari 2027 pukul 00.00 WIB'
+      };
+    }
+
     const serverTime = await fetchTrustedServerTimeMs(fetchTimeImpl);
     let firestoreUnlocked = false;
     // Check authoritative Firestore birthday_gifts read if DB & auth exist
-    if (db && auth?.currentUser) {
+    if (activeDb && resolveUser()) {
       try {
-        const giftRef = doc(db, 'birthday_gifts', 'syma_2027_pinwheel');
-        const snap = await getDoc(giftRef);
+        const giftRef = fDoc(activeDb, 'birthday_gifts', 'syma_2027_pinwheel');
+        const snap = await fGetDoc(giftRef);
         if (snap.exists()) {
           firestoreUnlocked = true;
         }
@@ -686,29 +875,68 @@ export function initBirthdayWorkshopController(options = {}) {
   }
 
   async function openSecretGiftFromIcon() {
-    // Verified Author Lele opening icon can choose Workshop or inspect view
-    if (isLele()) {
+    const role = getViewerRole();
+    if (role === 'author') {
       await openAuthorWorkshop();
-      return { view: 'author_workshop' };
+      return { view: 'author_workshop', role: 'author', allowed: true };
+    }
+
+    if (role !== 'recipient') {
+      closeAllSceneOverlays();
+      closeAuthorWorkshop();
+      closePreparationModal();
+      const unlockedModal = document.getElementById('pinwheel-birthday-unlocked-modal');
+      if (unlockedModal) {
+        unlockedModal.classList.remove('active');
+        unlockedModal.setAttribute('aria-hidden', 'true');
+      }
+      if (onShowToast) {
+        onShowToast('🔒 Akses Ditolak: Halaman kejutan ini bersifat pribadi dan hanya untuk The Author (Lele) & Syma.');
+      }
+      return { view: 'denied', role: 'denied', allowed: false };
     }
 
     const access = await checkSymaReleaseStatus();
     if (!access.isUnlocked) {
       openPreparationModal();
-      return { view: 'preparation', access };
+      return { view: 'preparation', role: 'recipient', allowed: true, access };
     }
 
-    // After official schedule (never expires): open playable Scene 1 cinematic experience
+    // After official schedule (never expires): open playable Scene 1 cinematic experience directly
     await openUnlockedGiftFrame();
-    return { view: 'unlocked_frame', access };
+    return { view: 'unlocked_frame', role: 'recipient', allowed: true, access };
+  }
+
+  async function openSymaBirthdaySurprisePage({ mode = 'auto' } = {}) {
+    const role = getViewerRole();
+    if (role === 'denied') {
+      return openSecretGiftFromIcon();
+    }
+    if (role === 'author') {
+      if (mode === 'preview') {
+        const opened = openScenePreview(SCENE1_ID);
+        return { view: 'author_scene_preview', role: 'author', allowed: Boolean(opened) };
+      }
+      const ok = await openAuthorWorkshop();
+      return { view: 'author_workshop', role: 'author', allowed: Boolean(ok) };
+    }
+    // Recipient Syma never enters Author Workshop or author preview even via direct route
+    return openSecretGiftFromIcon();
   }
 
   function openPreparationModal() {
+    if (!isSyma() && !isLele()) {
+      if (onShowToast) {
+        onShowToast('🔒 Akses Ditolak: Kejutan ini hanya untuk The Author (Lele) & Syma.');
+      }
+      return false;
+    }
     const modal = document.getElementById('pinwheel-birthday-prep-modal');
-    if (!modal) return;
+    if (!modal) return false;
     modal.classList.add('active');
     modal.setAttribute('aria-hidden', 'false');
     if (onTriggerSparkle) onTriggerSparkle(window.innerWidth - 70, window.innerHeight - 70);
+    return true;
   }
 
   function closePreparationModal() {
@@ -720,6 +948,12 @@ export function initBirthdayWorkshopController(options = {}) {
   }
 
   async function openUnlockedGiftFrame() {
+    if (!isSyma() && !isLele()) return false;
+    const access = isSyma() ? await checkSymaReleaseStatus() : { isUnlocked: isLele() };
+    if (!access.isUnlocked) {
+      openPreparationModal();
+      return false;
+    }
     const opened = await scene1Ctrl.open({ authorMode: false });
     if (opened) return true;
     const modal = document.getElementById('pinwheel-birthday-unlocked-modal');
@@ -1330,6 +1564,9 @@ export function initBirthdayWorkshopController(options = {}) {
     document.getElementById('btn-pinwheel-secret-gift')?.addEventListener('click', () => {
       openSecretGiftFromIcon();
     });
+    document.getElementById('btn-hub-special-birthday')?.addEventListener('click', () => {
+      openSymaBirthdaySurprisePage({ mode: 'auto' });
+    });
     document.getElementById('btn-pinwheel-author-workshop')?.addEventListener('click', () => {
       openAuthorWorkshop();
     });
@@ -1597,7 +1834,8 @@ export function initBirthdayWorkshopController(options = {}) {
   bindEvents();
   syncAuthorVisibility();
 
-  return {
+  const controllerApi = {
+    openSymaBirthdaySurprisePage,
     openSecretGiftFromIcon,
     openPreparationModal,
     closePreparationModal,
@@ -1607,7 +1845,10 @@ export function initBirthdayWorkshopController(options = {}) {
     updateSceneField,
     syncAuthorVisibility,
     checkSymaReleaseStatus,
+    evaluateSpecialAccess: (opts = {}) => evaluateSpecialBirthdayAccess({ user: resolveUser(), fetchTimeImpl, ...opts }),
+    getViewerRole,
     isVerifiedAuthor: isLele,
+    isVerifiedRecipient: isSyma,
     getWorkshopState: () => (isLele() ? workshopState : null),
     openLetterEditor,
     closeLetterEditor,
@@ -1630,4 +1871,11 @@ export function initBirthdayWorkshopController(options = {}) {
     scene6Controller: scene6Ctrl,
     soundtrack
   };
+
+  if (typeof window !== 'undefined') {
+    window.birthdayWorkshopController = controllerApi;
+    window.openSymaBirthdaySurprise = (opts = {}) => openSymaBirthdaySurprisePage(opts);
+  }
+
+  return controllerApi;
 }

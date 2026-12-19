@@ -23,6 +23,14 @@ import {
 } from './firebase.js';
 import { initYawnBehindView } from './yawn_behind_view.js';
 
+export const YAWN_TRACK_TITLE = '하품';
+export const YAWN_TRACK_ARTIST = 'SEVENTEEN';
+export const YAWN_TRACK_DISPLAY = '♫ 하품 — SEVENTEEN';
+export const YAWN_AUDIO_URL = new URL('./Audio/하품(MP3_160K).mp3', import.meta.url).href;
+
+const GLOBAL_MUTE_STORAGE_KEY = 'olu_audio_muted';
+const YAWN_VOLUME_STORAGE_KEY = 'olu_yawn_music_vol';
+
 export const YAWN_MOODS = {
   bahagia: {
     id: 'bahagia',
@@ -83,7 +91,7 @@ export const YAWN_MOODS = {
 };
 
 export function initYawnWorld(options = {}) {
-  const { onShowToast, onTriggerSparkle } = options;
+  const { onShowToast, onTriggerSparkle, onPauseOtherAudio } = options;
 
   const AKHIRA_UID = 'MT14ZHATNqe90frAeQ74QFk4iXs2';
   const STORAGE_KEY_ASTRONOMY = `olu_astronomy_log_${AKHIRA_UID}`;
@@ -101,15 +109,42 @@ export function initYawnWorld(options = {}) {
   let jellyfishList = [];
   let astralWhale = null;
 
-  // Audio Engine
+  // Audio Engine (UI Chimes + Shared MP3 Music Controller)
   let audioCtx = null;
-  let isPlaying = false;
-  let currentTrackIdx = 0;
-  let synthInterval = null;
+
+  function readGlobalMute() {
+    try {
+      return localStorage.getItem(GLOBAL_MUTE_STORAGE_KEY) === 'true';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function writeGlobalMute(muted) {
+    try {
+      localStorage.setItem(GLOBAL_MUTE_STORAGE_KEY, muted ? 'true' : 'false');
+    } catch (_) {}
+  }
+
+  function readSavedVolume() {
+    try {
+      const raw = localStorage.getItem(YAWN_VOLUME_STORAGE_KEY);
+      if (raw !== null) {
+        const parsed = parseFloat(raw);
+        if (!Number.isNaN(parsed)) {
+          return Math.max(0, Math.min(1, parsed));
+        }
+      }
+    } catch (_) {}
+    return 0.7;
+  }
+
+  let yawnMusicVolume = readSavedVolume();
+  let isYawnMusicMuted = readGlobalMute();
+  let isYawnMusicActive = false;
 
   // Mood Today Controller State & Elements
   let currentYawnMoodKey = 'tenang';
-  let isYawnMoodMusicActive = false;
 
   const yawnMoodContainer = document.getElementById('yawn-mood-container');
   const yawnMoodCard = document.getElementById('yawn-mood-card');
@@ -122,19 +157,17 @@ export function initYawnWorld(options = {}) {
   const yawnMoodOptionPills = document.querySelectorAll('.yawn-mood-option-pill');
   const btnYawnMoodPlay = document.getElementById('btn-yawn-mood-play');
   const yawnMoodMusicIcon = document.getElementById('yawn-mood-music-icon');
+  const btnYawnMusicMute = document.getElementById('btn-yawn-music-mute');
+  const sliderYawnMusicVol = document.getElementById('slider-yawn-music-vol');
+  const yawnAudioEl = document.getElementById('yawn-mood-audio')
+    || (typeof Audio === 'function' ? new Audio(YAWN_AUDIO_URL) : null);
   const btnYawnMoodHistory = document.getElementById('btn-yawn-mood-history');
   const yawnMoodHistoryModal = document.getElementById('yawn-mood-history-modal');
   const btnCloseYawnMoodHistory = document.getElementById('btn-close-yawn-mood-history');
   const yawnMoodHistoryList = document.getElementById('yawn-mood-history-list');
 
-  const PLAYLIST = [
-    { title: 'Astral Ocean Waves', sub: 'Bioluminescent Ambient • 72 BPM', roots: [261.63, 329.63, 392.0, 523.25] }, // C major 7th / Astral
-    { title: 'Starlight Deep Abyss', sub: 'Deep Sea Harmonics • 64 BPM', roots: [220.0, 277.18, 329.63, 440.0] },    // A minor / Celestial
-    { title: 'Bioluminescent Dream', sub: 'Crystal Tide Melody • 80 BPM', roots: [293.66, 369.99, 440.0, 587.33] }   // D major / Ethereal
-  ];
-
   /* ==========================================================================
-     1. WEB AUDIO API SYNTHESIZER (Underwater Astral Ambience)
+     1. UNIFIED YAWN AUDIO CONTROLLER (하품 — SEVENTEEN + UI Chimes)
      ========================================================================== */
   function getAudioContext() {
     if (!audioCtx) {
@@ -144,12 +177,13 @@ export function initYawnWorld(options = {}) {
       }
     }
     if (audioCtx && audioCtx.state === 'suspended') {
-      audioCtx.resume();
+      audioCtx.resume().catch(() => {});
     }
     return audioCtx;
   }
 
   function playTone(freq, duration = 1.6, type = 'sine', gainLevel = 0.08) {
+    if (isYawnMusicMuted) return;
     const actx = getAudioContext();
     if (!actx) return;
 
@@ -180,73 +214,208 @@ export function initYawnWorld(options = {}) {
     }
   }
 
-  function playUnderwaterChord() {
-    const track = PLAYLIST[currentTrackIdx];
-    if (!track) return;
-    const notes = track.roots;
-    notes.forEach((freq, idx) => {
-      setTimeout(() => {
-        if (isPlaying) {
-          playTone(freq, 2.2 + idx * 0.4, 'sine', 0.05);
-          // Harmonic overtone bell
-          if (idx === 3) {
-            playTone(freq * 1.5, 1.2, 'triangle', 0.02);
-          }
-        }
-      }, idx * 320);
-    });
-  }
+  function updateYawnMusicUI() {
+    if (yawnMoodSong) {
+      yawnMoodSong.textContent = YAWN_TRACK_DISPLAY;
+      yawnMoodSong.title = `${YAWN_TRACK_TITLE} — ${YAWN_TRACK_ARTIST}`;
+    }
+    if (btnYawnMoodPlay) {
+      btnYawnMoodPlay.classList.toggle('is-playing', isYawnMusicActive);
+      btnYawnMoodPlay.setAttribute('aria-pressed', isYawnMusicActive ? 'true' : 'false');
+      btnYawnMoodPlay.title = isYawnMusicActive
+        ? `Jeda ${YAWN_TRACK_TITLE} — ${YAWN_TRACK_ARTIST}`
+        : `Putar ${YAWN_TRACK_TITLE} — ${YAWN_TRACK_ARTIST}`;
+    }
+    if (yawnMoodMusicIcon) {
+      yawnMoodMusicIcon.textContent = isYawnMusicActive ? '⏸' : '▶';
+    }
+    if (btnYawnMusicMute) {
+      btnYawnMusicMute.classList.toggle('is-muted', isYawnMusicMuted || yawnMusicVolume === 0);
+      btnYawnMusicMute.setAttribute('aria-pressed', isYawnMusicMuted ? 'true' : 'false');
+      btnYawnMusicMute.textContent = (isYawnMusicMuted || yawnMusicVolume === 0)
+        ? '🔇'
+        : (yawnMusicVolume <= 0.45 ? '🔉' : '🔊');
+    }
+    if (sliderYawnMusicVol) {
+      sliderYawnMusicVol.value = isYawnMusicMuted ? 0 : Math.round(yawnMusicVolume * 100);
+    }
 
-  function updateMusicUI() {
-    const track = PLAYLIST[currentTrackIdx];
     const titleEl = document.getElementById('yawn-music-title');
     const subEl = document.getElementById('yawn-music-sub');
     const vinylEl = document.getElementById('yawn-music-vinyl');
     const playIconEl = document.getElementById('yawn-play-icon');
+    const bottomPlayBtn = document.getElementById('btn-yawn-music-play');
+    const progressFillEl = document.getElementById('yawn-music-progress-fill');
 
-    if (titleEl) titleEl.textContent = track.title;
-    if (subEl) subEl.textContent = track.sub;
-
-    if (vinylEl) {
-      if (isPlaying) vinylEl.classList.add('is-playing');
-      else vinylEl.classList.remove('is-playing');
+    if (titleEl) titleEl.textContent = YAWN_TRACK_TITLE;
+    if (subEl) subEl.textContent = `${YAWN_TRACK_ARTIST} · YAWN BGM`;
+    if (vinylEl) vinylEl.classList.toggle('is-playing', isYawnMusicActive);
+    if (playIconEl) playIconEl.textContent = isYawnMusicActive ? '⏸' : '▶';
+    if (bottomPlayBtn) {
+      bottomPlayBtn.classList.toggle('is-playing', isYawnMusicActive);
+      bottomPlayBtn.setAttribute('aria-pressed', isYawnMusicActive ? 'true' : 'false');
     }
-
-    if (playIconEl) {
-      playIconEl.textContent = isPlaying ? '⏸' : '▶';
+    if (progressFillEl && yawnAudioEl && Number.isFinite(yawnAudioEl.duration) && yawnAudioEl.duration > 0) {
+      const pct = Math.max(0, Math.min(100, (yawnAudioEl.currentTime / yawnAudioEl.duration) * 100));
+      progressFillEl.style.width = `${pct.toFixed(1)}%`;
+    } else if (progressFillEl && !isYawnMusicActive) {
+      progressFillEl.style.width = '0%';
     }
   }
 
-  function toggleMusic() {
-    isPlaying = !isPlaying;
-    getAudioContext();
+  function syncYawnAudioProperties() {
+    if (!yawnAudioEl) {
+      updateYawnMusicUI();
+      return;
+    }
+    if (!yawnAudioEl.src) {
+      yawnAudioEl.src = YAWN_AUDIO_URL;
+    }
+    yawnAudioEl.loop = true;
+    yawnAudioEl.autoplay = false;
+    yawnAudioEl.muted = Boolean(isYawnMusicMuted);
+    yawnAudioEl.volume = isYawnMusicMuted ? 0 : yawnMusicVolume;
+    updateYawnMusicUI();
+  }
 
-    if (isPlaying) {
-      playUnderwaterChord();
-      if (synthInterval) clearInterval(synthInterval);
-      synthInterval = setInterval(() => {
-        if (isPlaying) playUnderwaterChord();
-      }, 3400);
+  function pauseYawnMusic({ silent = true } = {}) {
+    isYawnMusicActive = false;
+    if (yawnAudioEl && !yawnAudioEl.paused) {
+      try {
+        yawnAudioEl.pause();
+      } catch (_) {}
+    }
+    updateYawnMusicUI();
+    if (!silent && onShowToast) {
+      onShowToast(`⏸ ${YAWN_TRACK_TITLE} — ${YAWN_TRACK_ARTIST} dijeda ⚡`);
+    }
+  }
+
+  async function playYawnMusic({ silent = false } = {}) {
+    isYawnMusicMuted = readGlobalMute();
+    syncYawnAudioProperties();
+
+    if (typeof onPauseOtherAudio === 'function') {
+      try { onPauseOtherAudio(); } catch (_) {}
+    }
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      try {
+        window.dispatchEvent(new CustomEvent('olu:universe-bgm-start', {
+          detail: { source: 'yawn-mood' }
+        }));
+      } catch (_) {}
+    }
+
+    if (!yawnAudioEl) return false;
+    if (!yawnAudioEl.src) {
+      yawnAudioEl.src = YAWN_AUDIO_URL;
+    }
+
+    isYawnMusicActive = true;
+    updateYawnMusicUI();
+
+    try {
+      const playPromise = yawnAudioEl.play();
+      if (playPromise && typeof playPromise.then === 'function') {
+        await playPromise;
+      }
+      if (!silent && onShowToast) {
+        if (isYawnMusicMuted || yawnMusicVolume === 0) {
+          onShowToast(`🔇 Audio sedang bisu (Mute) · ${YAWN_TRACK_TITLE} — ${YAWN_TRACK_ARTIST}`);
+        } else {
+          onShowToast(`♫ Memutar: ${YAWN_TRACK_TITLE} — ${YAWN_TRACK_ARTIST} ⚡`);
+        }
+      }
+      return true;
+    } catch (err) {
+      isYawnMusicActive = false;
+      updateYawnMusicUI();
+      if (!silent && onShowToast) {
+        onShowToast(`⚡ Klik tombol Putar untuk mendengarkan ${YAWN_TRACK_TITLE} — ${YAWN_TRACK_ARTIST}`);
+      }
+      console.warn('YAWN audio playback prevented or unavailable:', err);
+      return false;
+    }
+  }
+
+  function toggleYawnMusic() {
+    if (isYawnMusicActive) {
+      pauseYawnMusic({ silent: false });
     } else {
-      if (synthInterval) clearInterval(synthInterval);
-    }
-    updateMusicUI();
-  }
-
-  function nextTrack() {
-    currentTrackIdx = (currentTrackIdx + 1) % PLAYLIST.length;
-    updateMusicUI();
-    if (isPlaying) {
-      playUnderwaterChord();
+      playYawnMusic({ silent: false });
     }
   }
 
-  function prevTrack() {
-    currentTrackIdx = (currentTrackIdx - 1 + PLAYLIST.length) % PLAYLIST.length;
-    updateMusicUI();
-    if (isPlaying) {
-      playUnderwaterChord();
+  function setYawnMusicVolume(nextVol, { persist = true } = {}) {
+    const clamped = Math.max(0, Math.min(1, Number(nextVol)));
+    yawnMusicVolume = Number.isNaN(clamped) ? 0.7 : clamped;
+    if (yawnMusicVolume > 0 && isYawnMusicMuted) {
+      isYawnMusicMuted = false;
+      writeGlobalMute(false);
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+        try {
+          window.dispatchEvent(new CustomEvent('olu:audio-muted-change', { detail: { muted: false, source: 'yawn-mood' } }));
+        } catch (_) {}
+      }
     }
+    if (persist) {
+      try { localStorage.setItem(YAWN_VOLUME_STORAGE_KEY, String(yawnMusicVolume)); } catch (_) {}
+    }
+    syncYawnAudioProperties();
+  }
+
+  function setYawnMusicMuted(nextMuted, { persist = true, notify = true } = {}) {
+    isYawnMusicMuted = Boolean(nextMuted);
+    if (persist) {
+      writeGlobalMute(isYawnMusicMuted);
+    }
+    syncYawnAudioProperties();
+    if (notify && typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      try {
+        window.dispatchEvent(new CustomEvent('olu:audio-muted-change', { detail: { muted: isYawnMusicMuted, source: 'yawn-mood' } }));
+      } catch (_) {}
+    }
+    return isYawnMusicMuted;
+  }
+
+  function toggleYawnMusicMute() {
+    const next = setYawnMusicMuted(!isYawnMusicMuted, { persist: true, notify: true });
+    if (onShowToast) {
+      onShowToast(next
+        ? `🔇 Audio YAWN dibisukan (${YAWN_TRACK_TITLE} — ${YAWN_TRACK_ARTIST})`
+        : `🔊 Audio YAWN aktif (${YAWN_TRACK_TITLE} — ${YAWN_TRACK_ARTIST})`);
+    }
+    return next;
+  }
+
+  function syncYawnAudioMutePreference() {
+    isYawnMusicMuted = readGlobalMute();
+    syncYawnAudioProperties();
+  }
+
+  if (yawnAudioEl) {
+    yawnAudioEl.preload = 'none';
+    yawnAudioEl.loop = true;
+    yawnAudioEl.autoplay = false;
+    yawnAudioEl.src = YAWN_AUDIO_URL;
+    yawnAudioEl.addEventListener('play', () => {
+      isYawnMusicActive = true;
+      updateYawnMusicUI();
+    });
+    yawnAudioEl.addEventListener('pause', () => {
+      if (isYawnMusicActive) {
+        isYawnMusicActive = false;
+        updateYawnMusicUI();
+      }
+    });
+    yawnAudioEl.addEventListener('timeupdate', updateYawnMusicUI);
+    yawnAudioEl.addEventListener('ended', () => {
+      if (!yawnAudioEl.loop) {
+        isYawnMusicActive = false;
+        updateYawnMusicUI();
+      }
+    });
+    syncYawnAudioProperties();
   }
 
   /* ==========================================================================
@@ -649,6 +818,7 @@ export function initYawnWorld(options = {}) {
   }
 
   function openSharedStarMessages() {
+    pauseYawnMusic({ silent: true });
     playTone(523.25, 0.6, 'sine', 0.15);
     closeAllYawnModals();
     if (viewWorld) {
@@ -717,7 +887,10 @@ export function initYawnWorld(options = {}) {
 
     if (yawnMoodIcon) yawnMoodIcon.textContent = moodData.icon;
     if (yawnMoodText) yawnMoodText.textContent = moodData.label;
-    if (yawnMoodSong) yawnMoodSong.textContent = moodData.songTitle;
+    if (yawnMoodSong) {
+      yawnMoodSong.textContent = YAWN_TRACK_DISPLAY;
+      yawnMoodSong.title = `${YAWN_TRACK_TITLE} — ${YAWN_TRACK_ARTIST}`;
+    }
 
     // Update active pill
     if (yawnMoodOptionPills && yawnMoodOptionPills.length > 0) {
@@ -730,8 +903,8 @@ export function initYawnWorld(options = {}) {
     // Sync with bottom music player info
     const bottomTitleEl = document.getElementById('yawn-music-title');
     const bottomSubEl = document.getElementById('yawn-music-sub');
-    if (bottomTitleEl) bottomTitleEl.textContent = moodData.songTitle.replace(/♫/g, '').trim();
-    if (bottomSubEl) bottomSubEl.textContent = `Mood: ${moodData.label} • ${moodData.songDesc.split('•')[0] || 'Astral Ocean'}`;
+    if (bottomTitleEl) bottomTitleEl.textContent = YAWN_TRACK_TITLE;
+    if (bottomSubEl) bottomSubEl.textContent = `${YAWN_TRACK_ARTIST} · YAWN BGM`;
 
     if (saveToState) {
       const userUid = activeUser?.uid || AKHIRA_UID;
@@ -767,14 +940,13 @@ export function initYawnWorld(options = {}) {
 
       if (onShowToast) {
         onShowToast(
-          isYawnMoodMusicActive
-            ? `⚡ Mood hari ini: ${moodData.icon} ${moodData.label} · Memutar: ${moodData.songTitle} ♫`
-            : `⚡ Mood hari ini: ${moodData.icon} ${moodData.label} · Rekomendasi lagu: ${moodData.songTitle} ♫`
+          isYawnMusicActive
+            ? `⚡ Mood hari ini: ${moodData.icon} ${moodData.label} · Memutar: ${YAWN_TRACK_TITLE} — ${YAWN_TRACK_ARTIST} ♫`
+            : `⚡ Mood hari ini: ${moodData.icon} ${moodData.label} · ${YAWN_TRACK_DISPLAY}`
         );
       }
 
-      if (isYawnMoodMusicActive) {
-        // Play mood track chord immediately
+      if (!isYawnMusicActive && !isYawnMusicMuted) {
         playTone(moodData.roots[0], 1.8, 'sine', 0.08);
       }
     }
@@ -955,13 +1127,23 @@ export function initYawnWorld(options = {}) {
       });
     });
 
-    // Music Player controls
-    document.getElementById('btn-yawn-music-play')?.addEventListener('click', toggleMusic);
-    document.getElementById('btn-yawn-music-next')?.addEventListener('click', nextTrack);
-    document.getElementById('btn-yawn-music-prev')?.addEventListener('click', prevTrack);
+    // Music Player controls (Bottom Bar & Settings -> Unified 하품 — SEVENTEEN)
+    document.getElementById('btn-yawn-music-play')?.addEventListener('click', toggleYawnMusic);
+    document.getElementById('btn-yawn-music-next')?.addEventListener('click', () => {
+      if (yawnAudioEl) {
+        try { yawnAudioEl.currentTime = 0; } catch (_) {}
+      }
+      if (onShowToast) onShowToast(`♫ Soundtrack YAWN: ${YAWN_TRACK_TITLE} — ${YAWN_TRACK_ARTIST} ⚡`);
+    });
+    document.getElementById('btn-yawn-music-prev')?.addEventListener('click', () => {
+      if (yawnAudioEl) {
+        try { yawnAudioEl.currentTime = 0; } catch (_) {}
+      }
+      if (onShowToast) onShowToast(`♫ Memutar ulang dari awal: ${YAWN_TRACK_TITLE} — ${YAWN_TRACK_ARTIST} ⚡`);
+    });
 
     // Settings action buttons
-    document.getElementById('btn-yawn-toggle-bgm')?.addEventListener('click', toggleMusic);
+    document.getElementById('btn-yawn-toggle-bgm')?.addEventListener('click', toggleYawnMusic);
 
     document.getElementById('btn-yawn-reset-data')?.addEventListener('click', () => {
       localStorage.removeItem(STORAGE_KEY_ASTRONOMY);
@@ -1078,28 +1260,43 @@ export function initYawnWorld(options = {}) {
     if (btnYawnMoodPlay) {
       btnYawnMoodPlay.addEventListener('click', (e) => {
         e.stopPropagation();
-        isYawnMoodMusicActive = !isYawnMoodMusicActive;
-        const moodData = YAWN_MOODS[currentYawnMoodKey] || YAWN_MOODS.tenang;
-        if (yawnMoodMusicIcon) {
-          yawnMoodMusicIcon.textContent = isYawnMoodMusicActive ? '⏸' : '▶';
-        }
-        const vinylEl = document.getElementById('yawn-music-vinyl');
-        if (vinylEl) {
-          vinylEl.classList.toggle('is-playing', isYawnMoodMusicActive);
-        }
         if (onTriggerSparkle) {
           onTriggerSparkle(e.clientX || 120, e.clientY || window.innerHeight - 80);
         }
-        if (isYawnMoodMusicActive) {
-          getAudioContext();
-          playTone(moodData.roots[0], 2.2, 'sine', 0.08);
+        toggleYawnMusic();
+      });
+    }
+
+    if (btnYawnMusicMute) {
+      btnYawnMusicMute.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleYawnMusicMute();
+      });
+    }
+
+    if (sliderYawnMusicVol) {
+      sliderYawnMusicVol.addEventListener('input', (e) => {
+        e.stopPropagation();
+        const val = parseFloat(e.target.value);
+        setYawnMusicVolume(Number.isNaN(val) ? 0.7 : val / 100);
+      });
+      sliderYawnMusicVol.addEventListener('click', (e) => e.stopPropagation());
+    }
+
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('olu:universe-bgm-start', (e) => {
+        if (e?.detail?.source && e.detail.source !== 'yawn-mood') {
+          pauseYawnMusic({ silent: true });
         }
-        if (onShowToast) {
-          onShowToast(
-            isYawnMoodMusicActive
-              ? `♫ Memutar ${moodData.songTitle}: ${moodData.songDesc} ⚡`
-              : '⏸ Alunan musik suasana YAWN dijeda ⚡'
-          );
+      });
+      window.addEventListener('olu:audio-muted-change', (e) => {
+        if (e?.detail?.source !== 'yawn-mood') {
+          syncYawnAudioMutePreference();
+        }
+      });
+      window.addEventListener('storage', (e) => {
+        if (e?.key === GLOBAL_MUTE_STORAGE_KEY) {
+          syncYawnAudioMutePreference();
         }
       });
     }
@@ -1142,7 +1339,7 @@ export function initYawnWorld(options = {}) {
     }
 
     resizeCanvas();
-    updateMusicUI();
+    syncYawnAudioMutePreference();
     if (!animFrameId) {
       animFrameId = requestAnimationFrame(drawParticles);
     }
@@ -1155,6 +1352,7 @@ export function initYawnWorld(options = {}) {
   function closeYawnWorld() {
     closeAllYawnModals();
     toggleYawnMoodPicker(false);
+    pauseYawnMusic({ silent: true });
     if (typeof yawnMailboxUnsub === 'function') {
       try { yawnMailboxUnsub(); } catch (_) { }
       yawnMailboxUnsub = null;
@@ -1174,12 +1372,6 @@ export function initYawnWorld(options = {}) {
       animFrameId = null;
     }
 
-    if (isPlaying) {
-      isPlaying = false;
-      if (synthInterval) clearInterval(synthInterval);
-      updateMusicUI();
-    }
-
     if (yawnBehindCtrl && typeof yawnBehindCtrl.closeBehindYawn === 'function') {
       yawnBehindCtrl.closeBehindYawn();
     }
@@ -1190,6 +1382,15 @@ export function initYawnWorld(options = {}) {
 
   // Initialize events on instantiation
   wireEvents();
+
+  if (viewWorld && typeof MutationObserver === 'function') {
+    const yawnVisObserver = new MutationObserver(() => {
+      if (!viewWorld.classList.contains('active') && isYawnMusicActive) {
+        pauseYawnMusic({ silent: true });
+      }
+    });
+    yawnVisObserver.observe(viewWorld, { attributes: true, attributeFilter: ['class'] });
+  }
 
   return {
     openYawnWorld,
@@ -1205,7 +1406,25 @@ export function initYawnWorld(options = {}) {
     restoreYawnMood,
     toggleYawnMoodPicker,
     openYawnMoodHistory,
-    openBehindYawn: () => yawnBehindCtrl?.openBehindYawn(),
+    playYawnMusic,
+    pauseYawnMusic,
+    toggleYawnMusic,
+    setYawnMusicVolume,
+    setYawnMusicMuted,
+    toggleYawnMusicMute,
+    syncAudioMutePreference: syncYawnAudioMutePreference,
+    getMusicStatus: () => ({
+      title: YAWN_TRACK_TITLE,
+      artist: YAWN_TRACK_ARTIST,
+      src: YAWN_AUDIO_URL,
+      isPlaying: isYawnMusicActive,
+      isMuted: isYawnMusicMuted,
+      volume: yawnMusicVolume
+    }),
+    openBehindYawn: () => {
+      pauseYawnMusic({ silent: true });
+      return yawnBehindCtrl?.openBehindYawn();
+    },
     closeBehindYawn: () => yawnBehindCtrl?.closeBehindYawn()
   };
 }

@@ -12,7 +12,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet"
-    href="https://fonts.googleapis.com/css2?family=Alex+Brush&family=Cinzel:wght@400;600;700;800&family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Great+Vibes&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap">
+    href="https://fonts.googleapis.com/css2?family=Alex+Brush&family=Cinzel:wght@400;600;700;800&family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Great+Vibes&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap"
+    media="print" onload="this.media='all'">
+  <noscript>
+    <link rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Alex+Brush&family=Cinzel:wght@400;600;700;800&family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Great+Vibes&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap">
+  </noscript>
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/orbit.css">
   <link rel="stylesheet" href="/moments.css">
@@ -64,7 +69,9 @@
   <link rel="stylesheet" href="/yawn_behind.css">
   <link rel="stylesheet" href="/usagain_behind.css">
   <link rel="stylesheet" href="/pinwheel_behind.css">
+  <link rel="stylesheet" href="/pinwheel_announcement.css">
   <link rel="stylesheet" href="/ash_behind.css">
+  <link rel="stylesheet" href="/hot_behind.css">
   <link rel="stylesheet" href="/fairy_atelier.css">
   <link rel="stylesheet" href="/toyou_gazebo.css">
   <link rel="stylesheet" href="/responsive.css">
@@ -75,11 +82,11 @@
   <!-- Ambient Audio / Cosmic Canvas Background -->
   <div class="universe-container" id="universe-app">
 
-    <!-- Cosmic Initial Page Loader (Fades out seamlessly in milliseconds) -->
-    <div id="cosmic-app-loader" class="cosmic-app-loader" aria-live="polite">
+    <!-- Compact Non-Blocking Loading Indicator -->
+    <div id="cosmic-app-loader" class="cosmic-app-loader loaded" aria-live="polite" aria-hidden="true">
       <div class="loader-inner">
         <span class="loader-star">✦</span>
-        <span class="loader-text" id="loader-status-text">Memuat Our Little Universe...</span>
+        <span class="loader-text" id="loader-status-text">Memuat...</span>
       </div>
     </div>
 
@@ -190,7 +197,6 @@
                 </div>
                 <div class="card-image-wrapper">
                   <img src="/assets/card_nyanya_hd.png"
-                    srcset="/assets/card_nyanya_hd.png 1x, /assets/card_nyanya_hd_2x.png 2x"
                     alt="Nyanya - The Moonlit Shadow Witch" class="char-card-img" width="275" height="420"
                     loading="eager" fetchpriority="high" decoding="async" />
                 </div>
@@ -212,8 +218,7 @@
                   <span class="char-symbol">☀️</span>
                 </div>
                 <div class="card-image-wrapper">
-                  <img src="/assets/card_lala_hd.png"
-                    srcset="/assets/card_lala_hd.png 1x, /assets/card_lala_hd_2x.png 2x" alt="Lala The Everglow Fairy"
+                  <img src="/assets/card_lala_hd.png" alt="Lala The Everglow Fairy"
                     class="char-card-img" width="275" height="420" loading="eager" fetchpriority="high"
                     decoding="async" />
                 </div>
@@ -235,8 +240,7 @@
                   <span class="char-symbol">🌙</span>
                 </div>
                 <div class="card-image-wrapper">
-                  <img src="/assets/card_lele_hd.png"
-                    srcset="/assets/card_lele_hd.png 1x, /assets/card_lele_hd_2x.png 2x" alt="Lele The Eclipse Guardian"
+                  <img src="/assets/card_lele_hd.png" alt="Lele The Eclipse Guardian"
                     class="char-card-img" width="275" height="420" loading="eager" fetchpriority="high"
                     decoding="async" />
                 </div>
@@ -573,9 +577,14 @@
           <!-- Right: User Profile Pill with Avatar, Sparkle & Logout -->
           <div class="univ-profile-pill-wrapper"
             style="position: relative; display: flex; align-items: center; gap: 0.65rem;">
+            <button type="button" class="univ-special-birthday-pill" id="btn-hub-special-birthday"
+              style="display: none;" aria-hidden="true" title="Syma Birthday Surprise">
+              <span class="hub-special-icon" aria-hidden="true">🪶</span>
+              <span class="hub-special-label">Author Workshop</span>
+            </button>
             <div class="univ-profile-pill" id="univ-profile-pill" title="Profil & Pengaturan Akun">
               <img src="/assets/avatar_nyanya_hd.png" alt="Profil Pengguna" class="univ-profile-avatar"
-                id="univ-user-avatar" loading="eager" decoding="async">
+                id="univ-user-avatar" loading="lazy" decoding="async">
               <span class="univ-profile-name" id="univ-user-greeting">Hello, Nyanya</span>
               <span class="univ-profile-sparkle">✦</span>
             </div>
@@ -643,10 +652,10 @@
                 <div class="island-ambient-glow"></div>
                 <div class="island-planetary-ring"></div>
                 <img src="/assets/island_kidult_floating.png" alt="KIDULT - Nyanya's Universe"
-                  class="floating-island-image" loading="eager" decoding="async">
+                  class="floating-island-image" loading="lazy" decoding="async">
               </div>
               <div class="island-avatar-badge">
-                <img src="/assets/avatar_nyanya_hd.png" alt="Nyanya - The Moonlit Shadow Witch" loading="eager"
+                <img src="/assets/avatar_nyanya_hd.png" alt="Nyanya - The Moonlit Shadow Witch" loading="lazy"
                   decoding="async">
               </div>
               <div class="island-glass-card">
@@ -667,10 +676,10 @@
                 <div class="island-ambient-glow"></div>
                 <div class="island-planetary-ring"></div>
                 <img src="/assets/island_toyou_floating.png" alt="TO YOU - Lala's Universe"
-                  class="floating-island-image" loading="eager" decoding="async">
+                  class="floating-island-image" loading="lazy" decoding="async">
               </div>
               <div class="island-avatar-badge">
-                <img src="/assets/avatar_lala_hd.png" alt="Lala - The Everglow Fairy" loading="eager" decoding="async">
+                <img src="/assets/avatar_lala_hd.png" alt="Lala - The Everglow Fairy" loading="lazy" decoding="async">
               </div>
               <div class="island-glass-card">
                 <h2 class="island-card-title"><span class="island-symbol-icon">☼</span> TO YOU</h2>
@@ -690,10 +699,10 @@
                 <div class="island-ambient-glow"></div>
                 <div class="island-planetary-ring"></div>
                 <img src="/assets/island_shadow_floating.png" alt="SHADOW - Lele's Universe"
-                  class="floating-island-image" loading="eager" decoding="async">
+                  class="floating-island-image" loading="lazy" decoding="async">
               </div>
               <div class="island-avatar-badge">
-                <img src="/assets/avatar_lele_hd.png" alt="Lele - The Eclipse Guardian" loading="eager"
+                <img src="/assets/avatar_lele_hd.png" alt="Lele - The Eclipse Guardian" loading="lazy"
                   decoding="async">
               </div>
               <div class="island-glass-card">
@@ -714,10 +723,10 @@
                 <div class="island-ambient-glow"></div>
                 <div class="island-planetary-ring"></div>
                 <img src="/assets/island_yawn_floating.jpg" alt="YAWN - Akhira's Universe" class="floating-island-image"
-                  loading="eager" decoding="async">
+                  loading="lazy" decoding="async">
               </div>
               <div class="island-avatar-badge">
-                <img src="/assets/avatar_akhira_hd.jpg" alt="Akhira - YAWN" loading="eager" decoding="async">
+                <img src="/assets/avatar_akhira_hd.jpg" alt="Akhira - YAWN" loading="lazy" decoding="async">
               </div>
               <div class="island-glass-card">
                 <h2 class="island-card-title"><span class="island-symbol-icon">⚡</span> YAWN</h2>
@@ -737,10 +746,10 @@
                 <div class="island-ambient-glow"></div>
                 <div class="island-planetary-ring"></div>
                 <img src="/assets/island_usagain_floating.jpg" alt="US AGAIN - Ela's Universe"
-                  class="floating-island-image" loading="eager" decoding="async">
+                  class="floating-island-image" loading="lazy" decoding="async">
               </div>
               <div class="island-avatar-badge">
-                <img src="/assets/avatar_ela_hd.jpg" alt="Ela - US AGAIN" loading="eager" decoding="async">
+                <img src="/assets/avatar_ela_hd.jpg" alt="Ela - US AGAIN" loading="lazy" decoding="async">
               </div>
               <div class="island-glass-card">
                 <h2 class="island-card-title"><span class="island-symbol-icon">🌸</span> US AGAIN</h2>
@@ -760,10 +769,10 @@
                 <div class="island-ambient-glow"></div>
                 <div class="island-planetary-ring"></div>
                 <img src="/assets/island_ash_floating.jpg" alt="ASH - Ruben's Universe" class="floating-island-image"
-                  loading="eager" decoding="async">
+                  loading="lazy" decoding="async">
               </div>
               <div class="island-avatar-badge">
-                <img src="/assets/avatar_ruben_hd.jpg" alt="Ruben - ASH" loading="eager" decoding="async">
+                <img src="/assets/avatar_ruben_hd.jpg" alt="Ruben - ASH" loading="lazy" decoding="async">
               </div>
               <div class="island-glass-card">
                 <h2 class="island-card-title"><span class="island-symbol-icon">❄️</span> ASH</h2>
@@ -783,10 +792,10 @@
                 <div class="island-ambient-glow"></div>
                 <div class="island-planetary-ring"></div>
                 <img src="/assets/island_pinwheel_floating.jpg" alt="PINWHEEL - Abil's Universe"
-                  class="floating-island-image" loading="eager" decoding="async">
+                  class="floating-island-image" loading="lazy" decoding="async">
               </div>
               <div class="island-avatar-badge">
-                <img src="/assets/avatar_abil_hd.jpg" alt="Abil - PINWHEEL" loading="eager" decoding="async">
+                <img src="/assets/avatar_abil_hd.jpg" alt="Abil - PINWHEEL" loading="lazy" decoding="async">
               </div>
               <div class="island-glass-card">
                 <h2 class="island-card-title"><span class="island-symbol-icon">☁️</span> PINWHEEL</h2>
@@ -806,10 +815,10 @@
                 <div class="island-ambient-glow"></div>
                 <div class="island-planetary-ring"></div>
                 <img src="/assets/planet_hot_sphere.jpg" alt="HOT - Royan's Universe" class="floating-island-image"
-                  loading="eager" decoding="async">
+                  loading="lazy" decoding="async">
               </div>
               <div class="island-avatar-badge">
-                <img src="/assets/avatar_royan_hd.jpg" alt="Royan - HOT" loading="eager" decoding="async">
+                <img src="/assets/avatar_royan_hd.jpg" alt="Royan - HOT" loading="lazy" decoding="async">
               </div>
               <div class="island-glass-card">
                 <h2 class="island-card-title"><span class="island-symbol-icon">🎆</span> HOT</h2>
@@ -885,7 +894,7 @@
         <div class="kidult-2d-stage" id="kidult-2d-stage">
           <!-- Main 2D Illustrated Island Environment (Luxury Fairytale Floating Island at Twilight) -->
           <img src="/assets/kidult_universe_bg.jpg" alt="Dunia 2D KIDULT - Luxury Fairytale Floating Island at Twilight"
-            class="kidult-scene-img" loading="eager" decoding="async">
+            class="kidult-scene-img" loading="lazy" decoding="async">
 
           <!-- ATMOSPHERIC LAYERS: Twinkling Stars, Drifting Lanterns, Castle Windows, Flowing River & Fireflies -->
           <div class="kidult-celestial-stars" aria-hidden="true">
@@ -988,11 +997,21 @@
                     <span class="picker-caret-icon" id="kidult-picker-caret">▾</span>
                   </button>
                 </div>
-                <span class="mood-song-title" id="kidult-mood-song">♫ Dreamy Piano ♫</span>
+                <div class="kidult-mood-music-row">
+                  <span class="mood-song-title" id="kidult-mood-song" title="어른 아이 — SEVENTEEN">♫ 어른 아이 — SEVENTEEN</span>
+                  <div class="kidult-music-vol-group">
+                    <button type="button" class="btn-kidult-music-mute" id="btn-kidult-music-mute"
+                      title="Mute / Unmute Musik" aria-label="Bisukan atau nyalakan musik KIDULT" aria-pressed="false">🔊</button>
+                    <input type="range" class="kidult-music-vol-slider" id="slider-kidult-music-vol"
+                      min="0" max="100" value="70" aria-label="Volume Musik KIDULT">
+                  </div>
+                </div>
               </div>
-              <button type="button" class="mood-play-btn" id="btn-kidult-mood-play" aria-label="Putar Musik Suasana">
+              <button type="button" class="mood-play-btn" id="btn-kidult-mood-play"
+                aria-label="Putar atau jeda 어른 아이 — SEVENTEEN" aria-pressed="false" title="Putar 어른 아이 — SEVENTEEN">
                 <span class="play-icon" id="kidult-music-icon">▶</span>
               </button>
+              <audio id="kidult-mood-audio" preload="none" loop></audio>
             </div>
 
             <!-- Horizontal Mood Choices Bar (Appears near the panel on click) -->
@@ -1721,7 +1740,7 @@
           <!-- Background Artwork Layer -->
           <div class="kidult-house-bg-layer" id="kidult-house-bg-layer" aria-hidden="true">
             <img src="/assets/kidult_house_living.jpg" alt="Interior KIDULT Dream House" class="kidult-house-bg-img"
-              id="kidult-house-bg-img" fetchpriority="high">
+              id="kidult-house-bg-img" fetchpriority="high" loading="lazy" decoding="async">
           </div>
 
           <!-- Dynamic Atmosphere Lighting Overlay -->
@@ -1747,7 +1766,7 @@
             </div>
             <div class="kidult-avatar-body">
               <img src="/assets/chibi_nyanya_avatar.png" alt="Nyanya (The Starlight Dreamer)" class="kidult-avatar-img"
-                id="kidult-avatar-img" width="76" height="96">
+                id="kidult-avatar-img" width="76" height="96" loading="lazy" decoding="async">
             </div>
             <div class="kidult-player-shadow"></div>
           </div>
@@ -2606,12 +2625,21 @@
                     <span class="picker-caret-icon" id="toyou-picker-caret">▾</span>
                   </button>
                 </div>
-                <span class="toyou-mood-song-title" id="toyou-mood-song">♫ Whispering Breeze & Petals ♫</span>
+                <div class="toyou-mood-music-row">
+                  <span class="toyou-mood-song-title" id="toyou-mood-song" title="소용돌이 — SEVENTEEN">♫ 소용돌이 — SEVENTEEN</span>
+                  <div class="toyou-music-vol-group">
+                    <button type="button" class="btn-toyou-music-mute" id="btn-toyou-music-mute"
+                      title="Mute / Unmute Musik" aria-label="Bisukan atau nyalakan musik TO YOU" aria-pressed="false">🔊</button>
+                    <input type="range" class="toyou-music-vol-slider" id="slider-toyou-music-vol"
+                      min="0" max="100" value="70" aria-label="Volume Musik TO YOU">
+                  </div>
+                </div>
               </div>
               <button type="button" class="toyou-mood-play-btn" id="btn-toyou-mood-play"
-                aria-label="Putar Musik Suasana">
+                aria-label="Putar atau jeda 소용돌이 — SEVENTEEN" aria-pressed="false" title="Putar 소용돌이 — SEVENTEEN">
                 <span class="play-icon" id="toyou-music-icon">▶</span>
               </button>
+              <audio id="toyou-mood-audio" preload="none" loop></audio>
             </div>
 
             <!-- Horizontal Mood Choices Bar -->
@@ -3158,7 +3186,7 @@
             </div>
             <div class="bloom-avatar-body">
               <span class="bloom-fairy-wing wing-left"></span>
-              <img src="/assets/chibi_lala_avatar.png" alt="Chibi Lala" class="bloom-avatar-img" id="bloom-avatar-img">
+              <img src="/assets/chibi_lala_avatar.png" alt="Chibi Lala" class="bloom-avatar-img" id="bloom-avatar-img" loading="lazy" decoding="async">
               <span class="bloom-fairy-wing wing-right"></span>
             </div>
             <div class="bloom-player-shadow"></div>
@@ -3317,7 +3345,7 @@
           <!-- Current User identity badge -->
           <div class="atelier-header-right">
             <div class="atelier-current-user-tag">
-              <img src="/assets/avatar_lala_hd.png" alt="Lala" class="atelier-avatar-thumb" />
+              <img src="/assets/avatar_lala_hd.png" alt="Lala" class="atelier-avatar-thumb"  loading="lazy" decoding="async" />
               <span>Lala · The Everglow Fairy</span>
             </div>
           </div>
@@ -3364,7 +3392,7 @@
                   <div class="mirror-shimmer-top"></div>
                   <div class="avatar-preview-canvas-wrap">
                     <img src="/assets/card_lala_hd_2x.png" alt="Lala Avatar" class="avatar-character-art"
-                      id="dressing-avatar-img" />
+                      id="dressing-avatar-img"  loading="lazy" decoding="async" />
                     <div class="avatar-wings-glow" id="dressing-wings-glow"></div>
                   </div>
                   <div class="avatar-active-badges" id="dressing-active-badges"></div>
@@ -3876,7 +3904,7 @@
           <div class="shadow-parallax-layer layer-shadow-base" data-parallax-depth="0.14">
             <img src="/assets/shadow_crystal_kingdom_bg.jpg"
               alt="Dunia 2D SHADOW - Luxury Crystal Fantasy Kingdom (Lele - The Eclipse Guardian)"
-              class="shadow-scene-img" decoding="async" width="1024" height="576" fetchpriority="high">
+              class="shadow-scene-img" decoding="async" width="1024" height="576" fetchpriority="high" loading="lazy">
             <div class="shadow-color-grade" aria-hidden="true"></div>
           </div>
 
@@ -4478,7 +4506,7 @@
                     <img src="/assets/card_lele_hd_2x.png"
                       srcset="/assets/card_lele_hd.png 1x, /assets/card_lele_hd_2x.png 2x"
                       alt="Lele — The Eclipse Guardian" class="shadow-portrait-img" id="shadow-portrait-img"
-                      loading="eager" decoding="async">
+                      loading="lazy" decoding="async">
                     <span class="shadow-dual-wings-badge">Half Angel, Half Devil 🌓</span>
                   </div>
                   <div class="shadow-profile-meta">
@@ -4574,7 +4602,7 @@
                   <div class="shadow-portrait-frame shadow-symbols-lele-card">
                     <img src="/assets/card_lele_hd_2x.png"
                       srcset="/assets/card_lele_hd.png 1x, /assets/card_lele_hd_2x.png 2x" alt="Emblems of the Eclipse"
-                      class="shadow-portrait-img" loading="eager" decoding="async">
+                      class="shadow-portrait-img" loading="lazy" decoding="async">
                     <span class="shadow-dual-wings-badge">Emblems of the Eclipse 🌙</span>
                   </div>
                   <div class="shadow-symbols-list">
@@ -4829,7 +4857,7 @@
           <!-- Background Artwork Layer -->
           <div class="eclipse-bg-layer" aria-hidden="true">
             <img src="/assets/eclipse_grand_hall.jpg" alt="The Eclipse Palace" class="eclipse-bg-img"
-              id="eclipse-bg-img" fetchpriority="high">
+              id="eclipse-bg-img" fetchpriority="high" loading="lazy" decoding="async">
           </div>
 
           <!-- Celestial Atmosphere & Particles -->
@@ -4849,7 +4877,7 @@
           <div class="eclipse-player-avatar" id="eclipse-player-avatar" style="left: 50%; top: 70%;">
             <div class="eclipse-avatar-body">
               <img src="/assets/chibi_lele_avatar.png" alt="Lele (The Author)" class="eclipse-avatar-img" width="72"
-                height="94">
+                height="94" loading="lazy" decoding="async">
               <div class="eclipse-author-halo"></div>
             </div>
             <div class="eclipse-player-shadow"></div>
@@ -4966,7 +4994,7 @@
           <div class="pinwheel-base-layer">
             <img src="/assets/pinwheel_world_bg.jpg"
               alt="Dunia 2D PINWHEEL - Syma's Universe: The Nine Tailed Sanctuary" class="pinwheel-scene-img"
-              decoding="async" width="1920" height="1080" fetchpriority="high">
+              decoding="async" width="1920" height="1080" fetchpriority="high" loading="lazy">
             <div class="pinwheel-color-grade" aria-hidden="true"></div>
           </div>
 
@@ -4980,7 +5008,7 @@
             <div class="pinwheel-header-left">
               <div class="pinwheel-header-avatar-wrap" title="Syma — The Nine Tailed Fox of PINWHEEL">
                 <img src="/assets/card_abil_hd.jpg" alt="Syma" class="pinwheel-header-avatar"
-                  id="pinwheel-profile-avatar" width="44" height="44">
+                  id="pinwheel-profile-avatar" width="44" height="44" loading="lazy" decoding="async">
               </div>
               <div class="pinwheel-header-titles">
                 <h1 class="pinwheel-header-main-title">SYMA'S UNIVERSE</h1>
@@ -5100,12 +5128,21 @@
                     <span class="pinwheel-picker-caret" id="pinwheel-picker-caret">▾</span>
                   </button>
                 </div>
-                <span class="pinwheel-mood-song-title" id="pinwheel-mood-song">♫ Pinwheel Sakura Breeze ♫</span>
+                <div class="pinwheel-mood-music-row">
+                  <span class="pinwheel-mood-song-title" id="pinwheel-mood-song" title="Pinwheel (바람개비) — SEVENTEEN VOCAL TEAM">♫ Pinwheel (바람개비) — SEVENTEEN VOCAL TEAM</span>
+                  <div class="pinwheel-music-vol-group">
+                    <button type="button" class="btn-pinwheel-music-mute" id="btn-pinwheel-music-mute"
+                      title="Mute / Unmute Musik" aria-label="Bisukan atau nyalakan musik PINWHEEL" aria-pressed="false">🔊</button>
+                    <input type="range" class="pinwheel-music-vol-slider" id="slider-pinwheel-music-vol"
+                      min="0" max="100" value="70" aria-label="Volume Musik PINWHEEL">
+                  </div>
+                </div>
               </div>
               <button type="button" class="pinwheel-mood-play-btn" id="btn-pinwheel-mood-play"
-                aria-label="Putar Rekomendasi Musik Mood" title="Putar Rekomendasi Lagu">
+                aria-label="Putar atau jeda Pinwheel (바람개비) — SEVENTEEN VOCAL TEAM" aria-pressed="false" title="Putar Pinwheel (바람개비) — SEVENTEEN VOCAL TEAM">
                 <span id="pinwheel-mood-play-icon">▶</span>
               </button>
+              <audio id="pinwheel-mood-audio" preload="none" loop></audio>
             </div>
 
             <div class="pinwheel-mood-options-bar" id="pinwheel-mood-options-bar" role="radiogroup"
@@ -5154,12 +5191,12 @@
             <!-- Bottom Left Cluster: Music Player + Compact Icon-Only Gallery & Collection -->
             <div class="pinwheel-bottom-left-cluster">
               <div class="pinwheel-music-player" id="pinwheel-music-player" aria-label="Pemutar Musik PINWHEEL">
-                <div class="pinwheel-music-vinyl" id="pinwheel-music-vinyl" title="Piringan Hitam Moonlight Whispers">
+                <div class="pinwheel-music-vinyl" id="pinwheel-music-vinyl" title="Piringan Hitam Pinwheel (바람개비)">
                   <span>🌸</span>
                 </div>
                 <div class="pinwheel-music-info">
-                  <span class="pinwheel-music-title" id="pinwheel-music-title">Moonlight Whispers</span>
-                  <span class="pinwheel-music-sub" id="pinwheel-music-sub">Now Playing ♫</span>
+                  <span class="pinwheel-music-title" id="pinwheel-music-title">Pinwheel (바람개비)</span>
+                  <span class="pinwheel-music-sub" id="pinwheel-music-sub">SEVENTEEN VOCAL TEAM · PINWHEEL</span>
                   <div class="pinwheel-music-progress-bar">
                     <div class="pinwheel-music-progress-fill" id="pinwheel-music-progress-fill"></div>
                   </div>
@@ -6889,11 +6926,11 @@
             <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(140px, 1fr)); gap:10px;">
               <div style="border-radius:10px; overflow:hidden; border:1px solid rgba(220,180,255,0.3); height:100px;">
                 <img src="/assets/pinwheel_world_bg.jpg" alt="Pemandangan Sanctuary"
-                  style="width:100%; height:100%; object-fit:cover;">
+                  style="width:100%; height:100%; object-fit:cover;" loading="lazy" decoding="async">
               </div>
               <div style="border-radius:10px; overflow:hidden; border:1px solid rgba(220,180,255,0.3); height:100px;">
                 <img src="/assets/island_pinwheel_floating.jpg" alt="Planet Pinwheel"
-                  style="width:100%; height:100%; object-fit:cover;">
+                  style="width:100%; height:100%; object-fit:cover;" loading="lazy" decoding="async">
               </div>
             </div>
             <div style="margin-top:1.25rem; text-align:center;">
@@ -8548,7 +8585,7 @@
                 kepulanganmu."</span>
             </div>
             <div class="syma-avatar-portrait-wrap">
-              <img src="/assets/avatar_abil_hd.jpg" alt="Syma" class="syma-avatar-img" id="syma-avatar-img" />
+              <img src="/assets/avatar_abil_hd.jpg" alt="Syma" class="syma-avatar-img" id="syma-avatar-img"  loading="lazy" decoding="async" />
             </div>
             <span class="syma-presence-badge" id="syma-presence-badge">Syma 🦊</span>
           </div>
@@ -8627,9 +8664,9 @@
           <div class="photo-camera-column">
             <div class="photo-viewfinder-stage portrait" id="photo-viewfinder-stage">
               <img id="photo-bg-scenery" class="photo-bg-scenery" src="/assets/pinwheel_world_bg.jpg"
-                alt="Scenery Background" />
+                alt="Scenery Background"  loading="lazy" decoding="async" />
               <div class="photo-scenery-unavailable-badge" id="photo-scenery-unavailable-badge"></div>
-              <img id="photo-char-sprite" class="photo-char-sprite" src="/assets/portrait_abil_hd.jpg" alt="Syma" />
+              <img id="photo-char-sprite" class="photo-char-sprite" src="/assets/portrait_abil_hd.jpg" alt="Syma"  loading="lazy" decoding="async" />
               <div class="photo-viewfinder-frame frame-sakura" id="photo-viewfinder-frame"></div>
               <div class="photo-timer-countdown" id="photo-timer-countdown">3</div>
             </div>
@@ -8738,7 +8775,7 @@
             </div>
             <div class="studio-modal-body">
               <div class="studio-preview-display">
-                <img id="photo-preview-img" class="studio-preview-img" alt="Captured Preview" />
+                <img id="photo-preview-img" class="studio-preview-img" alt="Captured Preview"  loading="lazy" decoding="async" />
               </div>
               <div class="vision-form-group">
                 <label for="photo-preview-title">Judul Foto:</label>
@@ -8776,7 +8813,7 @@
             </div>
             <div class="studio-modal-body">
               <div class="studio-preview-display">
-                <img id="photo-lightbox-img" class="studio-preview-img" alt="Detail Foto" />
+                <img id="photo-lightbox-img" class="studio-preview-img" alt="Detail Foto"  loading="lazy" decoding="async" />
               </div>
               <div style="display: flex; justify-content: space-between; align-items: center;">
                 <span id="photo-lightbox-date" style="font-size: 0.8rem; color: #c084fc;"></span>
@@ -8985,7 +9022,7 @@
             </div>
             <div class="studio-modal-body">
               <div class="studio-preview-display">
-                <img id="vision-art-lightbox-img" class="studio-preview-img" alt="Artwork Preview" />
+                <img id="vision-art-lightbox-img" class="studio-preview-img" alt="Artwork Preview"  loading="lazy" decoding="async" />
               </div>
               <div style="display: flex; justify-content: space-between; align-items: center;">
                 <span id="vision-art-lightbox-cat" class="vision-card-category-badge" style="position: static;"></span>
@@ -9021,7 +9058,7 @@
           <!-- 1. BASE BACKGROUND IMAGE (Underwater Astral City Landscape) -->
           <div class="yawn-base-layer">
             <img src="/assets/yawn_world_bg.jpg" alt="Dunia 2D YAWN - Akhira's Universe: Underwater Astral City"
-              class="yawn-scene-img" decoding="async" width="1024" height="576" fetchpriority="high">
+              class="yawn-scene-img" decoding="async" width="1024" height="576" fetchpriority="high" loading="lazy">
             <div class="yawn-color-grade" aria-hidden="true"></div>
           </div>
 
@@ -9035,7 +9072,7 @@
             <div class="yawn-header-left">
               <div class="yawn-header-avatar-wrap" title="Akhira — YAWN: Underwater Astral City">
                 <img src="/assets/card_akhira_hd.jpg" alt="Akhira" class="yawn-header-avatar" id="yawn-profile-avatar"
-                  width="44" height="44">
+                  width="44" height="44" loading="lazy" decoding="async">
               </div>
               <div class="yawn-header-titles">
                 <h1 class="yawn-header-main-title">AKHIRA'S UNIVERSE</h1>
@@ -9136,11 +9173,21 @@
                     <span class="history-icon">📜</span>
                   </button>
                 </div>
-                <span class="yawn-mood-song-title" id="yawn-mood-song">♫ Astral Ocean Waves ♫</span>
+                <div class="yawn-mood-music-row">
+                  <span class="yawn-mood-song-title" id="yawn-mood-song" title="하품 — SEVENTEEN">♫ 하품 — SEVENTEEN</span>
+                  <div class="yawn-music-vol-group">
+                    <button type="button" class="btn-yawn-music-mute" id="btn-yawn-music-mute"
+                      title="Mute / Unmute Musik" aria-label="Bisukan atau nyalakan musik YAWN" aria-pressed="false">🔊</button>
+                    <input type="range" class="yawn-music-vol-slider" id="slider-yawn-music-vol"
+                      min="0" max="100" value="70" aria-label="Volume Musik YAWN">
+                  </div>
+                </div>
               </div>
-              <button type="button" class="yawn-mood-play-btn" id="btn-yawn-mood-play" aria-label="Putar Musik Suasana">
+              <button type="button" class="yawn-mood-play-btn" id="btn-yawn-mood-play"
+                aria-label="Putar atau jeda 하품 — SEVENTEEN" aria-pressed="false" title="Putar 하품 — SEVENTEEN">
                 <span class="play-icon" id="yawn-mood-music-icon">▶</span>
               </button>
+              <audio id="yawn-mood-audio" preload="none" loop></audio>
             </div>
 
             <!-- Horizontal Mood Choices Bar -->
@@ -9185,8 +9232,8 @@
                 <span>🌊</span>
               </div>
               <div class="yawn-music-info">
-                <span class="yawn-music-title" id="yawn-music-title">Astral Ocean Waves</span>
-                <span class="yawn-music-sub" id="yawn-music-sub">Bioluminescent Ambient • 72 BPM</span>
+                <span class="yawn-music-title" id="yawn-music-title">하품</span>
+                <span class="yawn-music-sub" id="yawn-music-sub">SEVENTEEN · YAWN BGM</span>
                 <div class="yawn-music-progress-bar">
                   <div class="yawn-music-progress-fill" id="yawn-music-progress-fill"></div>
                 </div>
@@ -9448,7 +9495,7 @@
             <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:10px;">
               <div
                 style="border-radius:10px; overflow:hidden; border:1px solid rgba(125,211,252,0.3); height:110px; position:relative;">
-                <img src="/assets/yawn_world_bg.jpg" alt="Palace" style="width:100%; height:100%; object-fit:cover;">
+                <img src="/assets/yawn_world_bg.jpg" alt="Palace" style="width:100%; height:100%; object-fit:cover;" loading="lazy" decoding="async">
                 <span
                   style="position:absolute; bottom:4px; left:6px; font-size:0.68rem; color:#ffffff; text-shadow:0 1px 4px #000;">Istana
                   Kristal</span>
@@ -9456,7 +9503,7 @@
               <div
                 style="border-radius:10px; overflow:hidden; border:1px solid rgba(125,211,252,0.3); height:110px; position:relative;">
                 <img src="/assets/island_yawn_floating.jpg" alt="Planet Yawn"
-                  style="width:100%; height:100%; object-fit:cover;">
+                  style="width:100%; height:100%; object-fit:cover;" loading="lazy" decoding="async">
                 <span
                   style="position:absolute; bottom:4px; left:6px; font-size:0.68rem; color:#ffffff; text-shadow:0 1px 4px #000;">Planet
                   YAWN</span>
@@ -9656,7 +9703,7 @@
 
                 <div class="yawn-mermaid-hero-banner">
                   <div class="mermaid-avatar-frame">
-                    <img src="/assets/portrait_akhira_hd.jpg" alt="Akhira — The Mermaid of YAWN">
+                    <img src="/assets/portrait_akhira_hd.jpg" alt="Akhira — The Mermaid of YAWN" loading="lazy" decoding="async">
                   </div>
                   <div class="mermaid-banner-text">
                     <h3>Sang Putri Duyung dari Kedalaman Samudra</h3>
@@ -10508,7 +10555,7 @@
           <!-- Background Artwork Layer -->
           <div class="azure-palace-bg-layer" id="azure-palace-bg-layer" aria-hidden="true">
             <img src="/assets/azure_palace_living.jpg" alt="Interior The Azure Tide Palace" class="azure-palace-bg-img"
-              id="azure-palace-bg-img" fetchpriority="high">
+              id="azure-palace-bg-img" fetchpriority="high" loading="lazy" decoding="async">
           </div>
 
           <!-- Dynamic Underwater Atmosphere Lighting Overlay -->
@@ -10541,7 +10588,7 @@
             <div class="azure-avatar-body">
               <div class="azure-avatar-img-wrap">
                 <img src="/assets/avatar_akhira_hd.jpg" alt="Akhira (The Oceanic Storm Weaver)" class="azure-avatar-img"
-                  id="azure-avatar-img" width="66" height="66">
+                  id="azure-avatar-img" width="66" height="66" loading="lazy" decoding="async">
                 <span class="azure-avatar-lightning-badge" aria-hidden="true">⚡</span>
               </div>
             </div>
@@ -10650,7 +10697,7 @@
           <!-- 1. BASE BACKGROUND IMAGE (Gothic Fantasy Dragon Den Landscape) -->
           <div class="ash-base-layer">
             <img src="/assets/ash_world_bg.jpg" alt="Dunia 2D ASH - Ruben's Universe: The Dragon's Den"
-              class="ash-scene-img" decoding="async" width="1024" height="576" fetchpriority="high">
+              class="ash-scene-img" decoding="async" width="1024" height="576" fetchpriority="high" loading="lazy">
             <div class="ash-color-grade" aria-hidden="true"></div>
           </div>
 
@@ -10664,7 +10711,7 @@
             <div class="ash-header-left">
               <div class="ash-header-avatar-wrap" title="Ruben — ASH: The Dragon's Den">
                 <img src="/assets/card_ruben_hd.jpg" alt="Ruben" class="ash-header-avatar" id="ash-profile-avatar"
-                  width="44" height="44">
+                  width="44" height="44" loading="lazy" decoding="async">
               </div>
               <div class="ash-header-titles">
                 <h1 class="ash-header-main-title">RUBEN'S UNIVERSE</h1>
@@ -11181,7 +11228,7 @@
             <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:10px;">
               <div
                 style="border-radius:10px; overflow:hidden; border:1px solid rgba(216,180,254,0.3); height:110px; position:relative;">
-                <img src="/assets/ash_world_bg.jpg" alt="Castle" style="width:100%; height:100%; object-fit:cover;">
+                <img src="/assets/ash_world_bg.jpg" alt="Castle" style="width:100%; height:100%; object-fit:cover;" loading="lazy" decoding="async">
                 <span
                   style="position:absolute; bottom:4px; left:6px; font-size:0.68rem; color:#ffffff; text-shadow:0 1px 4px #000;">Kastil
                   Naga</span>
@@ -11189,7 +11236,7 @@
               <div
                 style="border-radius:10px; overflow:hidden; border:1px solid rgba(216,180,254,0.3); height:110px; position:relative;">
                 <img src="/assets/island_ash_floating.jpg" alt="Planet Ash"
-                  style="width:100%; height:100%; object-fit:cover;">
+                  style="width:100%; height:100%; object-fit:cover;" loading="lazy" decoding="async">
                 <span
                   style="position:absolute; bottom:4px; left:6px; font-size:0.68rem; color:#ffffff; text-shadow:0 1px 4px #000;">Planet
                   ASH</span>
@@ -11905,7 +11952,7 @@
 
             <!-- Background Artwork Layer -->
             <img class="dragon-den-bg-img" id="dragon-den-bg-img" src="/assets/dragon_den_hall.jpg"
-              alt="The Dragon's Grand Hall — THE DRAGON'S DEN">
+              alt="The Dragon's Grand Hall — THE DRAGON'S DEN" loading="lazy" decoding="async">
 
             <!-- Atmosphere Dynamic Lighting Overlay -->
             <div class="dragon-den-atmo-overlay" id="dragon-den-atmo-overlay"></div>
@@ -11961,7 +12008,7 @@
             <!-- 2D Player Avatar (Ruben 🐉) -->
             <div class="dragon-den-player" id="dragon-den-player-avatar" style="left: 50%; top: 72%;">
               <div class="dragon-den-player-inner">
-                <img src="/assets/avatar_ruben_hd.jpg" alt="Avatar Ruben" class="dragon-den-avatar-img">
+                <img src="/assets/avatar_ruben_hd.jpg" alt="Avatar Ruben" class="dragon-den-avatar-img" loading="lazy" decoding="async">
                 <div class="dragon-den-avatar-badge" aria-hidden="true">🐉</div>
                 <!-- Proximity Prompt Bubble -->
                 <div class="dragon-den-prompt" id="dragon-den-interaction-prompt">
@@ -12081,7 +12128,7 @@
             <!-- 2D Controllable Ruben Avatar -->
             <div class="ash-lab-player" id="ash-lab-player" style="left: 50%; top: 56%;">
               <div class="ash-lab-player-inner">
-                <img src="/assets/avatar_ruben_hd.jpg" alt="Avatar Ruben" class="ash-lab-avatar-img">
+                <img src="/assets/avatar_ruben_hd.jpg" alt="Avatar Ruben" class="ash-lab-avatar-img" loading="lazy" decoding="async">
                 <div class="ash-lab-avatar-badge" aria-hidden="true">🐉</div>
                 <div class="ash-lab-prompt" id="ash-lab-prompt">
                   <span id="ash-lab-prompt-text">✦ [E] Buka Workstation</span>
@@ -12140,7 +12187,7 @@
 
             <!-- Background Artwork -->
             <img src="/assets/pinwheel_haven_living.jpg" alt="The Pinwheel Haven Scene" class="haven-bg-img"
-              id="haven-bg-img">
+              id="haven-bg-img" loading="lazy" decoding="async">
 
             <!-- Environmental FX Layer (Drifting Clouds & Light Motes) -->
             <div class="haven-fx-layer" aria-hidden="true">
@@ -12210,7 +12257,7 @@
             <!-- 2D Player Avatar (Syma ☁️) -->
             <div class="haven-player" id="haven-player-avatar" style="left: 50%; top: 72%;">
               <div class="haven-player-inner">
-                <img src="/assets/avatar_abil_hd.jpg" alt="Avatar Syma" class="haven-avatar-img">
+                <img src="/assets/avatar_abil_hd.jpg" alt="Avatar Syma" class="haven-avatar-img" loading="lazy" decoding="async">
                 <div class="haven-avatar-badge" aria-hidden="true">☁️</div>
                 <!-- Proximity Prompt Bubble -->
                 <div class="haven-prompt" id="haven-interaction-prompt">
@@ -12269,7 +12316,7 @@
 
             <!-- Background Scene Artwork -->
             <img src="/assets/moonpetal_manor_living.jpg" alt="The Moonpetal Manor Scene" class="manor-bg-img"
-              id="manor-bg-img">
+              id="manor-bg-img" loading="lazy" decoding="async">
 
             <!-- Environmental FX Layer (Stardust, Butterflies & Moonbeams) -->
             <div class="manor-fx-layer" aria-hidden="true">
@@ -12291,7 +12338,7 @@
                   <span>HOT World</span>
                 </button>
                 <div class="manor-hud-avatar-wrap">
-                  <img src="/assets/avatar_royan_hd.jpg" alt="Royan" class="manor-hud-avatar-img">
+                  <img src="/assets/avatar_royan_hd.jpg" alt="Royan" class="manor-hud-avatar-img" loading="lazy" decoding="async">
                 </div>
                 <div class="manor-hud-titles">
                   <span class="manor-hud-title" id="manor-room-title">Enchanted Elven Living Room</span>
@@ -12345,7 +12392,7 @@
             <!-- 2D Player Avatar (Royan 🎆) -->
             <div class="manor-avatar" id="manor-player-avatar" style="left: 50%; top: 72%;">
               <div class="manor-avatar-head">
-                <img src="/assets/portrait_royan_hd.jpg" alt="Royan Avatar" class="manor-avatar-img">
+                <img src="/assets/portrait_royan_hd.jpg" alt="Royan Avatar" class="manor-avatar-img" loading="lazy" decoding="async">
                 <div class="manor-avatar-halo" aria-hidden="true">✧</div>
               </div>
               <div class="manor-avatar-shadow" aria-hidden="true"></div>
@@ -12413,7 +12460,7 @@
             <!-- Left: Ela Profile Card -->
             <div class="usagain-profile-header">
               <div class="usagain-avatar-frame">
-                <img src="/assets/avatar_ela_hd.jpg" alt="Foto Profil Ela" class="usagain-avatar-img">
+                <img src="/assets/avatar_ela_hd.jpg" alt="Foto Profil Ela" class="usagain-avatar-img" loading="lazy" decoding="async">
               </div>
               <div class="usagain-header-text">
                 <div class="usagain-world-title-wrap">
@@ -12520,29 +12567,33 @@
 
           <!-- Bottom Interface -->
           <div class="usagain-bottom-bar">
-            <!-- Bottom Left: Web Audio API Music Player -->
-            <div class="usagain-music-player" id="usagain-music-player">
-              <div class="usagain-music-disc" id="usagain-music-disc">
+            <!-- Bottom Left: US AGAIN Music Player (Shared Audio Architecture) -->
+            <div class="usagain-music-player" id="usagain-music-player" role="region" aria-label="Pemutar Musik US AGAIN">
+              <div class="usagain-music-disc" id="usagain-music-disc" aria-hidden="true">
                 <span class="usagain-disc-icon">🌸</span>
               </div>
               <div class="usagain-music-info">
-                <span class="usagain-music-title" id="usagain-music-title">Lotus in the Moonlight</span>
-                <span class="usagain-music-sub" id="usagain-music-sub">Zen Meditation Bells &amp; Gentle Koto • 56
-                  BPM</span>
+                <span class="usagain-music-title" id="usagain-music-title" title="Us_ Again — SEVENTEEN">Us_ Again — SEVENTEEN</span>
+                <div class="usagain-music-meta-row">
+                  <span class="usagain-music-sub" id="usagain-music-sub">US AGAIN · The Silent Lotus</span>
+                  <div class="usagain-music-vol-group">
+                    <button type="button" class="btn-usagain-music-mute" id="btn-usagain-music-mute"
+                      title="Mute / Unmute Musik" aria-label="Bisukan atau nyalakan musik US AGAIN" aria-pressed="false">🔊</button>
+                    <input type="range" class="usagain-music-vol-slider" id="slider-usagain-music-vol"
+                      min="0" max="100" value="70" aria-label="Volume Musik US AGAIN">
+                  </div>
+                </div>
                 <div class="usagain-music-progress-bar">
                   <div class="usagain-music-progress-fill" id="usagain-music-progress-fill"></div>
                 </div>
               </div>
               <div class="usagain-music-controls">
-                <button type="button" class="usagain-music-ctrl-btn" id="btn-usagain-music-prev"
-                  aria-label="Lagu Sebelumnya" title="Previous">⏮</button>
                 <button type="button" class="usagain-music-ctrl-btn usagain-play-btn" id="btn-usagain-music-play"
-                  aria-label="Putar Musik" title="Play / Pause">
+                  aria-label="Putar atau jeda Us_ Again — SEVENTEEN" aria-pressed="false" title="Putar Us_ Again — SEVENTEEN">
                   <span id="usagain-play-icon">▶</span>
                 </button>
-                <button type="button" class="usagain-music-ctrl-btn" id="btn-usagain-music-next"
-                  aria-label="Lagu Berikutnya" title="Next">⏭</button>
               </div>
+              <audio id="usagain-mood-audio" preload="none" loop></audio>
             </div>
 
             <!-- Bottom Center: Main Title & Subtitle Tagline -->
@@ -12937,16 +12988,16 @@
                 <div
                   style="aspect-ratio:1; border-radius:0.75rem; overflow:hidden; border:1px solid rgba(244,114,182,0.4);">
                   <img src="/assets/portrait_ela_hd.jpg" alt="Ela Portrait"
-                    style="width:100%; height:100%; object-fit:cover;">
+                    style="width:100%; height:100%; object-fit:cover;" loading="lazy" decoding="async">
                 </div>
                 <div
                   style="aspect-ratio:1; border-radius:0.75rem; overflow:hidden; border:1px solid rgba(244,114,182,0.4);">
-                  <img src="/assets/card_ela_hd.jpg" alt="Ela Card" style="width:100%; height:100%; object-fit:cover;">
+                  <img src="/assets/card_ela_hd.jpg" alt="Ela Card" style="width:100%; height:100%; object-fit:cover;" loading="lazy" decoding="async">
                 </div>
                 <div
                   style="aspect-ratio:1; border-radius:0.75rem; overflow:hidden; border:1px solid rgba(244,114,182,0.4);">
                   <img src="/assets/usagain_world_bg.jpg" alt="The Silent Lotus"
-                    style="width:100%; height:100%; object-fit:cover;">
+                    style="width:100%; height:100%; object-fit:cover;" loading="lazy" decoding="async">
                 </div>
               </div>
             </div>
@@ -13124,7 +13175,7 @@
                 <div class="lotus-hero-banner">
                   <div class="lotus-avatar-frame">
                     <img src="/assets/portrait_ela_hd.jpg" alt="Ela — The Priestess of US AGAIN"
-                      class="lotus-hero-avatar">
+                      class="lotus-hero-avatar" loading="lazy" decoding="async">
                   </div>
                   <div class="lotus-banner-text">
                     <h4>Sang Penjaga Suaka Teratai Hening</h4>
@@ -13778,7 +13829,7 @@
 
             <!-- Background Artwork Layer -->
             <img class="silent-lotus-bg-img" id="silent-lotus-bg-img" src="/assets/silent_lotus_living.jpg"
-              alt="Lotus Living Room — THE SILENT LOTUS HOUSE">
+              alt="Lotus Living Room — THE SILENT LOTUS HOUSE" loading="lazy" decoding="async">
 
             <!-- Atmosphere Dynamic Lighting Overlay -->
             <div class="silent-lotus-atmo-overlay" id="silent-lotus-atmo-overlay"></div>
@@ -13834,7 +13885,7 @@
             <!-- 2D Player Avatar (Ela 🌸) -->
             <div class="silent-lotus-player" id="silent-lotus-player-avatar" style="left: 50%; top: 72%;">
               <div class="silent-lotus-player-inner">
-                <img src="/assets/avatar_ela_hd.jpg" alt="Avatar Ela" class="silent-lotus-avatar-img">
+                <img src="/assets/avatar_ela_hd.jpg" alt="Avatar Ela" class="silent-lotus-avatar-img" loading="lazy" decoding="async">
                 <div class="silent-lotus-avatar-badge" aria-hidden="true">🌸</div>
                 <!-- Proximity Prompt Bubble -->
                 <div class="silent-lotus-prompt" id="silent-lotus-interaction-prompt">
@@ -13934,7 +13985,7 @@
           <aside class="hot-profile-sidebar" aria-label="Profil Karakter Royan">
             <!-- 1. Foto Profil Royan -->
             <div class="hot-profile-avatar-wrap">
-              <img src="/assets/portrait_royan_hd.jpg" alt="Royan Profile" class="hot-profile-avatar-img">
+              <img src="/assets/portrait_royan_hd.jpg" alt="Royan Profile" class="hot-profile-avatar-img" loading="lazy" decoding="async">
               <span class="hot-profile-level-badge">Lv. ∞</span>
             </div>
 
@@ -13993,9 +14044,9 @@
                     <span>📜</span>
                   </button>
                 </div>
-                <span class="hot-mood-song-title" id="hot-mood-song">♫ Elven Sanctuary Breeze ♫</span>
+                <span class="hot-mood-song-title" id="hot-mood-song">♫ HOT — SEVENTEEN</span>
               </div>
-              <button type="button" class="hot-mood-play-btn" id="btn-hot-mood-play" aria-label="Putar Musik Suasana">
+              <button type="button" class="hot-mood-play-btn" id="btn-hot-mood-play" aria-label="Putar HOT — SEVENTEEN" title="Play / Pause HOT — SEVENTEEN">
                 <span id="hot-mood-music-icon">▶</span>
               </button>
             </div>
@@ -14084,26 +14135,29 @@
           <footer class="hot-bottom-bar">
             <!-- Bottom-Left Cluster: Music Player + Gallery, Collection & Kip -->
             <div class="hot-bottom-left-cluster">
-              <!-- Web Audio API Music Player -->
-              <div class="hot-music-player" id="hot-music-player">
-                <div class="hot-music-disc" aria-hidden="true">💿</div>
+              <!-- Shared OLU Universe Music Player (HOT — SEVENTEEN) -->
+              <div class="hot-music-player" id="hot-music-player" role="region" aria-label="Pemutar Musik HOT — SEVENTEEN">
+                <div class="hot-music-disc" id="hot-music-disc" aria-hidden="true">🌿</div>
                 <div class="hot-music-info">
-                  <span class="hot-music-title" id="hot-music-title">Whispers of the Elven Wood</span>
-                  <span class="hot-music-sub" id="hot-music-sub">Gentle Harp &amp; Forest Wind • 58 BPM</span>
+                  <span class="hot-music-title" id="hot-music-title">HOT — SEVENTEEN</span>
+                  <span class="hot-music-sub" id="hot-music-sub">Enchanted Elven Sanctuary</span>
                   <div class="hot-music-progress-bar">
                     <div class="hot-music-progress-fill" id="hot-music-progress-fill"></div>
                   </div>
                 </div>
                 <div class="hot-music-controls">
-                  <button type="button" class="hot-music-ctrl-btn" id="btn-hot-music-prev" aria-label="Lagu Sebelumnya"
-                    title="Previous">⏮</button>
                   <button type="button" class="hot-music-ctrl-btn hot-play-btn" id="btn-hot-music-play"
-                    aria-label="Putar Musik Ambience" title="Play / Pause">
+                    aria-label="Putar atau jeda HOT — SEVENTEEN" aria-pressed="false" title="Putar HOT — SEVENTEEN">
                     <span id="hot-play-icon">▶</span>
                   </button>
-                  <button type="button" class="hot-music-ctrl-btn" id="btn-hot-music-next" aria-label="Lagu Berikutnya"
-                    title="Next">⏭</button>
+                  <div class="hot-music-vol-group">
+                    <button type="button" class="btn-hot-music-mute" id="btn-hot-music-mute"
+                      aria-label="Bisukan atau aktifkan musik HOT — SEVENTEEN" aria-pressed="false" title="Mute / Unmute">🔊</button>
+                    <input type="range" class="hot-music-vol-slider" id="slider-hot-music-vol" min="0" max="100" value="70"
+                      aria-label="Volume musik HOT — SEVENTEEN" title="Atur Volume">
+                  </div>
                 </div>
+                <audio id="hot-mood-audio" preload="none" loop></audio>
               </div>
 
               <!-- Relocated Quick Actions: Gallery, Collection & Kip -->
@@ -14434,6 +14488,480 @@
               </div>
             </div>
           </div>
+        </div>
+
+        <!-- ============================================== -->
+        <!-- OVERLAY: BEHIND THE HOT — ROYAN (ELVEN MEMOIR) -->
+        <!-- ============================================== -->
+        <div class="hot-behind-overlay" id="hot-behind-overlay" aria-hidden="true" role="dialog" aria-modal="true"
+          aria-label="Behind the Hot — Enchanted Elven Sanctuary Memoir">
+
+          <div class="hot-behind-backdrop" aria-hidden="true"></div>
+
+          <!-- Floating Sunlit Woodland Particles -->
+          <div class="hot-behind-particles" aria-hidden="true">
+            <span class="hot-behind-particle p1">🌿</span>
+            <span class="hot-behind-particle p2">✨</span>
+            <span class="hot-behind-particle p3">🍃</span>
+            <span class="hot-behind-particle p4">☀️</span>
+            <span class="hot-behind-particle p5">✦</span>
+            <span class="hot-behind-particle p6">🌱</span>
+          </div>
+
+          <div class="hot-behind-glow-bottom" aria-hidden="true"></div>
+
+          <div class="hot-behind-container">
+
+            <!-- 1. Header Bar -->
+            <header class="hot-behind-header">
+              <button type="button" class="hot-behind-back-btn" id="btn-back-hot-behind"
+                aria-label="Kembali ke Enchanted Elven Sanctuary">
+                <span class="back-arrow">←</span>
+                <span>Kembali <span class="back-text-long">ke Elven Sanctuary</span></span>
+              </button>
+
+              <div class="hot-behind-title-badge">
+                <span class="hot-badge-icon" aria-hidden="true">🌿</span>
+                <div>
+                  <span class="hot-badge-tag">Our Little Universe · Enchanted Elven Sanctuary</span>
+                  <h1 class="hot-badge-title">BEHIND THE HOT</h1>
+                </div>
+              </div>
+
+              <button type="button" class="hot-behind-close-btn" id="btn-close-hot-behind"
+                aria-label="Tutup Behind the Hot">✕</button>
+            </header>
+
+            <!-- 2. Reading Progress Track -->
+            <div class="hot-behind-progress-track" aria-hidden="true">
+              <div class="hot-behind-progress-bar" id="hot-behind-progress-bar"></div>
+            </div>
+
+            <!-- 3. Stepper Navigation (5 Tabs) -->
+            <nav class="hot-behind-nav" role="tablist" aria-label="Daftar Bab Behind the Hot">
+              <button type="button" class="hot-behind-tab-btn active" role="tab" aria-selected="true" data-chapter="1">
+                <span class="tab-num">Chapter I</span>
+                <span class="tab-title">The Elf</span>
+              </button>
+              <button type="button" class="hot-behind-tab-btn" role="tab" aria-selected="false" data-chapter="2">
+                <span class="tab-num">Chapter II</span>
+                <span class="tab-title">Why HOT?</span>
+              </button>
+              <button type="button" class="hot-behind-tab-btn" role="tab" aria-selected="false" data-chapter="3">
+                <span class="tab-num">Chapter III</span>
+                <span class="tab-title">Elven Sanctuary</span>
+              </button>
+              <button type="button" class="hot-behind-tab-btn" role="tab" aria-selected="false" data-chapter="4">
+                <span class="tab-num">Chapter IV</span>
+                <span class="tab-title">Author's Letter</span>
+              </button>
+              <button type="button" class="hot-behind-tab-btn" role="tab" aria-selected="false" data-chapter="5">
+                <span class="tab-num">Epilogue</span>
+                <span class="tab-title">HOT</span>
+              </button>
+            </nav>
+
+            <!-- 4. OPENING SCENE HERO CARD -->
+            <section class="hot-behind-intro" id="hot-behind-intro" aria-label="Opening Scene Enchanted Elven Sanctuary">
+              <div class="hot-behind-intro-card">
+                <div class="hot-intro-sunlight-halo" aria-hidden="true"></div>
+                <div class="hot-intro-emblem" aria-hidden="true">🌿</div>
+                <span class="hot-intro-eyebrow">Enchanted Elven Sanctuary · Sunlit Forest of Unfading Spark</span>
+                <h2 class="hot-intro-main-title">BEHIND THE HOT</h2>
+                <p class="hot-intro-subtitle">The story of an elf who stays fiery, calm, and loyal.</p>
+                <div class="hot-intro-divider"></div>
+                <p class="hot-intro-desc">
+                  Di balik cahaya matahari yang menembus rimbunnya <strong>Enchanted Elven Sanctuary</strong>, ada
+                  cerita tentang karakter Royan: seseorang yang tetap bersemangat di tengah kesulitan, tidak mudah
+                  menyerah, santai tapi percaya diri saat diremehkan, dan selalu siap menjaga teman-temannya.
+                </p>
+                <button type="button" class="btn-hot-begin-journey" id="btn-hot-begin-journey">
+                  <span>ENTER THE STORY</span>
+                  <span aria-hidden="true">🌿✦</span>
+                </button>
+              </div>
+            </section>
+
+            <!-- 5. DECK OF 5 CHAPTER PANELS -->
+            <main class="hot-behind-deck" id="hot-behind-deck">
+
+              <!-- CHAPTER I: THE ELF -->
+              <article class="hot-behind-chapter-panel active" id="hot-behind-chapter-1" role="tabpanel" tabindex="0">
+                <header class="hot-behind-page-header">
+                  <span class="hot-chapter-badge">Chapter I · Why Elf?</span>
+                  <h2 class="hot-chapter-main-title">The Elf</h2>
+                  <p class="hot-chapter-sub-title">Bukan sekadar sosok anggun di tengah hutan—melainkan penjaga yang
+                    kritis, mandiri, sedikit tengil, dan setia pada lingkarannya.</p>
+                </header>
+
+                <div class="hot-chapter-grid">
+                  <div class="hot-text-column">
+                    <p class="hot-journal-p drop-cap">
+                      Karakter elf sering dibayangkan cuma sebagai makhluk yang cantik, tenang, dan anggun. Padahal,
+                      alasan memilih elf untuk Royan jauh lebih dekat dengan sifat aslinya: tajam saat mengamati,
+                      mandiri ketika menghadapi masalah, dan sangat menghargai orang-orang yang sudah ia anggap teman.
+                    </p>
+                    <p class="hot-journal-p">
+                      Royan bukan tipe yang gampang percaya sama orang asing. Ia lebih suka melihat dulu situasinya,
+                      mencerna informasi pelan-pelan, mencari bukti dan fakta, baru mengambil keputusan. Di balik sikapnya
+                      yang kadang santai dan agak tengil, kepalanya bekerja dengan jernih—dan hatinya peduli banget sama
+                      teman-temannya.
+                    </p>
+
+                    <!-- Interactive 4 Core Elf Traits -->
+                    <div class="hot-trait-grid" role="group" aria-label="Empat Sifat Utama Elf Royan">
+                      <button type="button" class="hot-trait-card active" data-trait="observant"
+                        data-note="Observant &amp; Wise — Royan tidak buru-buru percaya pada orang asing. Ia mengamati situasi, mencerna informasi, mencari bukti dan fakta, lalu baru memutuskan langkahnya.">
+                        <div class="hot-trait-head">
+                          <span class="hot-trait-icon" aria-hidden="true">👁️</span>
+                          <span class="hot-trait-name">Observant &amp; Wise</span>
+                        </div>
+                        <p class="hot-trait-desc">Mengamati situasi, cari fakta &amp; bukti dulu, baru ambil keputusan.</p>
+                      </button>
+
+                      <button type="button" class="hot-trait-card" data-trait="independent"
+                        data-note="Independent — Kalau lagi menghadapi masalah, Royan cenderung berusaha menghadapinya sendiri terlebih dahulu dan tidak mudah menyerah.">
+                        <div class="hot-trait-head">
+                          <span class="hot-trait-icon" aria-hidden="true">🏹</span>
+                          <span class="hot-trait-name">Independent</span>
+                        </div>
+                        <p class="hot-trait-desc">Terbiasa menyelesaikan kesulitannya sendiri tanpa mudah menyerah.</p>
+                      </button>
+
+                      <button type="button" class="hot-trait-card" data-trait="loyal"
+                        data-note="Loyal &amp; Kind — Di balik sisi mandirinya dan gaya tengilnya yang santai, Royan adalah teman yang sangat baik dan sigap membantu saat temannya kesulitan.">
+                        <div class="hot-trait-head">
+                          <span class="hot-trait-icon" aria-hidden="true">💚</span>
+                          <span class="hot-trait-name">Loyal &amp; Kind</span>
+                        </div>
+                        <p class="hot-trait-desc">Peduli dan siap turun tangan membantu saat teman-temannya kesusahan.</p>
+                      </button>
+
+                      <button type="button" class="hot-trait-card" data-trait="protective"
+                        data-note="Protective — Begitu seseorang sudah masuk ke lingkaran pertemanannya, Royan benar-benar menghargai dan menjaga mereka.">
+                        <div class="hot-trait-head">
+                          <span class="hot-trait-icon" aria-hidden="true">🛡️</span>
+                          <span class="hot-trait-name">Protective</span>
+                        </div>
+                        <p class="hot-trait-desc">Menghargai dan menjaga orang-orang di lingkaran pertemanannya.</p>
+                      </button>
+                    </div>
+
+                    <div class="hot-trait-focus-note" id="hot-trait-focus-note" aria-live="polite">
+                      Observant &amp; Wise — Royan tidak buru-buru percaya pada orang asing. Ia mengamati situasi, mencerna
+                      informasi, mencari bukti dan fakta, lalu baru memutuskan langkahnya.
+                    </div>
+
+                    <div class="hot-journal-quote">
+                      "Bijak saat melihat situasi, mandiri saat menghadapi rintangan, santai saat diremehkan, dan selalu
+                      hadir untuk teman-temannya."
+                    </div>
+                  </div>
+
+                  <aside class="hot-char-profile-card">
+                    <div class="hot-portrait-frame">
+                      <img src="/assets/card_royan_hd.jpg" alt="Royan — Enchanted Elven Sanctuary" class="hot-portrait-img"
+                        loading="lazy">
+                      <span class="hot-elven-badge">The Keen Elven Guardian 🌿</span>
+                    </div>
+                    <div class="hot-specs-list">
+                      <div class="hot-spec-row">
+                        <span class="spec-label">Universe</span>
+                        <span class="spec-val">Enchanted Elven Sanctuary</span>
+                      </div>
+                      <div class="hot-spec-row">
+                        <span class="spec-label">Identity Song</span>
+                        <span class="spec-val">HOT — SEVENTEEN</span>
+                      </div>
+                      <div class="hot-spec-row">
+                        <span class="spec-label">Core Nature</span>
+                        <span class="spec-val">Wise, Independent &amp; Loyal</span>
+                      </div>
+                      <div class="hot-spec-row">
+                        <span class="spec-label">Signature Vibe</span>
+                        <span class="spec-val">Confident &amp; Playfully Cheeky</span>
+                      </div>
+                    </div>
+                  </aside>
+                </div>
+              </article>
+
+              <!-- CHAPTER II: WHY HOT? -->
+              <article class="hot-behind-chapter-panel" id="hot-behind-chapter-2" role="tabpanel" tabindex="0">
+                <header class="hot-behind-page-header">
+                  <span class="hot-chapter-badge">Chapter II · The Spark Behind The Name</span>
+                  <h2 class="hot-chapter-main-title">Why HOT?</h2>
+                  <p class="hot-chapter-sub-title">Terinspirasi dari lagu HOT — SEVENTEEN: bukan sekadar panas, tapi
+                    semangat yang bikin tetap jalan terus.</p>
+                </header>
+
+                <div class="hot-chapter-grid">
+                  <div class="hot-text-column">
+                    <p class="hot-journal-p drop-cap">
+                      Nama dan konsep HOT diambil dari lagu HOT milik SEVENTEEN. Bukan cuma soal kesan panas atau
+                      berani, melainkan cara Royan membawa dirinya ketika keadaan sedang tidak gampang. Ada api kecil
+                      yang tetap menyala di dalam dirinya—bukan untuk marah-marah, tapi buat terus bergerak maju.
+                    </p>
+                    <p class="hot-journal-p">
+                      Kalau ada orang yang meremehkan atau mencoba menjatuhkannya, Royan tidak sibuk membalas dengan
+                      emosi. Ia lebih memilih santai, senyum sedikit tengil, lalu menjadikan keraguan orang lain itu
+                      sebagai bahan bakar buat berkembang dan membuktikan kemampuannya lewat hasil nyata.
+                    </p>
+
+                    <div class="hot-meaning-list" aria-label="Makna HOT untuk Royan">
+                      <div class="hot-meaning-item">
+                        <span class="hot-meaning-dot" aria-hidden="true">✦</span>
+                        <span>Semangat yang tidak mudah padam meskipun lagi di posisi sulit.</span>
+                      </div>
+                      <div class="hot-meaning-item">
+                        <span class="hot-meaning-dot" aria-hidden="true">✦</span>
+                        <span>Tetap melangkah dan menghadapi masalah dengan tenang.</span>
+                      </div>
+                      <div class="hot-meaning-item">
+                        <span class="hot-meaning-dot" aria-hidden="true">✦</span>
+                        <span>Tidak mudah goyah atau kebawa omongan buruk orang lain.</span>
+                      </div>
+                      <div class="hot-meaning-item">
+                        <span class="hot-meaning-dot" aria-hidden="true">✦</span>
+                        <span>Menjadikan keraguan orang lain sebagai motivasi untuk berkembang.</span>
+                      </div>
+                      <div class="hot-meaning-item">
+                        <span class="hot-meaning-dot" aria-hidden="true">✦</span>
+                        <span>Terus bertumbuh, menjulang tinggi, dan membuktikan lewat hasil.</span>
+                      </div>
+                      <div class="hot-meaning-item">
+                        <span class="hot-meaning-dot" aria-hidden="true">✦</span>
+                        <span>Percaya diri dengan kemampuan sendiri—santai, tajam, dan nggak gampang panik.</span>
+                      </div>
+                    </div>
+
+                    <div class="hot-journal-highlight">
+                      "Tidak perlu membalas omongan orang dengan kemarahan. Cukup santai, terus berkembang, dan biarkan
+                      hasilnya yang bicara."
+                    </div>
+                  </div>
+
+                  <aside class="hot-char-profile-card">
+                    <div class="hot-portrait-frame">
+                      <img src="/assets/portrait_royan_hd.jpg" alt="Royan — Unfading Spark" class="hot-portrait-img"
+                        loading="lazy">
+                      <span class="hot-elven-badge">Unfading Spark ☀️</span>
+                    </div>
+                    <div class="hot-specs-list">
+                      <div class="hot-spec-row">
+                        <span class="spec-label">Inspiration</span>
+                        <span class="spec-val">HOT — SEVENTEEN</span>
+                      </div>
+                      <div class="hot-spec-row">
+                        <span class="spec-label">Mindset</span>
+                        <span class="spec-val">Prove It With Results</span>
+                      </div>
+                      <div class="hot-spec-row">
+                        <span class="spec-label">Energy</span>
+                        <span class="spec-val">Steady, Driven &amp; Chill</span>
+                      </div>
+                      <div class="hot-spec-row">
+                        <span class="spec-label">Growth</span>
+                        <span class="spec-val">Rising Above Doubt</span>
+                      </div>
+                    </div>
+                  </aside>
+                </div>
+              </article>
+
+              <!-- CHAPTER III: THE ENCHANTED ELVEN SANCTUARY -->
+              <article class="hot-behind-chapter-panel" id="hot-behind-chapter-3" role="tabpanel" tabindex="0">
+                <header class="hot-behind-page-header">
+                  <span class="hot-chapter-badge">Chapter III · The Woodland Realm</span>
+                  <h2 class="hot-chapter-main-title">Enchanted Elven Sanctuary</h2>
+                  <p class="hot-chapter-sub-title">Hutan elven yang hidup, hangat oleh cahaya matahari di sela
+                    pepohonan, penuh energi, dan selalu jadi tempat aman bagi orang-orang terdekat.</p>
+                </header>
+
+                <div class="hot-chapter-grid">
+                  <div class="hot-text-column">
+                    <p class="hot-journal-p drop-cap">
+                      Enchanted Elven Sanctuary tidak dibuat sebagai tempat yang murung atau terisolasi. Justru
+                      sebaliknya—bayangkan hutan kuno yang hidup, sinar matahari keemasan jatuh menembus dedaunan hijau
+                      emerald, dan aliran sihir halus bergerak pelan di udara. Hangat, tenang, tapi penuh energi.
+                    </p>
+                    <p class="hot-journal-p">
+                      Suasana itu mencerminkan sisi lengkap Royan. Di satu sisi, ia punya ketenangan seorang pengamat
+                      yang tahu kapan harus menahan diri dan berpikir jernih. Di sisi lain, ia punya energi hangat,
+                      santai, dan sedikit tengil yang bikin suasana sekitar terasa hidup.
+                    </p>
+                    <div class="hot-journal-highlight">
+                      "Hutan yang kokoh tumbuh dari akar yang mandiri, tapi kanopinya selalu cukup luas untuk meneduhi
+                      teman-teman yang datang."
+                    </div>
+                    <p class="hot-journal-p">
+                      Ketika menghadapi urusannya sendiri, Royan terbiasa berdiri tegak dan menyelesaikannya satu per
+                      satu. Namun begitu teman-temannya butuh bantuan, sanctuary ini terbuka lebar—karena buat Royan,
+                      lingkaran pertemanan yang sudah ia percaya adalah sesuatu yang layak dijaga sepenuh hati.
+                    </p>
+                    <div class="hot-journal-quote">
+                      "Hidup, hangat, tangguh, dan protektif—itulah atmosfer Enchanted Elven Sanctuary."
+                    </div>
+                  </div>
+
+                  <aside class="hot-char-profile-card">
+                    <div class="hot-portrait-frame">
+                      <img src="/assets/avatar_royan_hd.jpg" alt="Royan — Sanctuary Atmosphere" class="hot-portrait-img"
+                        loading="lazy">
+                      <span class="hot-elven-badge">Sunlit Woodland 🍃</span>
+                    </div>
+                    <div class="hot-specs-list">
+                      <div class="hot-spec-row">
+                        <span class="spec-label">Atmosphere</span>
+                        <span class="spec-val">Sunlit Emerald &amp; Gold</span>
+                      </div>
+                      <div class="hot-spec-row">
+                        <span class="spec-label">Magic</span>
+                        <span class="spec-val">Subtle Living Forest</span>
+                      </div>
+                      <div class="hot-spec-row">
+                        <span class="spec-label">Companion</span>
+                        <span class="spec-val">Kip the Leopard Gecko 🦎</span>
+                      </div>
+                      <div class="hot-spec-row">
+                        <span class="spec-label">Circle Bond</span>
+                        <span class="spec-val">Loyal &amp; Protective</span>
+                      </div>
+                    </div>
+                  </aside>
+                </div>
+              </article>
+
+              <!-- CHAPTER IV: AUTHOR'S LETTER -->
+              <article class="hot-behind-chapter-panel" id="hot-behind-chapter-4" role="tabpanel" tabindex="0">
+                <header class="hot-behind-page-header">
+                  <span class="hot-chapter-badge">Chapter IV · Author's Letter</span>
+                  <h2 class="hot-chapter-main-title">Author's Letter</h2>
+                  <p class="hot-chapter-sub-title">Catatan singkat, santai, dan tulus dari teman untuk teman.</p>
+                </header>
+
+                <div class="hot-manuscript-parchment">
+                  <div class="hot-parchment-header">
+                    <span class="hot-parchment-from">FROM: LELE (AUTHOR) · TO: ROYAN</span>
+                    <span class="hot-parchment-date">ENCHANTED ELVEN SANCTUARY</span>
+                  </div>
+
+                  <div class="hot-letter-body" id="hot-author-letter-body">
+                    <p>Makasih ya, Yan, udah mau jadi temenku. Makasih juga udah mau bantuin kita kalau lagi kesusahan. Kita beruntung banget bisa punya temen kayak lu.</p>
+                  </div>
+
+                  <div class="hot-letter-signoff">
+                    <div class="hot-signoff-text">
+                      <p style="margin: 0;">Dari temenmu,</p>
+                      <div class="hot-signoff-author">Lele 🌿</div>
+                    </div>
+
+                    <div class="hot-wax-seal" title="Segel Resmi Author Lele">
+                      <span class="hot-wax-icon">🌿</span>
+                      <span class="hot-wax-label">LELE SEAL</span>
+                    </div>
+                  </div>
+
+                  <div class="hot-letter-actions">
+                    <button type="button" class="btn-hot-letter-action primary" id="btn-hot-letter-replay">
+                      <span>✨</span>
+                      <span>Baca Ulang Surat</span>
+                    </button>
+                    <button type="button" class="btn-hot-letter-action primary" id="btn-hot-letter-keep">
+                      <span>💌</span>
+                      <span>Simpan Surat Ini</span>
+                    </button>
+                    <button type="button" class="btn-hot-letter-action secondary" id="btn-hot-letter-return">
+                      <span>🌿</span>
+                      <span>Kembali ke Elven Sanctuary</span>
+                    </button>
+                  </div>
+                </div>
+              </article>
+
+              <!-- CHAPTER V: EPILOGUE: HOT -->
+              <article class="hot-behind-chapter-panel" id="hot-behind-chapter-5" role="tabpanel" tabindex="0">
+                <header class="hot-behind-page-header">
+                  <span class="hot-chapter-badge">Epilogue · Keep The Spark Alive</span>
+                  <h2 class="hot-chapter-main-title">Epilogue: HOT</h2>
+                  <p class="hot-chapter-sub-title">Tetap melangkah, tetap santai, terus berkembang—dan biarkan hasilmu
+                    yang menjawab semuanya.</p>
+                </header>
+
+                <div class="hot-epilogue-container">
+                  <div class="hot-climax-quote-box">
+                    <div class="hot-climax-quote-icon" aria-hidden="true">🌿☀️</div>
+                    <blockquote class="hot-climax-quote-text">
+                      "Keep your spark steady, stay sharp, stay chill—and keep rising higher, Yan."
+                    </blockquote>
+                    <span class="hot-climax-author">— Author of Our Little Universe (Lele) · Dedicated to Royan —</span>
+                  </div>
+
+                  <!-- Official YouTube Video Player Card (HOT — SEVENTEEN) -->
+                  <div class="hot-song-player-card" id="hot-behind-video-card">
+                    <div class="hot-track-bar">
+                      <div class="hot-track-left">
+                        <span class="hot-track-disc" id="hot-song-disc" aria-hidden="true">💿</span>
+                        <div>
+                          <span class="hot-track-title">HOT — SEVENTEEN</span>
+                          <span class="hot-track-artist">SEVENTEEN · 4th Studio Album 'Face the Sun' (2022)</span>
+                        </div>
+                      </div>
+
+                      <button type="button" class="btn-hot-song-toggle" id="btn-hot-song-toggle" aria-pressed="false">
+                        <span id="hot-behind-song-icon">▶</span>
+                        <span id="hot-behind-song-label">Play Video</span>
+                      </button>
+                    </div>
+
+                    <div class="hot-youtube-box">
+                      <iframe id="hot-youtube-iframe"
+                        src="https://www.youtube-nocookie.com/embed/A0D8zFpsfCc?enablejsapi=1&rel=0&modestbranding=1&playsinline=1"
+                        title="HOT — SEVENTEEN"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                        referrerpolicy="strict-origin-when-cross-origin"
+                        allowfullscreen>
+                      </iframe>
+                    </div>
+
+                    <p class="hot-player-hint">
+                      🎬 Tekan Play pada video atau tombol Play Video untuk menonton langsung di sini. Video otomatis
+                      berhenti saat berpindah bab atau menutup Behind.
+                    </p>
+                  </div>
+                </div>
+              </article>
+
+            </main>
+
+            <!-- 6. Footer Navigation Bar -->
+            <footer class="hot-behind-footer">
+              <button type="button" class="hot-behind-nav-btn" id="btn-hot-behind-prev" disabled>
+                <span>←</span>
+                <span class="nav-label-full">Previous Chapter</span>
+              </button>
+
+              <div class="hot-chapter-indicators" role="tablist" aria-label="Indikator Bab Behind the Hot">
+                <button type="button" class="hot-indicator-dot active" data-chapter="1"
+                  aria-label="Bab 1: The Elf"></button>
+                <button type="button" class="hot-indicator-dot" data-chapter="2"
+                  aria-label="Bab 2: Why HOT?"></button>
+                <button type="button" class="hot-indicator-dot" data-chapter="3"
+                  aria-label="Bab 3: Enchanted Elven Sanctuary"></button>
+                <button type="button" class="hot-indicator-dot" data-chapter="4"
+                  aria-label="Bab 4: Author's Letter"></button>
+                <button type="button" class="hot-indicator-dot" data-chapter="5"
+                  aria-label="Epilog: HOT"></button>
+              </div>
+
+              <button type="button" class="hot-behind-nav-btn" id="btn-hot-behind-next">
+                <span class="nav-label-full">Next Chapter</span>
+                <span>→</span>
+              </button>
+            </footer>
+
+          </div>
+
         </div>
 
         <!-- OVERLAY: ROYAN'S GECKO SANCTUARY (THE ENCHANTED ELVEN SANCTUARY) -->
@@ -15289,13 +15817,13 @@
           <div class="pond-moon-reflection"></div>
           <!-- Floating Animated Water Lilies on the Pond -->
           <div class="pond-floating-lotus pad-1" style="top: 56%; left: 34%;">
-            <img src="/assets/pond_lotus_pad.svg" alt="" class="pond-lotus-img" />
+            <img src="/assets/pond_lotus_pad.svg" alt="" class="pond-lotus-img"  loading="lazy" decoding="async" />
           </div>
           <div class="pond-floating-lotus pad-2" style="top: 64%; right: 32%; animation-delay: 2.2s;">
-            <img src="/assets/pond_lotus_pad.svg" alt="" class="pond-lotus-img" />
+            <img src="/assets/pond_lotus_pad.svg" alt="" class="pond-lotus-img"  loading="lazy" decoding="async" />
           </div>
           <div class="pond-floating-lotus pad-3" style="top: 72%; left: 45%; animation-delay: 4.5s;">
-            <img src="/assets/pond_lotus_pad.svg" alt="" class="pond-lotus-img" />
+            <img src="/assets/pond_lotus_pad.svg" alt="" class="pond-lotus-img"  loading="lazy" decoding="async" />
           </div>
         </div>
 
@@ -15304,18 +15832,18 @@
           <!-- Foreground Left: Multi-tiered Hydrangeas & Nodding Snowdrops -->
           <div class="pond-botanical-group group-left">
             <div class="pond-svg-hydrangea fg-h1" style="bottom: -25px; left: -20px; width: 220px; height: 190px;">
-              <img src="/assets/hydrangea_blossom.svg" alt="" class="botanical-svg-img" />
+              <img src="/assets/hydrangea_blossom.svg" alt="" class="botanical-svg-img"  loading="lazy" decoding="async" />
             </div>
             <div class="pond-svg-hydrangea fg-h2"
               style="bottom: 40px; left: 95px; width: 170px; height: 150px; filter: hue-rotate(45deg);">
-              <img src="/assets/hydrangea_blossom.svg" alt="" class="botanical-svg-img" />
+              <img src="/assets/hydrangea_blossom.svg" alt="" class="botanical-svg-img"  loading="lazy" decoding="async" />
             </div>
             <div class="pond-svg-snowdrop fg-s1" style="bottom: 10px; left: 160px; width: 95px; height: 155px;">
-              <img src="/assets/snowdrop_cluster.svg" alt="" class="botanical-svg-img" />
+              <img src="/assets/snowdrop_cluster.svg" alt="" class="botanical-svg-img"  loading="lazy" decoding="async" />
             </div>
             <div class="pond-svg-snowdrop fg-s2"
               style="bottom: 50px; left: 230px; width: 80px; height: 130px; animation-delay: 1.8s;">
-              <img src="/assets/snowdrop_cluster.svg" alt="" class="botanical-svg-img" />
+              <img src="/assets/snowdrop_cluster.svg" alt="" class="botanical-svg-img"  loading="lazy" decoding="async" />
             </div>
           </div>
 
@@ -15323,19 +15851,19 @@
           <div class="pond-botanical-group group-right">
             <div class="pond-svg-hydrangea fg-h3"
               style="bottom: -20px; right: -25px; width: 230px; height: 200px; filter: hue-rotate(-30deg);">
-              <img src="/assets/hydrangea_blossom.svg" alt="" class="botanical-svg-img" />
+              <img src="/assets/hydrangea_blossom.svg" alt="" class="botanical-svg-img"  loading="lazy" decoding="async" />
             </div>
             <div class="pond-svg-hydrangea fg-h4"
               style="bottom: 45px; right: 110px; width: 165px; height: 145px; filter: hue-rotate(85deg);">
-              <img src="/assets/hydrangea_blossom.svg" alt="" class="botanical-svg-img" />
+              <img src="/assets/hydrangea_blossom.svg" alt="" class="botanical-svg-img"  loading="lazy" decoding="async" />
             </div>
             <div class="pond-svg-snowdrop fg-s3"
               style="bottom: 15px; right: 175px; width: 90px; height: 150px; animation-delay: 2.5s;">
-              <img src="/assets/snowdrop_cluster.svg" alt="" class="botanical-svg-img" />
+              <img src="/assets/snowdrop_cluster.svg" alt="" class="botanical-svg-img"  loading="lazy" decoding="async" />
             </div>
             <div class="pond-svg-snowdrop fg-s4"
               style="bottom: 55px; right: 245px; width: 75px; height: 125px; animation-delay: 0.8s;">
-              <img src="/assets/snowdrop_cluster.svg" alt="" class="botanical-svg-img" />
+              <img src="/assets/snowdrop_cluster.svg" alt="" class="botanical-svg-img"  loading="lazy" decoding="async" />
             </div>
           </div>
         </div>
@@ -15518,7 +16046,7 @@
                       gambar asli terjaga utuh.</span>
                   </div>
                   <div class="atelier-preview-frame" id="atelier-preview-frame">
-                    <img id="atelier-preview-img" src="" alt="Preview karya seni" />
+                    <img id="atelier-preview-img" src="" alt="Preview karya seni"  loading="lazy" decoding="async" />
                     <div id="atelier-preview-meta" style="font-size:0.78rem;color:#cbd5e1;"></div>
                     <button type="button" class="btn-museum-secondary" id="btn-atelier-change-img">🖼️ Ganti
                       Gambar</button>
@@ -15650,7 +16178,7 @@
             <div class="lightbox-canvas-stage">
               <button type="button" class="lightbox-nav-arrow prev" id="btn-lightbox-prev"
                 aria-label="Karya sebelumnya">‹</button>
-              <img class="lightbox-artwork-img" id="lightbox-artwork-img" src="" alt="Detail karya seni" />
+              <img class="lightbox-artwork-img" id="lightbox-artwork-img" src="" alt="Detail karya seni"  loading="lazy" decoding="async" />
               <button type="button" class="lightbox-nav-arrow next" id="btn-lightbox-next"
                 aria-label="Karya berikutnya">›</button>
             </div>
@@ -16036,7 +16564,7 @@
             <div class="star-letter-header">
               <div class="sender-profile-row">
                 <img src="/assets/avatar_nyanya_hd.png" alt="Pengirim" class="star-sender-avatar"
-                  id="star-letter-avatar">
+                  id="star-letter-avatar" loading="lazy" decoding="async">
                 <div class="star-sender-meta">
                   <h3 class="star-sender-name" id="star-letter-sender-name">Pengirim</h3>
                   <span class="star-sender-univ-badge" id="star-letter-univ-tag">UNIVERSE KIDULT</span>
@@ -16116,7 +16644,7 @@
           <!-- Right Actions: User Badge & Return Button -->
           <div class="mailbox-top-actions">
             <div class="mailbox-user-chip" id="mailbox-user-chip">
-              <img src="/assets/avatar_nyanya_hd.png" alt="Avatar" class="mailbox-user-avatar" id="mailbox-user-avatar">
+              <img src="/assets/avatar_nyanya_hd.png" alt="Avatar" class="mailbox-user-avatar" id="mailbox-user-avatar" loading="lazy" decoding="async">
               <span class="mailbox-user-name" id="mailbox-user-name">Nyanya ★</span>
             </div>
             <button type="button" class="btn-mailbox-return" id="btn-mailbox-return-univ"
@@ -16281,7 +16809,7 @@
             <header class="letter-sheet-header">
               <div class="letter-sheet-sender">
                 <img src="/assets/avatar_nyanya_hd.png" alt="Avatar Pengirim" class="letter-sheet-avatar"
-                  id="sheet-sender-avatar">
+                  id="sheet-sender-avatar" loading="lazy" decoding="async">
                 <div class="sheet-sender-meta">
                   <h3 id="sheet-sender-name">Nyanya ★</h3>
                   <p class="sheet-sender-sub" id="sheet-sender-sub">DARI UNIVERSE KIDULT</p>
@@ -18312,7 +18840,7 @@
           <div class="msg-lightbox hidden" id="msg-media-lightbox" role="dialog" aria-modal="true"
             aria-label="Lihat Gambar Penuh">
             <button type="button" class="msg-lightbox-close" id="btn-msg-lightbox-close" aria-label="Tutup">✕</button>
-            <img src="" alt="Pratinjau Gambar Penuh" class="msg-lightbox-img" id="msg-lightbox-img" />
+            <img src="" alt="Pratinjau Gambar Penuh" class="msg-lightbox-img" id="msg-lightbox-img"  loading="lazy" decoding="async" />
             <div class="msg-lightbox-caption" id="msg-lightbox-caption"></div>
           </div>
 

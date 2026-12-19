@@ -26,8 +26,15 @@ import {
 
 export const ACCESS_MODES = {
   OPEN_FRIENDS: 'open_friends',
+  LIMITED_ACCESS: 'limited_access',
   APPROVAL_REQUIRED: 'approval_required',
   PRIVATE_LOCK: 'private_lock'
+};
+
+export const FEATURE_PERMISSIONS = {
+  ALLOWED: 'allowed',
+  VIEW_ONLY: 'view_only',
+  DENIED: 'denied'
 };
 
 export const ACCESS_LEVELS = {
@@ -73,6 +80,7 @@ export const UNIVERSE_DEFINITIONS = {
       { key: 'observatory', label: 'Star Messages (Teleskop)', icon: '🔭', category: 'Komunikasi' },
       { key: 'mailbox', label: 'Little Post Office (Mailbox)', icon: '💌', category: 'Komunikasi' },
       { key: 'stories', label: 'Story Sanctuary', icon: '📖', category: 'Konten' },
+      { key: 'behind', label: 'Behind the Witch', icon: '🔮', category: 'Konten' },
       { key: 'moments', label: 'Our Little Moments', icon: '📸', category: 'Konten' },
       { key: 'photobooth', label: 'Photobooth', icon: '🎞️', category: 'Studio' },
       { key: 'orbit', label: 'Our Little Orbit Calendar', icon: '🪐', category: 'Jadwal' },
@@ -98,6 +106,7 @@ export const UNIVERSE_DEFINITIONS = {
       { key: 'garden', label: 'Butterfly Garden', icon: '🦋', category: 'Lokasi' },
       { key: 'mailbox', label: 'Kotak Pos TO YOU', icon: '💌', category: 'Komunikasi' },
       { key: 'stories', label: 'Story', icon: '📖', category: 'Konten' },
+      { key: 'behind', label: 'Behind the Fairy', icon: '🧚', category: 'Konten' },
       { key: 'moments', label: 'Moments', icon: '📸', category: 'Konten' },
       { key: 'photobooth', label: 'Photobooth', icon: '🎞️', category: 'Studio' },
       { key: 'orbit', label: 'Our Little Orbit Calendar', icon: '🪐', category: 'Jadwal' },
@@ -121,9 +130,11 @@ export const UNIVERSE_DEFINITIONS = {
       { key: 'gazebo', label: 'Moonlit Serenity Gazebo', icon: '🌙', category: 'Lokasi' },
       { key: 'mailbox', label: 'Kotak Pos Kristal', icon: '💌', category: 'Komunikasi' },
       { key: 'garden', label: 'Moonlit Hydrangea Garden', icon: '🌸', category: 'Lokasi' },
-      { key: 'pond_river', label: 'Kolam & Sungai Kristal', icon: '💧', category: 'Lokasi' },
+      { key: 'kolam_berendam', label: 'Kolam Berendam Kristal', icon: '💧', category: 'Lokasi' },
+      { key: 'sungai_kristal', label: 'Sungai Kristal', icon: '✧', category: 'Lokasi' },
       { key: 'art_gallery', label: 'Moonlit Art Gallery', icon: '🎨', category: 'Konten' },
       { key: 'stories', label: 'Story', icon: '📖', category: 'Konten' },
+      { key: 'behind', label: 'Behind the Shadow', icon: '🌓', category: 'Konten' },
       { key: 'moments', label: 'Moments', icon: '📸', category: 'Konten' },
       { key: 'photobooth', label: 'Photobooth', icon: '🎞️', category: 'Studio' },
       { key: 'orbit', label: 'Our Little Orbit Calendar', icon: '🪐', category: 'Jadwal' },
@@ -150,6 +161,7 @@ export const UNIVERSE_DEFINITIONS = {
       { key: 'cat_garden', label: 'Cat Garden', icon: '🐾', category: 'Aktivitas' },
       { key: 'mailbox', label: 'Mailbox', icon: '💌', category: 'Komunikasi' },
       { key: 'stories', label: 'Story', icon: '📖', category: 'Konten' },
+      { key: 'behind', label: 'Behind the Pinwheel', icon: '🎐', category: 'Konten' },
       { key: 'moments', label: 'Moments & Gallery', icon: '📸', category: 'Konten' },
       { key: 'photobooth', label: 'Photobooth', icon: '🎞️', category: 'Studio' },
       { key: 'orbit', label: 'Our Little Orbit Calendar', icon: '🪐', category: 'Jadwal' },
@@ -175,6 +187,7 @@ export const UNIVERSE_DEFINITIONS = {
       { key: 'cinema', label: 'Astral Ocean Cinema', icon: '🎬', category: 'Hiburan' },
       { key: 'mailbox', label: 'Mailbox', icon: '💌', category: 'Komunikasi' },
       { key: 'stories', label: 'Stories', icon: '📖', category: 'Konten' },
+      { key: 'behind', label: 'Behind the Yawn', icon: '⚡', category: 'Konten' },
       { key: 'moments', label: 'Gallery / Moments', icon: '📸', category: 'Konten' },
       { key: 'photobooth', label: 'Photobooth', icon: '🎞️', category: 'Studio' },
       { key: 'orbit', label: 'Our Little Orbit Calendar', icon: '🪐', category: 'Jadwal' },
@@ -202,6 +215,7 @@ export const UNIVERSE_DEFINITIONS = {
       { key: 'garden', label: 'Garden Sanctuary', icon: '🌺', category: 'Lokasi' },
       { key: 'pond', label: 'Lotus Pond', icon: '💧', category: 'Lokasi' },
       { key: 'stories', label: 'Story', icon: '📖', category: 'Konten' },
+      { key: 'behind', label: 'Behind the Lotus', icon: '🪷', category: 'Konten' },
       { key: 'moments', label: 'Gallery / Moments', icon: '📸', category: 'Konten' },
       { key: 'photobooth', label: 'Photobooth', icon: '🎞️', category: 'Studio' },
       { key: 'orbit', label: 'Our Little Orbit Calendar', icon: '🪐', category: 'Jadwal' },
@@ -229,8 +243,10 @@ export const UNIVERSE_DEFINITIONS = {
       { key: 'gaming', label: 'Gaming Zone', icon: '🎮', category: 'Aktivitas' },
       { key: 'music_room', label: 'Anime & Music Room', icon: '🎵', category: 'Musik' },
       { key: 'stories', label: 'Stories', icon: '📖', category: 'Konten' },
+      { key: 'behind', label: 'Behind the Ash', icon: '🐉', category: 'Konten' },
       { key: 'moments', label: 'Gallery / Moments', icon: '📸', category: 'Konten' },
       { key: 'photobooth', label: 'Photobooth', icon: '🎞️', category: 'Studio' },
+      { key: 'orbit', label: 'Our Little Orbit Calendar', icon: '🪐', category: 'Jadwal' },
       { key: 'our_memory_drive', label: 'Our Memory Drive', icon: '☁️', category: 'Arsip' }
     ]
   },
@@ -251,6 +267,7 @@ export const UNIVERSE_DEFINITIONS = {
       { key: 'mailbox', label: 'Elven Mailbox', icon: '💌', category: 'Komunikasi' },
       { key: 'gecko_sanctuary', label: 'Gecko Sanctuary', icon: '🦎', category: 'Aktivitas' },
       { key: 'stories', label: 'Stories', icon: '📖', category: 'Konten' },
+      { key: 'behind', label: 'Behind the Sanctuary', icon: '✨', category: 'Konten' },
       { key: 'moments', label: 'Gallery / Moments', icon: '📸', category: 'Konten' },
       { key: 'photobooth', label: 'Photobooth', icon: '🎞️', category: 'Studio' },
       { key: 'songs_we_share', label: 'Songs We Share', icon: '🎵', category: 'Musik' },
@@ -372,13 +389,143 @@ export function getCanonicalVisitorCandidates(universeKeyOrAlias) {
     }));
 }
 
+export function getCharacterOriginUniverse(charKeyOrUid) {
+  if (!charKeyOrUid) return null;
+  const cleaned = String(charKeyOrUid).trim().toLowerCase();
+  const matched = Object.values(CANONICAL_CHARACTERS).find(c =>
+    c.uid === charKeyOrUid ||
+    c.id === cleaned ||
+    (cleaned === 'syma' && c.id === 'abil')
+  );
+  if (!matched) return null;
+  return {
+    uid: matched.uid,
+    charKey: matched.id,
+    name: matched.name,
+    universeName: matched.universe,
+    universeId: normalizeUniverseId(matched.universe),
+    avatar: matched.avatar,
+    symbol: matched.symbol
+  };
+}
+
+export function buildFeaturePermissionsMap(universeKeyOrAlias, overrides = {}, fallbackPermission = FEATURE_PERMISSIONS.ALLOWED) {
+  const def = getUniverseDefinition(universeKeyOrAlias);
+  if (!def) return {};
+  const validPerms = new Set(Object.values(FEATURE_PERMISSIONS));
+  const fallback = validPerms.has(fallbackPermission) ? fallbackPermission : FEATURE_PERMISSIONS.ALLOWED;
+  const out = {};
+  for (const feat of def.features) {
+    const raw = overrides && typeof overrides === 'object' ? overrides[feat.key] : null;
+    if (validPerms.has(raw)) {
+      out[feat.key] = raw;
+    } else if ((feat.key === 'kolam_berendam' || feat.key === 'sungai_kristal') && validPerms.has(overrides?.pond_river)) {
+      out[feat.key] = overrides.pond_river;
+    } else {
+      out[feat.key] = fallback;
+    }
+  }
+  return out;
+}
+
+const DEFAULT_LIMITED_READ_FEATURES = new Set([
+  'residence', 'garden', 'gazebo', 'pond', 'kolam_berendam', 'sungai_kristal',
+  'pond_river', 'art_gallery', 'library', 'stories', 'behind', 'moments'
+]);
+
+function normalizePermMapFromGrant(def, grant, allFeatureKeys, validFeatureSet) {
+  const level = grant.accessLevel || ACCESS_LEVELS.NO_ACCESS;
+  const requestedFeatures = Array.isArray(grant.allowedFeatures)
+    ? grant.allowedFeatures.filter(k => validFeatureSet.has(k) || k === 'pond_river')
+    : [];
+  const legacyAllowedSet = new Set(requestedFeatures);
+  if (legacyAllowedSet.has('pond_river')) {
+    legacyAllowedSet.add('kolam_berendam');
+    legacyAllowedSet.add('sungai_kristal');
+  }
+
+  const rawMap = grant.featurePermissions && typeof grant.featurePermissions === 'object'
+    ? grant.featurePermissions
+    : null;
+  const hasExplicitMap = Boolean(rawMap && Object.keys(rawMap).length > 0);
+  const validPerms = new Set(Object.values(FEATURE_PERMISSIONS));
+
+  const permMap = {};
+  for (const key of allFeatureKeys) {
+    if (hasExplicitMap) {
+      let explicitVal = rawMap[key];
+      if (!explicitVal && (key === 'kolam_berendam' || key === 'sungai_kristal')) {
+        explicitVal = rawMap.pond_river;
+      }
+      if (validPerms.has(explicitVal)) {
+        permMap[key] = explicitVal;
+        continue;
+      }
+    }
+    if (level === ACCESS_LEVELS.FULL_ACCESS) {
+      permMap[key] = FEATURE_PERMISSIONS.ALLOWED;
+    } else if (level === ACCESS_LEVELS.LIMITED_ACCESS) {
+      permMap[key] = legacyAllowedSet.has(key) ? FEATURE_PERMISSIONS.ALLOWED : FEATURE_PERMISSIONS.DENIED;
+    } else if (level === ACCESS_LEVELS.VIEW_ONLY) {
+      if (legacyAllowedSet.size > 0) {
+        permMap[key] = legacyAllowedSet.has(key) ? FEATURE_PERMISSIONS.VIEW_ONLY : FEATURE_PERMISSIONS.DENIED;
+      } else {
+        permMap[key] = FEATURE_PERMISSIONS.VIEW_ONLY;
+      }
+    } else {
+      permMap[key] = FEATURE_PERMISSIONS.DENIED;
+    }
+  }
+  return permMap;
+}
+
+export function buildDefaultLimitedPermissions(universeKeyOrAlias, customOverrides = null) {
+  const def = getUniverseDefinition(universeKeyOrAlias);
+  if (!def) return {};
+  const validPerms = new Set(Object.values(FEATURE_PERMISSIONS));
+  const map = {};
+  const hasCustom = customOverrides && typeof customOverrides === 'object' && Object.keys(customOverrides).length > 0;
+  for (const feat of def.features) {
+    const raw = hasCustom ? customOverrides[feat.key] : null;
+    if (validPerms.has(raw)) {
+      map[feat.key] = raw;
+    } else if (DEFAULT_LIMITED_READ_FEATURES.has(feat.key)) {
+      map[feat.key] = FEATURE_PERMISSIONS.VIEW_ONLY;
+    } else {
+      map[feat.key] = FEATURE_PERMISSIONS.DENIED;
+    }
+  }
+  return map;
+}
+
+let serverClockOffsetMs = 0;
+
+export function syncServerClockFromTimestamp(ts) {
+  const serverMs = toMillisSafe(ts);
+  if (serverMs !== null && Number.isFinite(serverMs)) {
+    const nextOffset = serverMs - Date.now();
+    // Guard against stale historical timestamps distorting offset; serverTimestamp write readbacks are within a reasonable window
+    if (Math.abs(nextOffset) <= 7 * 24 * 60 * 60 * 1000) {
+      serverClockOffsetMs = nextOffset;
+    }
+  }
+  return serverClockOffsetMs;
+}
+
+export function getServerNowMs(explicitNowMs = null) {
+  if (typeof explicitNowMs === 'number' && Number.isFinite(explicitNowMs)) {
+    return explicitNowMs;
+  }
+  return Date.now() + serverClockOffsetMs;
+}
+
 // Pure policy evaluator (works identically in browser, Emulator, and Node unit tests)
 export function evaluateUniverseAccess({
   universeId,
   actor,
   config = null,
   grant = null,
-  nowMs = Date.now()
+  nowMs = getServerNowMs()
 } = {}) {
   const def = getUniverseDefinition(universeId);
   if (!def) {
@@ -408,12 +555,14 @@ export function evaluateUniverseAccess({
   const allFeatureKeys = def.features.map(f => f.key);
 
   if (actor.uid === def.ownerUid) {
+    const ownerPerms = Object.fromEntries(allFeatureKeys.map(k => [k, FEATURE_PERMISSIONS.ALLOWED]));
     return {
       allowed: true,
       isOwner: true,
       accessLevel: ACCESS_LEVELS.FULL_ACCESS,
       reason: 'owner',
       allowedFeatures: allFeatureKeys,
+      featurePermissions: ownerPerms,
       isViewOnly: false,
       isExpired: false
     };
@@ -424,7 +573,9 @@ export function evaluateUniverseAccess({
   // Explicit per-visitor grant overrides default universe mode
   if (grant && typeof grant === 'object') {
     const status = grant.status || GRANT_STATUS.PENDING;
+    const startsAtMs = toMillisSafe(grant.startsAt);
     const expiresAtMs = toMillisSafe(grant.expiresAt);
+    const isScheduledFuture = Boolean(startsAtMs !== null && nowMs < startsAtMs);
     const isExpired = Boolean(expiresAtMs !== null && nowMs >= expiresAtMs);
 
     if (status === GRANT_STATUS.REVOKED) {
@@ -436,7 +587,8 @@ export function evaluateUniverseAccess({
         grant,
         allowedFeatures: [],
         isViewOnly: false,
-        isExpired: false
+        isExpired: false,
+        isScheduledFuture: false
       };
     }
 
@@ -449,7 +601,8 @@ export function evaluateUniverseAccess({
         grant,
         allowedFeatures: [],
         isViewOnly: false,
-        isExpired: false
+        isExpired: false,
+        isScheduledFuture: false
       };
     }
 
@@ -462,7 +615,24 @@ export function evaluateUniverseAccess({
         grant,
         allowedFeatures: [],
         isViewOnly: false,
-        isExpired: false
+        isExpired: false,
+        isScheduledFuture: false
+      };
+    }
+
+    if (isScheduledFuture) {
+      return {
+        allowed: false,
+        isOwner: false,
+        accessLevel: ACCESS_LEVELS.NO_ACCESS,
+        reason: 'not_started_yet',
+        grant,
+        allowedFeatures: [],
+        isViewOnly: false,
+        isExpired: false,
+        isScheduledFuture: true,
+        startsAtMs,
+        expiresAtMs
       };
     }
 
@@ -476,6 +646,8 @@ export function evaluateUniverseAccess({
         allowedFeatures: [],
         isViewOnly: false,
         isExpired: true,
+        isScheduledFuture: false,
+        startsAtMs,
         expiresAtMs
       };
     }
@@ -494,11 +666,13 @@ export function evaluateUniverseAccess({
       };
     }
 
-    const requestedFeatures = Array.isArray(grant.allowedFeatures)
-      ? grant.allowedFeatures.filter(k => validFeatureSet.has(k))
-      : [];
+    const featurePermissions = normalizePermMapFromGrant(def, grant, allFeatureKeys, validFeatureSet);
+    const derivedAllowedFeatures = allFeatureKeys.filter(k => featurePermissions[k] !== FEATURE_PERMISSIONS.DENIED);
+    const hasExplicitPerms = Boolean(grant.featurePermissions && Object.keys(grant.featurePermissions).length > 0);
+    const anyAllowed = derivedAllowedFeatures.length > 0;
+    const allViewOnly = anyAllowed && derivedAllowedFeatures.every(k => featurePermissions[k] === FEATURE_PERMISSIONS.VIEW_ONLY);
 
-    if (level === ACCESS_LEVELS.FULL_ACCESS) {
+    if (level === ACCESS_LEVELS.FULL_ACCESS && !hasExplicitPerms) {
       return {
         allowed: true,
         isOwner: false,
@@ -506,7 +680,24 @@ export function evaluateUniverseAccess({
         reason: 'granted_full',
         grant,
         allowedFeatures: allFeatureKeys,
+        featurePermissions,
         isViewOnly: false,
+        isExpired: false,
+        expiresAtMs
+      };
+    }
+
+    if (level === ACCESS_LEVELS.FULL_ACCESS && hasExplicitPerms) {
+      const effectiveLevel = allViewOnly ? ACCESS_LEVELS.VIEW_ONLY : (derivedAllowedFeatures.length === allFeatureKeys.length && !derivedAllowedFeatures.some(k => featurePermissions[k] === FEATURE_PERMISSIONS.VIEW_ONLY) ? ACCESS_LEVELS.FULL_ACCESS : ACCESS_LEVELS.LIMITED_ACCESS);
+      return {
+        allowed: true,
+        isOwner: false,
+        accessLevel: effectiveLevel,
+        reason: effectiveLevel === ACCESS_LEVELS.FULL_ACCESS ? 'granted_full' : 'granted_limited',
+        grant,
+        allowedFeatures: derivedAllowedFeatures,
+        featurePermissions,
+        isViewOnly: allViewOnly,
         isExpired: false,
         expiresAtMs
       };
@@ -519,8 +710,9 @@ export function evaluateUniverseAccess({
         accessLevel: ACCESS_LEVELS.LIMITED_ACCESS,
         reason: 'granted_limited',
         grant,
-        allowedFeatures: requestedFeatures,
-        isViewOnly: false,
+        allowedFeatures: derivedAllowedFeatures,
+        featurePermissions,
+        isViewOnly: allViewOnly,
         isExpired: false,
         expiresAtMs
       };
@@ -533,8 +725,9 @@ export function evaluateUniverseAccess({
         accessLevel: ACCESS_LEVELS.VIEW_ONLY,
         reason: 'granted_view_only',
         grant,
-        allowedFeatures: requestedFeatures.length > 0 ? requestedFeatures : allFeatureKeys,
-        isViewOnly: true,
+        allowedFeatures: derivedAllowedFeatures,
+        featurePermissions,
+        isViewOnly: allViewOnly || true,
         isExpired: false,
         expiresAtMs
       };
@@ -550,6 +743,7 @@ export function evaluateUniverseAccess({
       accessLevel: ACCESS_LEVELS.NO_ACCESS,
       reason: 'private_lock',
       allowedFeatures: [],
+      featurePermissions: Object.fromEntries(allFeatureKeys.map(k => [k, FEATURE_PERMISSIONS.DENIED])),
       isViewOnly: false,
       isExpired: false
     };
@@ -561,7 +755,23 @@ export function evaluateUniverseAccess({
       accessLevel: ACCESS_LEVELS.NO_ACCESS,
       reason: 'approval_required',
       allowedFeatures: [],
+      featurePermissions: Object.fromEntries(allFeatureKeys.map(k => [k, FEATURE_PERMISSIONS.DENIED])),
       isViewOnly: false,
+      isExpired: false
+    };
+  }
+  if (defaultMode === ACCESS_MODES.LIMITED_ACCESS) {
+    const defPerms = buildDefaultLimitedPermissions(def.universeId, config?.defaultFeaturePermissions);
+    const defAllowed = allFeatureKeys.filter(k => defPerms[k] !== FEATURE_PERMISSIONS.DENIED);
+    const defAllView = defAllowed.length > 0 && defAllowed.every(k => defPerms[k] === FEATURE_PERMISSIONS.VIEW_ONLY);
+    return {
+      allowed: true,
+      isOwner: false,
+      accessLevel: ACCESS_LEVELS.LIMITED_ACCESS,
+      reason: 'default_limited_access',
+      allowedFeatures: defAllowed,
+      featurePermissions: defPerms,
+      isViewOnly: defAllView,
       isExpired: false
     };
   }
@@ -572,17 +782,43 @@ export function evaluateUniverseAccess({
     accessLevel: ACCESS_LEVELS.FULL_ACCESS,
     reason: 'default_open_friends',
     allowedFeatures: allFeatureKeys,
+    featurePermissions: Object.fromEntries(allFeatureKeys.map(k => [k, FEATURE_PERMISSIONS.ALLOWED])),
     isViewOnly: false,
     isExpired: false
   };
 }
 
+export function getFeaturePermissionState(evaluation, featureKey) {
+  if (!evaluation || !evaluation.allowed) return FEATURE_PERMISSIONS.DENIED;
+  if (evaluation.isOwner) return FEATURE_PERMISSIONS.ALLOWED;
+  if (!featureKey) {
+    return evaluation.isViewOnly ? FEATURE_PERMISSIONS.VIEW_ONLY : FEATURE_PERMISSIONS.ALLOWED;
+  }
+  const map = evaluation.featurePermissions;
+  if (map && typeof map === 'object') {
+    if (map[featureKey]) return map[featureKey];
+    if (featureKey === 'pond_river') {
+      const p1 = map.kolam_berendam;
+      const p2 = map.sungai_kristal;
+      if (p1 === FEATURE_PERMISSIONS.ALLOWED || p2 === FEATURE_PERMISSIONS.ALLOWED) return FEATURE_PERMISSIONS.ALLOWED;
+      if (p1 === FEATURE_PERMISSIONS.VIEW_ONLY || p2 === FEATURE_PERMISSIONS.VIEW_ONLY) return FEATURE_PERMISSIONS.VIEW_ONLY;
+      if (p1 || p2) return FEATURE_PERMISSIONS.DENIED;
+    }
+    if ((featureKey === 'kolam_berendam' || featureKey === 'sungai_kristal') && map.pond_river) {
+      return map.pond_river;
+    }
+  }
+  if (evaluation.accessLevel === ACCESS_LEVELS.FULL_ACCESS) return FEATURE_PERMISSIONS.ALLOWED;
+  const inAllowed = Array.isArray(evaluation.allowedFeatures) && (
+    evaluation.allowedFeatures.includes(featureKey) ||
+    ((featureKey === 'kolam_berendam' || featureKey === 'sungai_kristal') && evaluation.allowedFeatures.includes('pond_river'))
+  );
+  if (!inAllowed) return FEATURE_PERMISSIONS.DENIED;
+  return evaluation.accessLevel === ACCESS_LEVELS.VIEW_ONLY ? FEATURE_PERMISSIONS.VIEW_ONLY : FEATURE_PERMISSIONS.ALLOWED;
+}
+
 export function canAccessUniverseFeature(evaluation, featureKey) {
-  if (!evaluation || !evaluation.allowed) return false;
-  if (evaluation.isOwner) return true;
-  if (evaluation.accessLevel === ACCESS_LEVELS.FULL_ACCESS) return true;
-  if (!featureKey) return true;
-  return Array.isArray(evaluation.allowedFeatures) && evaluation.allowedFeatures.includes(featureKey);
+  return getFeaturePermissionState(evaluation, featureKey) !== FEATURE_PERMISSIONS.DENIED;
 }
 
 // ============================================================================
@@ -610,25 +846,31 @@ export function getActiveUniverseContext() {
 
 export function isFeatureRestrictedInActiveUniverse(universeKeyOrAlias, featureKey) {
   const uId = normalizeUniverseId(universeKeyOrAlias);
-  if (!uId) return { blocked: false, viewOnly: false, evaluation: null };
+  if (!uId) return { blocked: false, viewOnly: false, permission: FEATURE_PERMISSIONS.ALLOWED, evaluation: null };
 
   const actor = resolveAuthenticatedActor();
-  if (!actor) return { blocked: false, viewOnly: false, evaluation: null };
+  if (!actor) return { blocked: false, viewOnly: false, permission: FEATURE_PERMISSIONS.ALLOWED, evaluation: null };
   if (isUniverseOwner(uId, auth?.currentUser || null)) {
-    return { blocked: false, viewOnly: false, evaluation: { allowed: true, isOwner: true, accessLevel: ACCESS_LEVELS.FULL_ACCESS } };
+    return {
+      blocked: false,
+      viewOnly: false,
+      permission: FEATURE_PERMISSIONS.ALLOWED,
+      evaluation: { allowed: true, isOwner: true, accessLevel: ACCESS_LEVELS.FULL_ACCESS }
+    };
   }
 
   if (activeVisitContext && activeVisitContext.universeId === uId) {
     const evalRes = activeVisitContext.evaluation;
-    const allowed = canAccessUniverseFeature(evalRes, featureKey);
+    const perm = getFeaturePermissionState(evalRes, featureKey);
     return {
-      blocked: !allowed,
-      viewOnly: Boolean(evalRes?.isViewOnly),
+      blocked: perm === FEATURE_PERMISSIONS.DENIED,
+      viewOnly: perm === FEATURE_PERMISSIONS.VIEW_ONLY,
+      permission: perm,
       evaluation: evalRes
     };
   }
 
-  return { blocked: false, viewOnly: false, evaluation: null };
+  return { blocked: false, viewOnly: false, permission: FEATURE_PERMISSIONS.ALLOWED, evaluation: null };
 }
 
 // ============================================================================
@@ -641,6 +883,14 @@ const memoryAdapter = {
   visits: new Map()
 };
 
+const memoryGrantSubscribers = new Set();
+
+function emitMemoryGrantsChanged() {
+  for (const fn of memoryGrantSubscribers) {
+    try { fn(); } catch (_) {}
+  }
+}
+
 function hasLiveFirestore() {
   return Boolean(isFirebaseConfigured() && db && auth && auth.currentUser);
 }
@@ -649,38 +899,97 @@ export function __resetUniverseRulesMemoryStore() {
   memoryAdapter.configs.clear();
   memoryAdapter.grants.clear();
   memoryAdapter.visits.clear();
+  clearUniverseRulesCache();
 }
 
-export async function fetchUniverseAccessConfig(universeKeyOrAlias) {
+const RULES_READ_CACHE_TTL_MS = 15000;
+const RULES_READ_TIMEOUT_MS = 5500;
+const rulesReadCache = new Map();
+
+export function clearUniverseRulesCache(universeId = null) {
+  if (!universeId) {
+    rulesReadCache.clear();
+    return;
+  }
+  const prefix = `${universeId}:`;
+  for (const key of rulesReadCache.keys()) {
+    if (key.startsWith(prefix)) {
+      rulesReadCache.delete(key);
+    }
+  }
+}
+
+function getCachedRulesValue(cacheKey) {
+  const entry = rulesReadCache.get(cacheKey);
+  if (!entry) return undefined;
+  if (Date.now() - entry.ts > RULES_READ_CACHE_TTL_MS) {
+    rulesReadCache.delete(cacheKey);
+    return undefined;
+  }
+  return entry.val;
+}
+
+function setCachedRulesValue(cacheKey, val) {
+  rulesReadCache.set(cacheKey, { ts: Date.now(), val });
+}
+
+function withFirestoreTimeout(promise, ms = RULES_READ_TIMEOUT_MS) {
+  let timer = null;
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('firestore_read_timeout')), ms);
+    })
+  ]).finally(() => {
+    if (timer) clearTimeout(timer);
+  });
+}
+
+export async function fetchUniverseAccessConfig(universeKeyOrAlias, { bypassCache = false } = {}) {
   const def = getUniverseDefinition(universeKeyOrAlias);
   if (!def) throw new Error('Universe tidak dikenali.');
 
   if (!hasLiveFirestore()) {
-    return memoryAdapter.configs.get(def.universeId) || {
-      universeId: def.universeId,
-      ownerUid: def.ownerUid,
-      ownerChar: def.ownerChar,
-      defaultMode: ACCESS_MODES.OPEN_FRIENDS,
-      requireApprovalForRequests: true,
-      allowAccessRequests: true,
-      welcomeNote: ''
-    };
+    const memCfg = memoryAdapter.configs.get(def.universeId);
+    if (!memCfg) {
+      return {
+        universeId: def.universeId,
+        ownerUid: def.ownerUid,
+        ownerChar: def.ownerChar,
+        defaultMode: null,
+        isConfigured: false,
+        defaultFeaturePermissions: {},
+        requireApprovalForRequests: true,
+        allowAccessRequests: true,
+        welcomeNote: ''
+      };
+    }
+    return { ...memCfg, isConfigured: true };
+  }
+
+  const cacheKey = `${def.universeId}:config`;
+  if (!bypassCache) {
+    const cached = getCachedRulesValue(cacheKey);
+    if (cached !== undefined) return cached;
   }
 
   const ref = doc(db, 'universe_access_configs', def.universeId);
-  const snap = await getDoc(ref);
-  if (!snap.exists()) {
-    return {
+  const snap = await withFirestoreTimeout(getDoc(ref));
+  const data = !snap.exists()
+    ? {
       universeId: def.universeId,
       ownerUid: def.ownerUid,
       ownerChar: def.ownerChar,
-      defaultMode: ACCESS_MODES.OPEN_FRIENDS,
+      defaultMode: null,
+      isConfigured: false,
+      defaultFeaturePermissions: {},
       requireApprovalForRequests: true,
       allowAccessRequests: true,
       welcomeNote: ''
-    };
-  }
-  return snap.data();
+    }
+    : { ...snap.data(), isConfigured: true };
+  setCachedRulesValue(cacheKey, data);
+  return data;
 }
 
 export async function saveUniverseAccessConfig(universeKeyOrAlias, partialConfig = {}, actorUser = null) {
@@ -696,11 +1005,16 @@ export async function saveUniverseAccessConfig(universeKeyOrAlias, partialConfig
     ? partialConfig.defaultMode
     : ACCESS_MODES.OPEN_FRIENDS;
 
+  const defaultFeaturePermissions = partialConfig.defaultFeaturePermissions && typeof partialConfig.defaultFeaturePermissions === 'object'
+    ? buildFeaturePermissionsMap(def.universeId, partialConfig.defaultFeaturePermissions, FEATURE_PERMISSIONS.DENIED)
+    : (defaultMode === ACCESS_MODES.LIMITED_ACCESS ? buildDefaultLimitedPermissions(def.universeId) : {});
+
   const payload = {
     universeId: def.universeId,
     ownerUid: def.ownerUid,
     ownerChar: def.ownerChar,
     defaultMode,
+    defaultFeaturePermissions,
     requireApprovalForRequests: partialConfig.requireApprovalForRequests !== false,
     allowAccessRequests: partialConfig.allowAccessRequests !== false,
     welcomeNote: typeof partialConfig.welcomeNote === 'string' ? partialConfig.welcomeNote.slice(0, 300) : '',
@@ -709,15 +1023,46 @@ export async function saveUniverseAccessConfig(universeKeyOrAlias, partialConfig
   };
 
   if (!hasLiveFirestore()) {
-    memoryAdapter.configs.set(def.universeId, { ...payload, updatedAt: Date.now() });
+    memoryAdapter.configs.set(def.universeId, { ...payload, isConfigured: true, updatedAt: Date.now() });
     return memoryAdapter.configs.get(def.universeId);
   }
 
-  await setDoc(doc(db, 'universe_access_configs', def.universeId), payload);
-  return payload;
+  const cfgRef = doc(db, 'universe_access_configs', def.universeId);
+  await setDoc(cfgRef, payload);
+  clearUniverseRulesCache(def.universeId);
+  const verifiedSnap = await getDoc(cfgRef);
+  if (!verifiedSnap.exists()) {
+    throw new Error('Verifikasi gagal: konfigurasi mode tidak ditemukan di Firestore setelah disimpan.');
+  }
+  const verifiedData = verifiedSnap.data();
+  if (verifiedData.universeId !== def.universeId || verifiedData.ownerUid !== def.ownerUid || verifiedData.defaultMode !== defaultMode) {
+    throw new Error('Verifikasi gagal: data mode yang terbaca ulang dari Firestore tidak sesuai pilihan.');
+  }
+  const normalizedVerified = { ...verifiedData, isConfigured: true };
+  syncServerClockFromTimestamp(verifiedData.updatedAt);
+  setCachedRulesValue(`${def.universeId}:config`, normalizedVerified);
+  return normalizedVerified;
 }
 
-export async function fetchVisitorGrant(universeKeyOrAlias, visitorUid) {
+export async function listAllUniverseConfigsForVisitor(actorUser = null) {
+  const actor = resolveAuthenticatedActor(actorUser);
+  if (!actor) return [];
+  const entries = await Promise.all(
+    Object.keys(UNIVERSE_DEFINITIONS).map(uId =>
+      fetchUniverseAccessConfig(uId).catch(() => ({
+        universeId: uId,
+        ownerUid: UNIVERSE_DEFINITIONS[uId].ownerUid,
+        ownerChar: UNIVERSE_DEFINITIONS[uId].ownerChar,
+        defaultMode: ACCESS_MODES.OPEN_FRIENDS,
+        defaultFeaturePermissions: {},
+        welcomeNote: ''
+      }))
+    )
+  );
+  return entries;
+}
+
+export async function fetchVisitorGrant(universeKeyOrAlias, visitorUid, { bypassCache = false } = {}) {
   const def = getUniverseDefinition(universeKeyOrAlias);
   if (!def || !visitorUid || visitorUid === def.ownerUid) return null;
 
@@ -726,8 +1071,16 @@ export async function fetchVisitorGrant(universeKeyOrAlias, visitorUid) {
     return memoryAdapter.grants.get(grantId) || null;
   }
 
-  const snap = await getDoc(doc(db, 'universe_access_grants', grantId));
-  return snap.exists() ? snap.data() : null;
+  const cacheKey = `${def.universeId}:grant:${visitorUid}`;
+  if (!bypassCache) {
+    const cached = getCachedRulesValue(cacheKey);
+    if (cached !== undefined) return cached;
+  }
+
+  const snap = await withFirestoreTimeout(getDoc(doc(db, 'universe_access_grants', grantId)));
+  const data = snap.exists() ? snap.data() : null;
+  setCachedRulesValue(cacheKey, data);
+  return data;
 }
 
 export async function listUniverseGrants(universeKeyOrAlias, actorUser = null) {
@@ -779,16 +1132,53 @@ export async function saveVisitorGrant(universeKeyOrAlias, visitorUid, grantInpu
     : (accessLevel === ACCESS_LEVELS.NO_ACCESS ? GRANT_STATUS.REVOKED : GRANT_STATUS.APPROVED);
 
   const validFeatureSet = new Set(def.features.map(f => f.key));
-  const allowedFeatures = Array.isArray(grantInput.allowedFeatures)
-    ? Array.from(new Set(grantInput.allowedFeatures.filter(k => validFeatureSet.has(k)))).slice(0, 25)
-    : [];
+  const rawFeatPerms = grantInput.featurePermissions && typeof grantInput.featurePermissions === 'object'
+    ? grantInput.featurePermissions
+    : null;
+  let featurePermissions = {};
+  let allowedFeatures = [];
 
-  const isTemporary = Boolean(grantInput.isTemporary && grantInput.expiresAt);
-  let expiresAtVal = null;
-  if (isTemporary && grantInput.expiresAt) {
-    const ms = toMillisSafe(grantInput.expiresAt);
-    expiresAtVal = ms ? (hasLiveFirestore() ? new Date(ms) : ms) : null;
+  if (status !== GRANT_STATUS.APPROVED || accessLevel === ACCESS_LEVELS.NO_ACCESS) {
+    featurePermissions = buildFeaturePermissionsMap(def.universeId, {}, FEATURE_PERMISSIONS.DENIED);
+    allowedFeatures = [];
+  } else if (rawFeatPerms && Object.keys(rawFeatPerms).length > 0) {
+    const fallback = accessLevel === ACCESS_LEVELS.VIEW_ONLY
+      ? FEATURE_PERMISSIONS.VIEW_ONLY
+      : (accessLevel === ACCESS_LEVELS.FULL_ACCESS ? FEATURE_PERMISSIONS.ALLOWED : FEATURE_PERMISSIONS.DENIED);
+    featurePermissions = buildFeaturePermissionsMap(def.universeId, rawFeatPerms, fallback);
+    allowedFeatures = def.features.map(f => f.key).filter(k => featurePermissions[k] !== FEATURE_PERMISSIONS.DENIED).slice(0, 25);
+  } else {
+    allowedFeatures = Array.isArray(grantInput.allowedFeatures)
+      ? Array.from(new Set(grantInput.allowedFeatures.filter(k => validFeatureSet.has(k)))).slice(0, 25)
+      : (accessLevel === ACCESS_LEVELS.FULL_ACCESS ? def.features.map(f => f.key) : []);
+    featurePermissions = normalizePermMapFromGrant(def, { accessLevel, allowedFeatures }, def.features.map(f => f.key), validFeatureSet);
   }
+
+  const startsMs = grantInput.startsAt ? toMillisSafe(grantInput.startsAt) : null;
+  const expiresMs = grantInput.expiresAt ? toMillisSafe(grantInput.expiresAt) : null;
+  if (startsMs !== null && expiresMs !== null && expiresMs <= startsMs) {
+    throw new Error('Waktu berakhir masa berlaku harus lebih lambat daripada waktu mulai.');
+  }
+  const hasScheduleWindow = Boolean(grantInput.isTemporary || startsMs !== null || expiresMs !== null);
+  const startsAtVal = startsMs !== null ? (hasLiveFirestore() ? new Date(startsMs) : startsMs) : null;
+  const expiresAtVal = expiresMs !== null ? (hasLiveFirestore() ? new Date(expiresMs) : expiresMs) : null;
+
+  let existingGrantDoc = null;
+  if (hasLiveFirestore()) {
+    try {
+      const prevSnap = await getDoc(doc(db, 'universe_access_grants', grantId));
+      if (prevSnap.exists()) existingGrantDoc = prevSnap.data();
+    } catch (_) { }
+  } else {
+    existingGrantDoc = memoryAdapter.grants.get(grantId) || null;
+  }
+
+  const preservedReqMsg = typeof grantInput.requestMessage === 'string'
+    ? grantInput.requestMessage.slice(0, 300)
+    : (typeof existingGrantDoc?.requestMessage === 'string' ? existingGrantDoc.requestMessage.slice(0, 300) : '');
+  const preservedRequestedAt = grantInput.requestedAt
+    || existingGrantDoc?.requestedAt
+    || (hasLiveFirestore() ? serverTimestamp() : Date.now());
 
   const payload = {
     grantId,
@@ -800,12 +1190,14 @@ export async function saveVisitorGrant(universeKeyOrAlias, visitorUid, grantInpu
     status,
     accessLevel,
     allowedFeatures,
-    isTemporary: Boolean(expiresAtVal),
+    featurePermissions,
+    isTemporary: Boolean(hasScheduleWindow && (startsAtVal || expiresAtVal)),
+    startsAt: startsAtVal,
     expiresAt: expiresAtVal,
-    requestMessage: typeof grantInput.requestMessage === 'string' ? grantInput.requestMessage.slice(0, 300) : '',
+    requestMessage: preservedReqMsg,
     ownerNote: typeof grantInput.ownerNote === 'string' ? grantInput.ownerNote.slice(0, 300) : '',
     grantedBy: def.ownerUid,
-    requestedAt: grantInput.requestedAt || (hasLiveFirestore() ? serverTimestamp() : Date.now()),
+    requestedAt: preservedRequestedAt,
     updatedAt: hasLiveFirestore() ? serverTimestamp() : Date.now(),
     revokedAt: status === GRANT_STATUS.REVOKED ? (hasLiveFirestore() ? serverTimestamp() : Date.now()) : null
   };
@@ -813,16 +1205,139 @@ export async function saveVisitorGrant(universeKeyOrAlias, visitorUid, grantInpu
   if (!hasLiveFirestore()) {
     memoryAdapter.grants.set(grantId, {
       ...payload,
+      startsAt: toMillisSafe(startsAtVal),
       expiresAt: toMillisSafe(expiresAtVal),
       requestedAt: toMillisSafe(payload.requestedAt) || Date.now(),
       updatedAt: Date.now(),
       revokedAt: status === GRANT_STATUS.REVOKED ? Date.now() : null
     });
+    emitMemoryGrantsChanged();
     return memoryAdapter.grants.get(grantId);
   }
 
-  await setDoc(doc(db, 'universe_access_grants', grantId), payload);
-  return payload;
+  const grantRef = doc(db, 'universe_access_grants', grantId);
+  await setDoc(grantRef, payload);
+  clearUniverseRulesCache(def.universeId);
+  const verifiedSnap = await getDoc(grantRef);
+  if (!verifiedSnap.exists()) {
+    throw new Error('Verifikasi gagal: data izin tidak ditemukan di Firestore setelah penyimpanan.');
+  }
+  const verifiedData = verifiedSnap.data();
+  if (
+    verifiedData.grantId !== grantId ||
+    verifiedData.status !== status ||
+    verifiedData.accessLevel !== accessLevel ||
+    JSON.stringify(verifiedData.allowedFeatures || []) !== JSON.stringify(allowedFeatures)
+  ) {
+    throw new Error('Verifikasi gagal: data izin yang terbaca ulang dari Firestore tidak cocok dengan perubahan yang disimpan.');
+  }
+  syncServerClockFromTimestamp(verifiedData.updatedAt);
+  setCachedRulesValue(`${def.universeId}:grant:${visitorMeta.uid}`, verifiedData);
+  return verifiedData;
+}
+
+export async function resetVisitorGrantToDefault(universeKeyOrAlias, visitorUid, actorUser = null) {
+  const def = getUniverseDefinition(universeKeyOrAlias);
+  if (!def) throw new Error('Universe tidak dikenali.');
+  const actor = resolveAuthenticatedActor(actorUser);
+  if (!actor || actor.uid !== def.ownerUid) {
+    throw new Error('Akses ditolak: hanya pemilik universe yang dapat mereset izin.');
+  }
+  const grantId = buildGrantDocId(def.universeId, visitorUid);
+  if (!grantId) throw new Error('Pengunjung tidak valid.');
+  if (!hasLiveFirestore()) {
+    memoryAdapter.grants.delete(grantId);
+    emitMemoryGrantsChanged();
+    return null;
+  }
+  await deleteDoc(doc(db, 'universe_access_grants', grantId));
+  clearUniverseRulesCache(def.universeId);
+  return null;
+}
+
+export function subscribeUniverseGrants(universeKeyOrAlias, callback, onError = null, actorUser = null) {
+  const def = getUniverseDefinition(universeKeyOrAlias);
+  const actor = resolveAuthenticatedActor(actorUser);
+  if (!def || !actor || actor.uid !== def.ownerUid) {
+    if (typeof onError === 'function') onError(new Error('Akses ditolak.'));
+    return () => {};
+  }
+
+  if (!hasLiveFirestore()) {
+    const emit = () => {
+      const list = Array.from(memoryAdapter.grants.values())
+        .filter(g => g.universeId === def.universeId)
+        .sort((a, b) => (toMillisSafe(b.updatedAt) || 0) - (toMillisSafe(a.updatedAt) || 0));
+      callback(list);
+    };
+    memoryGrantSubscribers.add(emit);
+    emit();
+    return () => memoryGrantSubscribers.delete(emit);
+  }
+
+  const q = query(
+    collection(db, 'universe_access_grants'),
+    where('universeId', '==', def.universeId),
+    where('ownerUid', '==', def.ownerUid)
+  );
+  return onSnapshot(q, (snap) => {
+    const list = [];
+    snap.forEach(d => list.push(d.data()));
+    list.sort((a, b) => (toMillisSafe(b.updatedAt) || 0) - (toMillisSafe(a.updatedAt) || 0));
+    callback(list);
+  }, (err) => {
+    if (typeof onError === 'function') onError(err);
+  });
+}
+
+export async function listVisitorOwnGrants(actorUser = null) {
+  const actor = resolveAuthenticatedActor(actorUser);
+  if (!actor) return [];
+  if (!hasLiveFirestore()) {
+    return Array.from(memoryAdapter.grants.values())
+      .filter(g => g.visitorUid === actor.uid)
+      .sort((a, b) => (toMillisSafe(b.updatedAt) || 0) - (toMillisSafe(a.updatedAt) || 0));
+  }
+  const q = query(
+    collection(db, 'universe_access_grants'),
+    where('visitorUid', '==', actor.uid)
+  );
+  const snap = await getDocs(q);
+  const list = [];
+  snap.forEach(d => list.push(d.data()));
+  list.sort((a, b) => (toMillisSafe(b.updatedAt) || 0) - (toMillisSafe(a.updatedAt) || 0));
+  return list;
+}
+
+export function subscribeVisitorOwnGrants(callback, onError = null, actorUser = null) {
+  const actor = resolveAuthenticatedActor(actorUser);
+  if (!actor) {
+    if (typeof onError === 'function') onError(new Error('Belum login.'));
+    return () => {};
+  }
+  if (!hasLiveFirestore()) {
+    const emit = () => {
+      const list = Array.from(memoryAdapter.grants.values())
+        .filter(g => g.visitorUid === actor.uid)
+        .sort((a, b) => (toMillisSafe(b.updatedAt) || 0) - (toMillisSafe(a.updatedAt) || 0));
+      callback(list);
+    };
+    memoryGrantSubscribers.add(emit);
+    emit();
+    return () => memoryGrantSubscribers.delete(emit);
+  }
+  const q = query(
+    collection(db, 'universe_access_grants'),
+    where('visitorUid', '==', actor.uid)
+  );
+  return onSnapshot(q, (snap) => {
+    const list = [];
+    snap.forEach(d => list.push(d.data()));
+    list.sort((a, b) => (toMillisSafe(b.updatedAt) || 0) - (toMillisSafe(a.updatedAt) || 0));
+    callback(list);
+  }, (err) => {
+    if (typeof onError === 'function') onError(err);
+  });
 }
 
 export async function revokeVisitorAccess(universeKeyOrAlias, visitorUid, ownerNote = '', actorUser = null) {
@@ -831,6 +1346,7 @@ export async function revokeVisitorAccess(universeKeyOrAlias, visitorUid, ownerN
     accessLevel: ACCESS_LEVELS.NO_ACCESS,
     allowedFeatures: [],
     isTemporary: false,
+    startsAt: null,
     expiresAt: null,
     ownerNote
   }, actorUser);
@@ -893,7 +1409,9 @@ export async function requestUniverseAccess(universeKeyOrAlias, message = '', ac
 
   if (!hasLiveFirestore()) {
     const existing = memoryAdapter.grants.get(grantId);
-    if (existing && existing.status === GRANT_STATUS.APPROVED && existing.accessLevel !== ACCESS_LEVELS.NO_ACCESS) {
+    const expMs = toMillisSafe(existing?.expiresAt);
+    const isExp = Boolean(expMs !== null && Date.now() >= expMs);
+    if (existing && existing.status === GRANT_STATUS.APPROVED && !isExp && existing.accessLevel === ACCESS_LEVELS.FULL_ACCESS) {
       return existing;
     }
     const reqDoc = {
@@ -906,7 +1424,9 @@ export async function requestUniverseAccess(universeKeyOrAlias, message = '', ac
       status: GRANT_STATUS.PENDING,
       accessLevel: ACCESS_LEVELS.NO_ACCESS,
       allowedFeatures: [],
+      featurePermissions: {},
       isTemporary: false,
+      startsAt: null,
       expiresAt: null,
       requestMessage: cleanMsg,
       ownerNote: '',
@@ -916,6 +1436,7 @@ export async function requestUniverseAccess(universeKeyOrAlias, message = '', ac
       revokedAt: null
     };
     memoryAdapter.grants.set(grantId, reqDoc);
+    emitMemoryGrantsChanged();
     return reqDoc;
   }
 
@@ -923,17 +1444,41 @@ export async function requestUniverseAccess(universeKeyOrAlias, message = '', ac
   const existingSnap = await getDoc(ref);
   if (existingSnap.exists()) {
     const existing = existingSnap.data();
-    if (!['pending', 'rejected', 'revoked'].includes(existing.status)) {
-      throw new Error('Status izin kamu saat ini tidak memerlukan pengajuan ulang.');
+    const startsMs = toMillisSafe(existing.startsAt);
+    const expMs = toMillisSafe(existing.expiresAt);
+    const nowSrv = getServerNowMs();
+    const isExp = Boolean(expMs !== null && nowSrv >= expMs);
+    const isSched = Boolean(startsMs !== null && nowSrv < startsMs);
+    if (existing.status === GRANT_STATUS.APPROVED && !isExp && !isSched && existing.accessLevel === ACCESS_LEVELS.FULL_ACCESS) {
+      throw new Error('Kamu sudah memiliki Full Access aktif ke universe ini.');
     }
     await updateDoc(ref, {
       status: GRANT_STATUS.PENDING,
+      accessLevel: ACCESS_LEVELS.NO_ACCESS,
+      allowedFeatures: [],
+      featurePermissions: {},
+      isTemporary: false,
+      startsAt: null,
+      expiresAt: null,
+      revokedAt: null,
+      grantedBy: '',
       requestMessage: cleanMsg,
       visitorName: actor.name,
       requestedAt: serverTimestamp(),
       updatedAt: serverTimestamp()
     });
-    return { ...existing, status: GRANT_STATUS.PENDING, requestMessage: cleanMsg };
+    clearUniverseRulesCache(def.universeId);
+    const verifiedSnap = await getDoc(ref);
+    const verifiedData = verifiedSnap.exists() ? verifiedSnap.data() : {
+      ...existing,
+      status: GRANT_STATUS.PENDING,
+      accessLevel: ACCESS_LEVELS.NO_ACCESS,
+      allowedFeatures: [],
+      featurePermissions: {},
+      requestMessage: cleanMsg
+    };
+    syncServerClockFromTimestamp(verifiedData.updatedAt);
+    return verifiedData;
   }
 
   const payload = {
@@ -946,7 +1491,9 @@ export async function requestUniverseAccess(universeKeyOrAlias, message = '', ac
     status: GRANT_STATUS.PENDING,
     accessLevel: ACCESS_LEVELS.NO_ACCESS,
     allowedFeatures: [],
+    featurePermissions: {},
     isTemporary: false,
+    startsAt: null,
     expiresAt: null,
     requestMessage: cleanMsg,
     ownerNote: '',
@@ -956,7 +1503,11 @@ export async function requestUniverseAccess(universeKeyOrAlias, message = '', ac
     revokedAt: null
   };
   await setDoc(ref, payload);
-  return payload;
+  clearUniverseRulesCache(def.universeId);
+  const createdSnap = await getDoc(ref);
+  const createdData = createdSnap.exists() ? createdSnap.data() : payload;
+  syncServerClockFromTimestamp(createdData.updatedAt);
+  return createdData;
 }
 
 export async function checkVisitorUniverseAccess(universeKeyOrAlias, actorUser = null) {
@@ -969,17 +1520,54 @@ export async function checkVisitorUniverseAccess(universeKeyOrAlias, actorUser =
     return evaluateUniverseAccess({ universeId: def.universeId, actor });
   }
 
-  const [config, grant] = await Promise.all([
-    fetchUniverseAccessConfig(def.universeId).catch(() => null),
-    fetchVisitorGrant(def.universeId, actor.uid).catch(() => null)
+  let rulesError = null;
+  // Always bypass local TTL cache on access verification so revocations, expirations & mode changes take effect immediately
+  let [config, grant] = await Promise.all([
+    fetchUniverseAccessConfig(def.universeId, { bypassCache: true }).catch((err) => {
+      rulesError = rulesError || err;
+      return null;
+    }),
+    fetchVisitorGrant(def.universeId, actor.uid, { bypassCache: true }).catch((err) => {
+      rulesError = rulesError || err;
+      return null;
+    })
   ]);
+
+  if (rulesError && rulesError?.code === 'unavailable') {
+    await new Promise((r) => setTimeout(r, 800));
+    rulesError = null;
+    [config, grant] = await Promise.all([
+      fetchUniverseAccessConfig(def.universeId, { bypassCache: true }).catch((err) => {
+        rulesError = rulesError || err;
+        return null;
+      }),
+      fetchVisitorGrant(def.universeId, actor.uid, { bypassCache: true }).catch((err) => {
+        rulesError = rulesError || err;
+        return null;
+      })
+    ]);
+  }
+
+  if (rulesError) {
+    return {
+      allowed: false,
+      isOwner: false,
+      accessLevel: ACCESS_LEVELS.NO_ACCESS,
+      reason: 'firestore_unavailable',
+      message: 'Tidak dapat memverifikasi izin akses dari server saat ini. Silakan coba lagi sebentar.',
+      allowedFeatures: [],
+      featurePermissions: {},
+      isViewOnly: false,
+      isExpired: false
+    };
+  }
 
   return evaluateUniverseAccess({
     universeId: def.universeId,
     actor,
     config,
     grant,
-    nowMs: Date.now()
+    nowMs: getServerNowMs()
   });
 }
 
@@ -1048,34 +1636,120 @@ export async function recoverStaleVisitorSessions(universeKeyOrAlias, visitorUid
   return recovered;
 }
 
+const VISIT_SESSION_STORAGE_KEY = 'olu_active_visit_session_v1';
+
+function readStoredVisitSession(universeId, uid) {
+  if (typeof sessionStorage === 'undefined') return null;
+  try {
+    const raw = sessionStorage.getItem(VISIT_SESSION_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.universeId === universeId && parsed.uid === uid && parsed.visitId) {
+      return parsed;
+    }
+  } catch (_) { }
+  return null;
+}
+
+function writeStoredVisitSession(universeId, uid, visitId, startedAtMs) {
+  if (typeof sessionStorage === 'undefined') return;
+  try {
+    sessionStorage.setItem(VISIT_SESSION_STORAGE_KEY, JSON.stringify({ universeId, uid, visitId, startedAtMs }));
+  } catch (_) { }
+}
+
+function clearStoredVisitSession(visitId = null) {
+  if (typeof sessionStorage === 'undefined') return;
+  try {
+    if (visitId) {
+      const raw = sessionStorage.getItem(VISIT_SESSION_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.visitId && parsed.visitId !== visitId) return;
+      }
+    }
+    sessionStorage.removeItem(VISIT_SESSION_STORAGE_KEY);
+  } catch (_) { }
+}
+
+let startVisitLockPromise = null;
+
 export async function startUniverseVisitSession(universeKeyOrAlias, evaluation, { onRevoked } = {}) {
-  await stopActiveUniverseVisitSession({ reason: 'superseded_session', graceful: true });
+  const runStart = async () => {
+    const def = getUniverseDefinition(universeKeyOrAlias);
+    const actor = resolveAuthenticatedActor();
+    if (!def || !actor || actor.uid === def.ownerUid || !evaluation?.allowed) {
+      await stopActiveUniverseVisitSession({ reason: 'user_exit', graceful: true });
+      return null;
+    }
 
-  const def = getUniverseDefinition(universeKeyOrAlias);
-  const actor = resolveAuthenticatedActor();
-  if (!def || !actor || actor.uid === def.ownerUid || !evaluation?.allowed) {
-    return null;
-  }
+    // Deduplicate rapid double-triggers / sub-view navigation for the same active visit
+    if (
+      activeVisitContext &&
+      activeVisitContext.universeId === def.universeId &&
+      activeVisitContext.actor?.uid === actor.uid
+    ) {
+      activeVisitContext.evaluation = evaluation;
+      if (typeof onRevoked === 'function') activeVisitContext.onRevoked = onRevoked;
+      notifyActiveUniverseRuleChange();
+      return activeVisitContext;
+    }
 
-  const visitId = `vis_${def.universeId}_${actor.uid}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-  const ctx = {
-    universeId: def.universeId,
-    actor,
-    evaluation,
-    visitId,
-    startedAtMs: Date.now(),
-    heartbeatTimer: null,
-    unsubGrant: null,
-    unsubConfig: null,
-    onRevoked: typeof onRevoked === 'function' ? onRevoked : null,
-    latestConfig: null,
-    latestGrant: evaluation.grant || null
-  };
-  activeVisitContext = ctx;
-  notifyActiveUniverseRuleChange();
+    // Resume existing active session across browser refresh (F5) without spawning duplicate visit rows
+    let resumedVisitId = null;
+    let resumedEnteredAtMs = null;
+    const storedVisit = readStoredVisitSession(def.universeId, actor.uid);
+    if (storedVisit?.visitId) {
+      if (hasLiveFirestore()) {
+        try {
+          const prevSnap = await getDoc(doc(db, 'universe_visit_logs', storedVisit.visitId));
+          if (prevSnap.exists()) {
+            const d = prevSnap.data();
+            syncServerClockFromTimestamp(d.lastHeartbeatAt || d.enteredAt);
+            const lastHbMs = toMillisSafe(d.lastHeartbeatAt) || toMillisSafe(d.enteredAt) || 0;
+            const nowSrv = getServerNowMs();
+            if (d.status === VISIT_STATUS.ACTIVE && (nowSrv - lastHbMs) < VISIT_STALE_TIMEOUT_MS) {
+              resumedVisitId = d.visitId;
+              resumedEnteredAtMs = toMillisSafe(d.enteredAt) || storedVisit.startedAtMs || Date.now();
+            }
+          }
+        } catch (_) { }
+      } else {
+        const memVisit = memoryAdapter.visits.get(storedVisit.visitId);
+        if (memVisit && memVisit.status === VISIT_STATUS.ACTIVE) {
+          const lastHbMs = toMillisSafe(memVisit.lastHeartbeatAt) || toMillisSafe(memVisit.enteredAt) || 0;
+          if ((getServerNowMs() - lastHbMs) < VISIT_STALE_TIMEOUT_MS) {
+            resumedVisitId = memVisit.visitId;
+            resumedEnteredAtMs = toMillisSafe(memVisit.enteredAt) || storedVisit.startedAtMs || Date.now();
+          }
+        }
+      }
+    }
 
-  // Recover any previously dropped active sessions from closed tabs without faking exitedAt
-  await recoverStaleVisitorSessions(def.universeId, actor.uid, visitId);
+    await stopActiveUniverseVisitSession({ reason: 'superseded_session', graceful: true });
+
+    const visitId = resumedVisitId || `vis_${def.universeId}_${actor.uid}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const startedAtMs = resumedEnteredAtMs || getServerNowMs();
+    const ctx = {
+      universeId: def.universeId,
+      actor,
+      evaluation,
+      visitId,
+      startedAtMs,
+      heartbeatTimer: null,
+      expiryTimer: null,
+      unsubGrant: null,
+      unsubConfig: null,
+      onRevoked: typeof onRevoked === 'function' ? onRevoked : null,
+      latestConfig: null,
+      latestGrant: evaluation.grant || null
+    };
+    activeVisitContext = ctx;
+    writeStoredVisitSession(def.universeId, actor.uid, visitId, startedAtMs);
+    notifyActiveUniverseRuleChange();
+
+    // Recover any older dropped active sessions from other tabs without touching resumed session
+    await recoverStaleVisitorSessions(def.universeId, actor.uid, visitId);
 
   const accessSnapLevel = [ACCESS_LEVELS.FULL_ACCESS, ACCESS_LEVELS.LIMITED_ACCESS, ACCESS_LEVELS.VIEW_ONLY].includes(evaluation.accessLevel)
     ? evaluation.accessLevel
@@ -1088,10 +1762,11 @@ export async function startUniverseVisitSession(universeKeyOrAlias, evaluation, 
     visitorUid: actor.uid,
     visitorChar: actor.charKey,
     visitorName: actor.name,
+    visitorOriginUniverse: actor.universeName || '',
     accessLevelSnapshot: accessSnapLevel,
     status: VISIT_STATUS.ACTIVE,
-    enteredAt: hasLiveFirestore() ? serverTimestamp() : Date.now(),
-    lastHeartbeatAt: hasLiveFirestore() ? serverTimestamp() : Date.now(),
+    enteredAt: hasLiveFirestore() ? serverTimestamp() : startedAtMs,
+    lastHeartbeatAt: hasLiveFirestore() ? serverTimestamp() : getServerNowMs(),
     exitedAt: null,
     durationSeconds: 0,
     endedReason: '',
@@ -1100,10 +1775,31 @@ export async function startUniverseVisitSession(universeKeyOrAlias, evaluation, 
 
   if (hasLiveFirestore()) {
     try {
-      await setDoc(doc(db, 'universe_visit_logs', visitId), visitDocPayload);
+      const visitRef = doc(db, 'universe_visit_logs', visitId);
+      if (resumedVisitId) {
+        const durSec = Math.max(0, Math.round((getServerNowMs() - startedAtMs) / 1000));
+        await updateDoc(visitRef, {
+          status: VISIT_STATUS.ACTIVE,
+          lastHeartbeatAt: serverTimestamp(),
+          durationSeconds: durSec
+        });
+      } else {
+        await setDoc(visitRef, visitDocPayload);
+        const createdSnap = await getDoc(visitRef);
+        if (createdSnap.exists()) {
+          const createdData = createdSnap.data();
+          syncServerClockFromTimestamp(createdData.enteredAt);
+          const srvEntered = toMillisSafe(createdData.enteredAt);
+          if (srvEntered) {
+            ctx.startedAtMs = srvEntered;
+            writeStoredVisitSession(def.universeId, actor.uid, visitId, srvEntered);
+          }
+        }
+      }
     } catch (err) {
-      // Backend rejected entry (e.g., race with owner revocation!)
+      // Backend rejected entry (e.g., race with owner revocation or expired access!)
       activeVisitContext = null;
+      clearStoredVisitSession(visitId);
       notifyActiveUniverseRuleChange();
       if (ctx.onRevoked) {
         ctx.onRevoked({ reason: 'backend_denied', error: err });
@@ -1111,9 +1807,27 @@ export async function startUniverseVisitSession(universeKeyOrAlias, evaluation, 
       return null;
     }
 
-    // Live grant listener: revocations / downgrades take effect immediately mid-session
+    // Live grant listener + server-time expiry check: revocations/expirations take effect mid-session
     const grantRef = doc(db, 'universe_access_grants', buildGrantDocId(def.universeId, actor.uid));
     const cfgRef = doc(db, 'universe_access_configs', def.universeId);
+
+    const scheduleExpiryCheck = () => {
+      if (ctx.expiryTimer) {
+        clearTimeout(ctx.expiryTimer);
+        ctx.expiryTimer = null;
+      }
+      const expMs = ctx.evaluation?.expiresAtMs || toMillisSafe(ctx.latestGrant?.expiresAt);
+      if (typeof expMs === 'number' && Number.isFinite(expMs)) {
+        const delayMs = expMs - getServerNowMs() + 400;
+        if (delayMs <= 0) {
+          reEvaluateLive();
+        } else if (delayMs <= 2147483000) {
+          ctx.expiryTimer = setTimeout(() => {
+            if (activeVisitContext === ctx) reEvaluateLive();
+          }, delayMs);
+        }
+      }
+    };
 
     const reEvaluateLive = () => {
       if (activeVisitContext !== ctx) return;
@@ -1122,51 +1836,89 @@ export async function startUniverseVisitSession(universeKeyOrAlias, evaluation, 
         actor,
         config: ctx.latestConfig,
         grant: ctx.latestGrant,
-        nowMs: Date.now()
+        nowMs: getServerNowMs()
       });
       ctx.evaluation = nextEval;
       notifyActiveUniverseRuleChange();
       if (!nextEval.allowed && ctx.onRevoked) {
+        clearUniverseRulesCache(def.universeId);
         const revCallback = ctx.onRevoked;
         stopActiveUniverseVisitSession({ reason: 'access_revoked', graceful: true }).catch(() => {});
         revCallback({ reason: nextEval.reason, evaluation: nextEval });
+        return;
       }
+      scheduleExpiryCheck();
     };
 
     ctx.unsubGrant = onSnapshot(grantRef, (snap) => {
+      clearUniverseRulesCache(def.universeId);
       ctx.latestGrant = snap.exists() ? snap.data() : null;
       reEvaluateLive();
     }, () => {});
 
     ctx.unsubConfig = onSnapshot(cfgRef, (snap) => {
+      clearUniverseRulesCache(def.universeId);
       ctx.latestConfig = snap.exists() ? snap.data() : null;
       reEvaluateLive();
     }, () => {});
 
+    scheduleExpiryCheck();
+
     ctx.heartbeatTimer = setInterval(() => {
       if (activeVisitContext !== ctx || !hasLiveFirestore()) return;
-      const durSec = Math.max(0, Math.round((Date.now() - ctx.startedAtMs) / 1000));
+      reEvaluateLive();
+      if (activeVisitContext !== ctx) return;
+      const durSec = Math.max(0, Math.round((getServerNowMs() - ctx.startedAtMs) / 1000));
       updateDoc(doc(db, 'universe_visit_logs', visitId), {
         status: VISIT_STATUS.ACTIVE,
         lastHeartbeatAt: serverTimestamp(),
         durationSeconds: durSec
-      }).catch(() => {});
+      }).catch((hbErr) => {
+        if (hbErr?.code === 'permission-denied' && activeVisitContext === ctx && ctx.onRevoked) {
+          clearUniverseRulesCache(def.universeId);
+          const revCallback = ctx.onRevoked;
+          stopActiveUniverseVisitSession({ reason: 'access_revoked', graceful: true }).catch(() => {});
+          revCallback({ reason: 'revoked', error: hbErr });
+        }
+      });
     }, VISIT_HEARTBEAT_INTERVAL_MS);
   } else {
-    memoryAdapter.visits.set(visitId, visitDocPayload);
+    if (!resumedVisitId) {
+      memoryAdapter.visits.set(visitId, visitDocPayload);
+    } else {
+      const existing = memoryAdapter.visits.get(visitId);
+      if (existing) {
+        memoryAdapter.visits.set(visitId, {
+          ...existing,
+          lastHeartbeatAt: getServerNowMs(),
+          durationSeconds: Math.max(0, Math.round((getServerNowMs() - startedAtMs) / 1000))
+        });
+      }
+    }
   }
 
   return ctx;
+  };
+
+  startVisitLockPromise = (startVisitLockPromise || Promise.resolve()).then(runStart, runStart);
+  return startVisitLockPromise;
 }
 
 export async function stopActiveUniverseVisitSession({ reason = 'user_exit', graceful = true } = {}) {
   const ctx = activeVisitContext;
   if (!ctx) return;
   activeVisitContext = null;
+  if (graceful) {
+    clearStoredVisitSession(ctx.visitId);
+  }
 
   if (ctx.heartbeatTimer) {
     clearInterval(ctx.heartbeatTimer);
     ctx.heartbeatTimer = null;
+  }
+  if (ctx.expiryTimer) {
+    clearTimeout(ctx.expiryTimer);
+    ctx.expiryTimer = null;
   }
   if (typeof ctx.unsubGrant === 'function') {
     try { ctx.unsubGrant(); } catch (_) {}
@@ -1178,7 +1930,7 @@ export async function stopActiveUniverseVisitSession({ reason = 'user_exit', gra
   }
   notifyActiveUniverseRuleChange();
 
-  const durSec = Math.max(0, Math.round((Date.now() - (ctx.startedAtMs || Date.now())) / 1000));
+  const durSec = Math.max(0, Math.round((getServerNowMs() - (ctx.startedAtMs || getServerNowMs())) / 1000));
 
   if (!hasLiveFirestore()) {
     const existing = memoryAdapter.visits.get(ctx.visitId);
@@ -1274,7 +2026,7 @@ export function subscribeUniverseVisitHistory(universeKeyOrAlias, callback, onEr
   });
 }
 
-export function classifyVisitSession(visit, nowMs = Date.now()) {
+export function classifyVisitSession(visit, nowMs = getServerNowMs()) {
   if (!visit) return { state: VISIT_STATUS.INACTIVE_TIMEOUT, isLive: false, durationSeconds: 0 };
   const enteredMs = toMillisSafe(visit.enteredAt) || nowMs;
   const lastHbMs = toMillisSafe(visit.lastHeartbeatAt) || enteredMs;
@@ -1361,11 +2113,50 @@ export async function markVisitSessionInactiveByOwner(universeKeyOrAlias, visitI
   });
 }
 
-// Best-effort unload recovery marker so closing the browser doesn't hang or write fake exit times
+export const SPECIAL_BIRTHDAY_EXEMPT_TARGET_IDS = Object.freeze([
+  'syma_birthday_surprise',
+  'author_workshop',
+  'birthday_scenes_preview'
+]);
+
+/**
+ * Checks whether a target feature/page identifier belongs strictly to Syma's Birthday Surprise exception.
+ * Regular PINWHEEL features (stories, behind, gazebo, observatory, mailbox, art_gallery, etc.) return false.
+ */
+export function isSpecialBirthdayExemptTarget(targetId = '') {
+  return SPECIAL_BIRTHDAY_EXEMPT_TARGET_IDS.includes(String(targetId || '').trim());
+}
+
+// Best-effort unload/refresh cleanup: pause timers & listeners while preserving active visitId for F5 refresh resume.
+// True tab closes automatically transition to inactive_timeout via VISIT_STALE_TIMEOUT_MS in classifyVisitSession.
 if (typeof window !== 'undefined') {
   window.addEventListener('pagehide', () => {
-    if (activeVisitContext) {
-      stopActiveUniverseVisitSession({ reason: 'connection_lost_timeout', graceful: false }).catch(() => {});
+    const ctx = activeVisitContext;
+    if (!ctx) return;
+    if (ctx.heartbeatTimer) {
+      clearInterval(ctx.heartbeatTimer);
+      ctx.heartbeatTimer = null;
     }
+    if (ctx.expiryTimer) {
+      clearTimeout(ctx.expiryTimer);
+      ctx.expiryTimer = null;
+    }
+    if (typeof ctx.unsubGrant === 'function') {
+      try { ctx.unsubGrant(); } catch (_) {}
+      ctx.unsubGrant = null;
+    }
+    if (typeof ctx.unsubConfig === 'function') {
+      try { ctx.unsubConfig(); } catch (_) {}
+      ctx.unsubConfig = null;
+    }
+    if (hasLiveFirestore()) {
+      const durSec = Math.max(0, Math.round((getServerNowMs() - (ctx.startedAtMs || getServerNowMs())) / 1000));
+      updateDoc(doc(db, 'universe_visit_logs', ctx.visitId), {
+        status: VISIT_STATUS.ACTIVE,
+        lastHeartbeatAt: serverTimestamp(),
+        durationSeconds: durSec
+      }).catch(() => {});
+    }
+    activeVisitContext = null;
   });
 }

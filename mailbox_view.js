@@ -599,7 +599,7 @@ export function initKotakPosView({
     }, (err) => {
       console.warn('Realtime letters error:', err);
       // Fallback one-time fetch
-      dbFetchLetters(activeAuthUser).then(letters => {
+      dbFetchLetters(activeAuthUser, { throwOnPermissionError: true }).then(letters => {
         if (syncTimeoutId) {
           clearTimeout(syncTimeoutId);
           syncTimeoutId = null;
@@ -636,7 +636,7 @@ export function initKotakPosView({
       btnRefreshInbox.innerHTML = '<span>⏳</span><span>Menyegarkan...</span>';
     }
     try {
-      const letters = await dbFetchLetters(authUser);
+      const letters = await dbFetchLetters(authUser, { throwOnPermissionError: true });
       isLoadingLetters = false;
       lettersLoadError = '';
       allLetters = (letters || []).map(normalizeLetterRecord).filter(Boolean);
@@ -1085,6 +1085,13 @@ export function initKotakPosView({
 
   async function handleDeleteLetter(letter) {
     if (!letter || !letter.id) return;
+    const kpRestriction = typeof window !== 'undefined' && window.__oluRulesRestrictionCheck
+      ? window.__oluRulesRestrictionCheck(activeOriginUniverse, 'mailbox')
+      : null;
+    if (kpRestriction?.blocked || kpRestriction?.viewOnly) {
+      if (onShowToast) onShowToast('👁️ Mode View Only / Terbatas — Tidak dapat menghapus surat di universe ini.');
+      return;
+    }
     activeAuthUser = auth?.currentUser || null;
     if (!activeAuthUser || !activeAuthUser.uid) {
       if (onShowToast) onShowToast('Silakan login terlebih dahulu untuk menghapus surat.');
@@ -1128,6 +1135,22 @@ export function initKotakPosView({
 
   async function handleSendLetter() {
     if (isSendingLetter) return;
+
+    const kpRestriction = typeof window !== 'undefined' && window.__oluRulesRestrictionCheck
+      ? window.__oluRulesRestrictionCheck(activeOriginUniverse, 'mailbox')
+      : null;
+    if (kpRestriction?.blocked) {
+      const msg = '🔒 Akses Kotak Pos dibatasi oleh pemilik universe (My Universe, My Rules).';
+      showComposeError(msg);
+      if (onShowToast) onShowToast(msg);
+      return;
+    }
+    if (kpRestriction?.viewOnly) {
+      const msg = '👁️ Mode View Only — Tidak dapat mengirim surat baru di universe ini.';
+      showComposeError(msg);
+      if (onShowToast) onShowToast(msg);
+      return;
+    }
 
     activeAuthUser = auth?.currentUser || null;
     if (!activeAuthUser || !activeAuthUser.uid) {

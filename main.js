@@ -16,18 +16,83 @@ import {
 } from './firebase.js';
 
 import { onAuthStateChanged } from 'firebase/auth';
-import { setActiveUserCharacter } from './orbit.js';
-import {
-  setActiveUserCharacter as setActiveUserMoments,
-  initMomentsFirebaseSync
-} from './moments.js';
-import { setActiveUserCharacter as setActiveUserStories } from './stories.js';
-import { setActiveUserCharacter as setActiveUserMessages } from './messages.js';
-import { setActiveUserCharacter as setActiveUserGames } from './games.js';
-import { initOurMemoryDriveShortcuts } from './our_memory_drive.js';
-import { stopActiveUniverseVisitSession } from './universe_rules.js';
-import { initUniverseRulesView } from './universe_rules_view.js';
-import { initUniverseRulesGuard } from './universe_rules_guard.js';
+
+const lazyModuleCache = {};
+function loadModuleCached(key, loader) {
+  if (!lazyModuleCache[key]) {
+    lazyModuleCache[key] = loader().catch((err) => {
+      delete lazyModuleCache[key];
+      throw err;
+    });
+  }
+  return lazyModuleCache[key];
+}
+
+function syncSecondaryCharacterModules(charId, user = undefined, includeStories = true) {
+  if (charId || lazyModuleCache.orbit) {
+    loadModuleCached('orbit', () => import('./orbit.js'))
+      .then((m) => m.setActiveUserCharacter?.(charId)).catch(() => { });
+  }
+  if (charId || lazyModuleCache.moments) {
+    loadModuleCached('moments', () => import('./moments.js'))
+      .then((m) => m.setActiveUserCharacter?.(charId)).catch(() => { });
+  }
+  if (includeStories && (charId || lazyModuleCache.stories)) {
+    loadModuleCached('stories', () => import('./stories.js'))
+      .then((m) => (user !== undefined ? m.setActiveUserCharacter?.(charId, user) : m.setActiveUserCharacter?.(charId)))
+      .catch(() => { });
+  }
+  if (charId || lazyModuleCache.messages) {
+    loadModuleCached('messages', () => import('./messages.js'))
+      .then((m) => m.setActiveUserCharacter?.(charId)).catch(() => { });
+  }
+  if (charId || lazyModuleCache.games) {
+    loadModuleCached('games', () => import('./games.js'))
+      .then((m) => m.setActiveUserCharacter?.(charId)).catch(() => { });
+  }
+}
+
+let momentsSyncStarted = false;
+function startMomentsFirebaseSyncDeferred() {
+  if (momentsSyncStarted) return;
+  momentsSyncStarted = true;
+  loadModuleCached('moments', () => import('./moments.js'))
+    .then((m) => m.initMomentsFirebaseSync?.()).catch(() => { });
+}
+
+let deferredGlobalsInitialized = false;
+function initDeferredGlobalModules() {
+  if (deferredGlobalsInitialized) return;
+  deferredGlobalsInitialized = true;
+  loadModuleCached('memoryDrive', () => import('./our_memory_drive.js'))
+    .then((m) => m.initOurMemoryDriveShortcuts?.()).catch(() => { });
+  ensureUniverseRulesInitialized().catch(() => { });
+}
+
+async function ensureUniverseRulesInitialized() {
+  if (window.universeRulesController) return window.universeRulesController;
+  return loadModuleCached('universeRulesInit', async () => {
+    const [{ initUniverseRulesView }, { initUniverseRulesGuard }] = await Promise.all([
+      import('./universe_rules_view.js'),
+      import('./universe_rules_guard.js')
+    ]);
+    if (!window.universeRulesController) {
+      window.universeRulesController = initUniverseRulesView({
+        onShowToast: showToast,
+        onReturnToUniverses: showUniversesView
+      });
+    }
+    initUniverseRulesGuard({ onShowToast: showToast });
+    return window.universeRulesController;
+  });
+}
+
+function stopVisitSessionGracefully() {
+  if (!lazyModuleCache.universeRules && !window.universeRulesController) return;
+  loadModuleCached('universeRules', () => import('./universe_rules.js'))
+    .then((m) => m.stopActiveUniverseVisitSession?.({ reason: 'user_exit', graceful: true }))
+    .catch(() => { });
+}
 
 
 
@@ -39,7 +104,7 @@ const CHARACTERS = {
     role: 'The Moonlit Shadow Witch',
     symbol: '⭐',
     themeClass: 'theme-nyanya',
-    portrait: '/assets/portrait_nyanya_hd_2x.png',
+    portrait: '/assets/portrait_nyanya_hd.png',
     cardImg: '/assets/card_nyanya_hd_2x.png',
     avatar: '/assets/avatar_nyanya_hd.png',
     greeting: 'Selamat datang, Nyanya ⭐',
@@ -53,7 +118,7 @@ const CHARACTERS = {
     role: 'The Everglow Fairy',
     symbol: '☀️',
     themeClass: 'theme-lala',
-    portrait: '/assets/portrait_lala_hd_2x.png',
+    portrait: '/assets/portrait_lala_hd.png',
     cardImg: '/assets/card_lala_hd_2x.png',
     avatar: '/assets/avatar_lala_hd.png',
     greeting: 'Selamat datang, Lala ☀️',
@@ -67,7 +132,7 @@ const CHARACTERS = {
     role: 'The Eclipse Guardian',
     symbol: '🌙',
     themeClass: 'theme-lele',
-    portrait: '/assets/portrait_lele_hd_2x.png',
+    portrait: '/assets/portrait_lele_hd.png',
     cardImg: '/assets/card_lele_hd_2x.png',
     avatar: '/assets/avatar_lele_hd.png',
     greeting: 'Selamat datang, Lele 🌙',
@@ -149,9 +214,58 @@ const CHARACTERS = {
 
 // Application State
 let activeCharacterKey = null;
+let pendingSelectCharacterKey = null;
 let currentAuthenticatedUser = null;
 let isSubmitting = false;
 let isPreviewingUniverses = false;
+let activeScreenTimer = null;
+let transitionSeq = 0;
+let isSwitchingLoginCharacter = false;
+let hasResolvedInitialAuth = false;
+let suppressNextSignedOutLockdown = false;
+const syncedProfileUids = new Set();
+const migratedStateUids = new Set();
+
+const UNIVERSE_OR_FEATURE_VIEW_IDS = [
+  'view-private-universe',
+  'view-kidult-world', 'view-toyou-world', 'view-shadow-world',
+  'view-pinwheel-world', 'view-pinwheel-haven',
+  'view-yawn-world', 'view-yawn-gazebo', 'view-yawn-cinema', 'view-azure-palace',
+  'view-ash-world', 'view-dragon-den', 'view-ash-engineering-lab',
+  'view-usagain-world', 'view-silent-lotus',
+  'view-hot-world', 'view-hot-gazebo', 'view-moonpetal-manor',
+  'view-everdream-house', 'view-enchanted-greenhouse', 'view-kidult-gazebo',
+  'view-toyou-gazebo', 'view-bloom-cottage', 'view-fairy-atelier',
+  'view-eclipse', 'view-shadow-gazebo', 'view-shadow-garden',
+  'view-moonlight-pond', 'view-shadow-art-gallery', 'view-gecko-sanctuary',
+  'view-orbit', 'view-moments', 'view-photobooth',
+  'view-our-stories', 'view-story-workspace', 'view-story-reading',
+  'view-messages', 'view-games', 'view-star-messages', 'view-kotak-pos'
+];
+
+function isAnyActiveProtectedOrLoginView() {
+  if (viewLogin?.classList.contains('active')) return true;
+  return UNIVERSE_OR_FEATURE_VIEW_IDS.some((id) => document.getElementById(id)?.classList.contains('active'));
+}
+
+async function waitForInitialAuthReady(timeoutMs = 900) {
+  if (hasResolvedInitialAuth || !auth || typeof auth.authStateReady !== 'function') {
+    return;
+  }
+  let timer = null;
+  try {
+    await Promise.race([
+      auth.authStateReady(),
+      new Promise((resolve) => {
+        timer = setTimeout(resolve, timeoutMs);
+      })
+    ]);
+  } catch (_) {
+    // Ignore transient persistence check timeout
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
 
 // DOM Elements: Views
 const viewSelection = document.getElementById('view-selection');
@@ -196,26 +310,47 @@ const auditEmail = document.getElementById('audit-email');
 const auditUid = document.getElementById('audit-uid');
 const auditUniverse = document.getElementById('audit-universe');
 
-// Initial UI Loader Controls
+// Compact Non-Blocking Loading Indicator Controls
 function hideInitialLoader() {
   const loader = document.getElementById('cosmic-app-loader');
   if (loader) {
     loader.classList.add('loaded');
+    loader.setAttribute('aria-hidden', 'true');
   }
 }
 
-function setLoaderStatus(text = '') {
+function setLoaderStatus(text = '', visible = true) {
+  const loader = document.getElementById('cosmic-app-loader');
   const txtEl = document.getElementById('loader-status-text');
   if (txtEl && text) txtEl.textContent = text;
+  if (loader) {
+    if (visible) {
+      loader.classList.remove('loaded');
+      loader.setAttribute('aria-hidden', 'false');
+    } else {
+      loader.classList.add('loaded');
+      loader.setAttribute('aria-hidden', 'true');
+    }
+  }
 }
 
-// Controller loader singletons
+// Controller loader singletons (clear failed promise on reject so transient failures can recover)
 const controllerPromises = {};
+function loadControllerSingleton(key, loader) {
+  if (!controllerPromises[key]) {
+    controllerPromises[key] = Promise.resolve()
+      .then(loader)
+      .catch((err) => {
+        delete controllerPromises[key];
+        throw err;
+      });
+  }
+  return controllerPromises[key];
+}
 
 export async function ensureUniversesController() {
   if (window.universesController) return window.universesController;
-  if (!controllerPromises.universes) {
-    controllerPromises.universes = import('./universes_view.js').then(({ initUniversesView }) => {
+  return loadControllerSingleton('universes', () => import('./universes_view.js').then(({ initUniversesView }) => {
       window.universesController = initUniversesView({
         onShowToast: showToast,
         onTriggerSparkle: (x, y) => {
@@ -293,12 +428,12 @@ export async function ensureUniversesController() {
           if (viewKp) {
             const normTheme = originUniverse === 'to_you' || originUniverse === 'toyou' ? 'theme-toyou'
               : originUniverse === 'shadow' ? 'theme-shadow'
-              : originUniverse === 'pinwheel' || originUniverse === 'abil' || originUniverse === 'syma' ? 'theme-pinwheel'
-              : originUniverse === 'yawn' || originUniverse === 'akhira' ? 'theme-yawn'
-              : originUniverse === 'us_again' || originUniverse === 'usagain' || originUniverse === 'ela' ? 'theme-usagain'
-              : originUniverse === 'ash' || originUniverse === 'ruben' ? 'theme-ash'
-              : originUniverse === 'hot' || originUniverse === 'royan' ? 'theme-hot'
-              : 'theme-kidult';
+                : originUniverse === 'pinwheel' || originUniverse === 'abil' || originUniverse === 'syma' ? 'theme-pinwheel'
+                  : originUniverse === 'yawn' || originUniverse === 'akhira' ? 'theme-yawn'
+                    : originUniverse === 'us_again' || originUniverse === 'usagain' || originUniverse === 'ela' ? 'theme-usagain'
+                      : originUniverse === 'ash' || originUniverse === 'ruben' ? 'theme-ash'
+                        : originUniverse === 'hot' || originUniverse === 'royan' ? 'theme-hot'
+                          : 'theme-kidult';
             viewKp.classList.remove(
               'theme-kidult', 'theme-toyou', 'theme-to_you', 'theme-shadow',
               'theme-pinwheel', 'theme-yawn', 'theme-usagain', 'theme-ash', 'theme-hot', 'theme-royan'
@@ -391,9 +526,7 @@ export async function ensureUniversesController() {
         onLogout: handleLogout
       });
       return window.universesController;
-    });
-  }
-  return controllerPromises.universes;
+    }));
 }
 
 export async function ensureOrbitController() {
@@ -735,18 +868,29 @@ export async function ensureShadowCrystalTowerController() {
 
 // Initialize Application
 function initApp() {
-  initStarsCanvas();
-  setupEventListeners();
-  initOurMemoryDriveShortcuts();
-  window.universeRulesController = initUniverseRulesView({
-    onShowToast: showToast,
-    onReturnToUniverses: showUniversesView
-  });
-  initUniverseRulesGuard({ onShowToast: showToast });
-  initAuthObserver();
+  try {
+    if (typeof window !== 'undefined') {
+      window.ensureUniverseRulesInitialized = ensureUniverseRulesInitialized;
+    }
+    setupEventListeners();
+    initAuthObserver();
+  } catch (initErr) {
+    console.error('Gagal menginisialisasi aplikasi:', initErr);
+    showToast('Kendala ringan saat memuat antarmuka ✧');
+  }
 
-  // Instantly release initial selection UI to user
+  // Non-blocking UI ready immediately
   hideInitialLoader();
+
+  if (typeof window.requestAnimationFrame === 'function') {
+    window.requestAnimationFrame(() => {
+      initStarsCanvas();
+      setTimeout(initDeferredGlobalModules, 800);
+    });
+  } else {
+    initStarsCanvas();
+    setTimeout(initDeferredGlobalModules, 800);
+  }
 
   // Setup entrance button on Selection page (strictly protected by authentication guard)
   const btnGotoUniverses = document.getElementById('btn-goto-universes-preview');
@@ -758,7 +902,7 @@ function initApp() {
         if (selStage) selStage.scrollIntoView({ behavior: 'smooth' });
         return;
       }
-      await ensureUniversesController();
+      await Promise.all([ensureUniverseRulesInitialized(), ensureUniversesController()]);
       showUniversesView();
     });
   }
@@ -781,30 +925,11 @@ function initApp() {
     });
   }
 
-  // Initialize background Firebase real-time sync for Moments (8 characters)
-  initMomentsFirebaseSync();
-
-  // Pre-warm secondary modules during idle frames without freezing the UI
-  const prewarmIdle = () => {
-    ensureUniversesController().catch(() => { });
-    setTimeout(() => {
-      ensureMomentsController().catch(() => { });
-      ensureOrbitController().catch(() => { });
-      ensureStoriesController().catch(() => { });
-      ensureMessagesController().catch(() => { });
-      ensureGamesController().catch(() => { });
-      ensurePhotoboothController().catch(() => { });
-      ensureStarMessagesController().catch(() => { });
-      ensureKotakPosController().catch(() => { });
-      ensureShadowGazeboController().catch(() => { });
-      ensureShadowGardenController().catch(() => { });
-    }, 1200);
-  };
-
-  if (typeof window.requestIdleCallback === 'function') {
-    window.requestIdleCallback(prewarmIdle, { timeout: 2000 });
-  } else {
-    setTimeout(prewarmIdle, 600);
+  if (typeof window !== 'undefined') {
+    window.addEventListener('hashchange', () => {
+      void verifyAndHandleSpecialBirthdayRoute();
+    });
+    window.__oluAppInitialized = true;
   }
 }
 
@@ -823,18 +948,19 @@ function initAuthObserver() {
   }
 
   onAuthStateChanged(auth, async (user) => {
+    hasResolvedInitialAuth = true;
     currentAuthenticatedUser = user;
 
+    // Never interfere while handleLoginSubmit is orchestrating authentication & entry
+    if (isSubmitting) {
+      return;
+    }
+
     if (user) {
-      try {
-        if (!user.emailVerified && typeof user.reload === 'function') {
-          await user.reload();
-        }
-        if (typeof user.getIdToken === 'function') {
-          await user.getIdToken(true);
-        }
-      } catch (refreshErr) {
-        console.warn('Notice refreshing session ID token:', refreshErr);
+      if (typeof user.getIdToken === 'function') {
+        user.getIdToken(false).catch((refreshErr) => {
+          console.warn('Notice refreshing session ID token:', refreshErr);
+        });
       }
 
       console.log('Firebase Auth session aktif:', user.email, user.uid, 'emailVerified:', user.emailVerified);
@@ -843,48 +969,22 @@ function initAuthObserver() {
       const verifiedChar = identifyUserCharacter(user);
       if (!verifiedChar) {
         console.warn('User UID tidak terdaftar sebagai karakter resmi:', user.uid);
+        sessionStorage.removeItem('activeUniverseSession');
         await logoutFirebase();
         lockdownPrivateUniverse();
         hideInitialLoader();
         return;
       }
 
-      // If user is currently on the login view and chose a DIFFERENT character:
-      if (viewLogin.classList.contains('active') && activeCharacterKey && activeCharacterKey !== verifiedChar) {
-        console.warn(`Sesi aktif (${verifiedChar}) tidak cocok dengan karakter yang dipilih (${activeCharacterKey}). Mengakhiri sesi yang tidak sesuai.`);
-        await logoutFirebase();
-        currentAuthenticatedUser = null;
+      // If user is currently switching character on login screen, skip session lockdown race
+      if (isSwitchingLoginCharacter) {
         hideInitialLoader();
         return;
       }
 
-      // Check authorization
+      // Check strict authorization before proceeding
       const check = verifyCharacterAuthorization(user, verifiedChar);
-      if (check.authorized) {
-        activeCharacterKey = verifiedChar;
-        dbSyncUserProfile(user, verifiedChar).catch((e) => console.warn('User profile sync notice:', e));
-        dbMigrateUniverseState(user).catch((e) => console.warn('Universe state migration notice:', e));
-        if (window.universesController?.syncUniverseStateActiveCharacter) {
-          window.universesController.syncUniverseStateActiveCharacter(verifiedChar, user);
-        }
-        if (window.kotakPosController?.syncKotakPosActiveCharacter) {
-          window.kotakPosController.syncKotakPosActiveCharacter(verifiedChar, user);
-        }
-        if (window.messagesController?.syncMessagesActiveCharacter) {
-          window.messagesController.syncMessagesActiveCharacter(verifiedChar);
-        }
-
-        // Keep character selection active on initial load so the user always chooses their character first
-        // Never auto-open Lele's or any character's universe without explicit user choice
-        if (!viewLogin?.classList.contains('active') && !viewPrivateUniverse?.classList.contains('active')) {
-          if (viewSelection) {
-            viewSelection.classList.add('active');
-            viewSelection.setAttribute('aria-hidden', 'false');
-          }
-        }
-        hideInitialLoader();
-        return;
-      } else {
+      if (!check.authorized) {
         sessionStorage.removeItem('activeUniverseSession');
         await logoutFirebase();
         currentAuthenticatedUser = null;
@@ -896,28 +996,123 @@ function initAuthObserver() {
         hideInitialLoader();
         return;
       }
-    } else if (!isPreviewingUniverses) {
+
+      // If user is on the login view:
+      if (viewLogin?.classList.contains('active') && activeCharacterKey) {
+        if (activeCharacterKey !== verifiedChar) {
+          console.warn(`Sesi aktif (${verifiedChar}) tidak cocok dengan karakter yang dipilih (${activeCharacterKey}). Mengakhiri sesi lama...`);
+          suppressNextSignedOutLockdown = true;
+          isSwitchingLoginCharacter = true;
+          try {
+            await logoutFirebase();
+          } finally {
+            isSwitchingLoginCharacter = false;
+          }
+          currentAuthenticatedUser = null;
+          hideInitialLoader();
+          return;
+        }
+        // Restored session matches selected login character -> enter universe automatically
+        sessionStorage.setItem('activeUniverseSession', verifiedChar);
+        await renderPrivateUniverse(user, check.characterConfig, true);
+        hideInitialLoader();
+        return;
+      }
+
+      activeCharacterKey = verifiedChar;
+      if (!syncedProfileUids.has(user.uid)) {
+        syncedProfileUids.add(user.uid);
+        dbSyncUserProfile(user, verifiedChar).catch((e) => console.warn('User profile sync notice:', e));
+      }
+      if (!migratedStateUids.has(user.uid)) {
+        migratedStateUids.add(user.uid);
+        dbMigrateUniverseState(user).catch((e) => console.warn('Universe state migration notice:', e));
+      }
+      if (window.universesController?.syncUniverseStateActiveCharacter) {
+        window.universesController.syncUniverseStateActiveCharacter(verifiedChar, user);
+      }
+      if (window.kotakPosController?.syncKotakPosActiveCharacter) {
+        window.kotakPosController.syncKotakPosActiveCharacter(verifiedChar, user);
+      }
+      if (window.messagesController?.syncMessagesActiveCharacter) {
+        window.messagesController.syncMessagesActiveCharacter(verifiedChar);
+      }
+
+      // Restore session after browser reload ONLY when tab already had an active universe session
+      const savedTabSession = sessionStorage.getItem('activeUniverseSession');
+      if (!isAnyActiveProtectedOrLoginView()) {
+        if (savedTabSession === verifiedChar) {
+          await renderPrivateUniverse(user, check.characterConfig, true);
+        } else if (savedTabSession === 'hub') {
+          await renderPrivateUniverse(user, check.characterConfig, false);
+        } else if (savedTabSession && savedTabSession.startsWith('visit:')) {
+          const targetVisitUniv = savedTabSession.slice(6);
+          const hubOk = await renderPrivateUniverse(user, check.characterConfig, false);
+          if (hubOk && window.universesController?.openUniverseById) {
+            await window.universesController.openUniverseById(targetVisitUniv, user);
+          }
+        } else if (viewSelection) {
+          viewSelection.classList.add('active');
+          viewSelection.setAttribute('aria-hidden', 'false');
+        }
+      }
+      hideInitialLoader();
+      void verifyAndHandleSpecialBirthdayRoute(user);
+      return;
+    }
+
+    // Signed-out state (!user)
+    if (suppressNextSignedOutLockdown) {
+      suppressNextSignedOutLockdown = false;
+      hideInitialLoader();
+      void verifyAndHandleSpecialBirthdayRoute(user);
+      return;
+    }
+
+    sessionStorage.removeItem('activeUniverseSession');
+    if (lazyModuleCache.universeRules) {
+      lazyModuleCache.universeRules.then((m) => m.clearUniverseRulesCache?.()).catch(() => { });
+    }
+
+    if (!isPreviewingUniverses && !isSwitchingLoginCharacter) {
       if (window.kotakPosController?.syncKotakPosActiveCharacter) {
         window.kotakPosController.syncKotakPosActiveCharacter(null, null);
       }
-      // If signed out, ensure private universe view is locked down
-      lockdownPrivateUniverse();
+      if ((viewLogin?.classList.contains('active') || pendingSelectCharacterKey) && activeCharacterKey) {
+        // Stay on active character login screen if session expired before entering
+      } else {
+        activeCharacterKey = null;
+        lockdownPrivateUniverse();
+      }
     }
     hideInitialLoader();
+    void verifyAndHandleSpecialBirthdayRoute(null);
   });
 }
 
 // Setup UI Interaction Events
 function setupEventListeners() {
-  // Character Card Selection
-  cardButtons.forEach((card) => {
-    card.addEventListener('click', async () => {
+  // Character Card Selection (delegation + direct support so cards always respond)
+  const cardsGrid = document.querySelector('.character-cards-grid');
+  if (cardsGrid) {
+    cardsGrid.addEventListener('click', async (e) => {
+      const card = e.target?.closest?.('.character-card[data-character]');
+      if (!card) return;
       const charKey = card.getAttribute('data-character');
       if (CHARACTERS[charKey]) {
         await selectCharacter(charKey);
       }
     });
-  });
+  } else {
+    cardButtons.forEach((card) => {
+      card.addEventListener('click', async () => {
+        const charKey = card.getAttribute('data-character');
+        if (CHARACTERS[charKey]) {
+          await selectCharacter(charKey);
+        }
+      });
+    });
+  }
 
   // Back Navigation
   if (btnBack) {
@@ -1009,39 +1204,88 @@ function clearFeedback() {
   }
 }
 
-// Select Character & Transition to Login View
+// Select Character & Transition to Login View (or enter universe if already verified for that character)
 async function selectCharacter(charKey) {
   const char = CHARACTERS[charKey];
   if (!char) return;
 
+  if (activeScreenTimer) {
+    clearTimeout(activeScreenTimer);
+    activeScreenTimer = null;
+  }
+  const mySeq = ++transitionSeq;
+  isPreviewingUniverses = false;
+  pendingSelectCharacterKey = charKey;
   activeCharacterKey = charKey;
 
-  // 1. Strict Session Verification: Check if there is an active Firebase Auth user
+  if (!hasResolvedInitialAuth && auth && typeof auth.authStateReady === 'function') {
+    setLoaderStatus('Memeriksa sesi...', true);
+    try {
+      await waitForInitialAuthReady(450);
+    } finally {
+      hideInitialLoader();
+    }
+    if (mySeq !== transitionSeq) {
+      if (pendingSelectCharacterKey === charKey) pendingSelectCharacterKey = null;
+      return;
+    }
+    activeCharacterKey = charKey;
+  }
+
+  // 1. Strict Session Verification: Check current Firebase Auth user immediately (never block card click on slow network)
   const existingUser = auth?.currentUser || currentAuthenticatedUser;
   if (existingUser) {
     const existingChar = identifyUserCharacter(existingUser);
-    if (existingChar && existingChar !== charKey) {
+    if (existingChar === charKey) {
+      const existingAuthCheck = verifyCharacterAuthorization(existingUser, charKey);
+      if (existingAuthCheck.authorized) {
+        try {
+          sessionStorage.setItem('activeUniverseSession', charKey);
+          const entered = await renderPrivateUniverse(existingUser, existingAuthCheck.characterConfig, true);
+          if (entered) {
+            if (pendingSelectCharacterKey === charKey) pendingSelectCharacterKey = null;
+            return;
+          }
+        } catch (enterErr) {
+          console.warn('Notice resuming active session for selected character, falling back to login view:', enterErr);
+        }
+      }
+    } else if (existingChar && existingChar !== charKey) {
       console.warn(`Sesi aktif (${existingChar || existingUser.uid}) bukan ${charKey}. Mengakhiri sesi lama sebelum login ${charKey}...`);
       sessionStorage.removeItem('activeUniverseSession');
+      suppressNextSignedOutLockdown = true;
+      isSwitchingLoginCharacter = true;
       try {
         await logoutFirebase();
       } catch (err) {
         console.warn('Notice logging out mismatched session:', err);
+      } finally {
+        isSwitchingLoginCharacter = false;
       }
       currentAuthenticatedUser = null;
     }
   }
 
+  if (mySeq !== transitionSeq) {
+    if (pendingSelectCharacterKey === charKey) pendingSelectCharacterKey = null;
+    return;
+  }
+  activeCharacterKey = charKey;
+  if (pendingSelectCharacterKey === charKey) pendingSelectCharacterKey = null;
+
   // 2. Prepare Login View for the chosen character
   // Do NOT pre-bind stories active identity before Firebase authentication succeeds
-  setActiveUserCharacter(charKey);
-  setActiveUserMoments(charKey);
-  setActiveUserStories(null);
-  setActiveUserMessages(charKey);
-  setActiveUserGames(charKey);
+  syncSecondaryCharacterModules(charKey, null, false);
 
-  // Pre-warm universes controller quietly in background
-  ensureUniversesController().catch(() => { });
+  // Pre-warm universes controller quietly when user enters login screen
+  ensureUniversesController().catch((preWarmErr) => {
+    console.warn('[AuthFlow Pre-warm] Gagal memuat modul universe:', preWarmErr);
+  });
+  logAuthStage(1, 'Halaman login terbuka', {
+    charKey,
+    expectedEmail: CHARACTER_AUTH_RULES[charKey]?.expectedEmail || null,
+    universe: char.universe
+  });
 
   if (window.storiesController?.syncActiveUser) {
     window.storiesController.syncActiveUser(null, null);
@@ -1063,13 +1307,15 @@ async function selectCharacter(charKey) {
   document.body.classList.remove('theme-nyanya', 'theme-lala', 'theme-lele', 'theme-abil', 'theme-akhira', 'theme-ela', 'theme-ruben', 'theme-royan');
   document.body.classList.add(char.themeClass);
 
-  // Populate Login Card with Character Data
-  loginCharImg.src = char.portrait;
-  loginCharImg.alt = `${char.name} - ${char.role}`;
-  loginCharIcon.textContent = char.symbol;
-  loginCharName.textContent = char.name;
-  loginCharRole.textContent = char.role;
-  loginGreetingName.textContent = char.name;
+  // Populate Login Card with Character Data (null-safe)
+  if (loginCharImg) {
+    loginCharImg.src = char.portrait;
+    loginCharImg.alt = `${char.name} - ${char.role}`;
+  }
+  if (loginCharIcon) loginCharIcon.textContent = char.symbol;
+  if (loginCharName) loginCharName.textContent = char.name;
+  if (loginCharRole) loginCharRole.textContent = char.role;
+  if (loginGreetingName) loginGreetingName.textContent = char.name;
 
   const loginGreetingSparkle = document.getElementById('login-greeting-sparkle') || document.querySelector('.login-greeting-block .sparkle');
   if (loginGreetingSparkle) {
@@ -1096,26 +1342,37 @@ async function selectCharacter(charKey) {
   clearFeedback();
   setSubmitLoading(false);
 
-  // Transition Views
-  viewSelection.classList.remove('active');
-  viewSelection.setAttribute('aria-hidden', 'true');
+  try {
+    window.universeRulesController?.closeAccessGateModal?.();
+  } catch (_) { }
+  document.querySelectorAll('.ur-dialog-backdrop.open').forEach((el) => {
+    el.classList.remove('open');
+    el.setAttribute('aria-hidden', 'true');
+  });
+
+  // Instant atomic view switch (no blank intermediate timer gap)
+  if (viewSelection) {
+    viewSelection.classList.remove('active');
+    viewSelection.setAttribute('aria-hidden', 'true');
+  }
   if (viewPrivateUniverse) {
     viewPrivateUniverse.classList.remove('active');
     viewPrivateUniverse.setAttribute('aria-hidden', 'true');
   }
-
-  setTimeout(() => {
+  if (viewLogin) {
     viewLogin.classList.add('active');
     viewLogin.setAttribute('aria-hidden', 'false');
-    // Focus appropriate input for smooth UX
-    setTimeout(() => {
-      if (emailInput && !emailInput.value) {
-        emailInput.focus();
-      } else if (passwordInput) {
-        passwordInput.focus();
-      }
-    }, 280);
-  }, 180);
+  }
+
+  activeScreenTimer = setTimeout(() => {
+    activeScreenTimer = null;
+    if (mySeq !== transitionSeq || !viewLogin?.classList.contains('active')) return;
+    if (emailInput && !emailInput.value) {
+      emailInput.focus();
+    } else if (passwordInput) {
+      passwordInput.focus();
+    }
+  }, 120);
 
   // Sound feedback effect
   playMagicalTone(charKey);
@@ -1125,12 +1382,28 @@ async function selectCharacter(charKey) {
 function returnToSelection() {
   if (isSubmitting) return;
 
-  try { window.universesController?.pauseShadowMusic?.({ silent: true }); } catch (_) {}
+  if (activeScreenTimer) {
+    clearTimeout(activeScreenTimer);
+    activeScreenTimer = null;
+  }
+  transitionSeq++;
+  isPreviewingUniverses = false;
+
+  try {
+    window.universesController?.pauseShadowMusic?.({ silent: true });
+    window.universesController?.pauseKidultMusic?.({ silent: true });
+    window.universesController?.pauseToYouMusic?.({ silent: true });
+    window.universesController?.pauseYawnMusic?.({ silent: true });
+    window.universesController?.pausePinwheelMusic?.({ silent: true });
+  } catch (_) { }
   activeCharacterKey = null;
+  pendingSelectCharacterKey = null;
   sessionStorage.removeItem('activeUniverseSession');
 
-  viewLogin.classList.remove('active');
-  viewLogin.setAttribute('aria-hidden', 'true');
+  if (viewLogin) {
+    viewLogin.classList.remove('active');
+    viewLogin.setAttribute('aria-hidden', 'true');
+  }
 
   if (viewPrivateUniverse) {
     viewPrivateUniverse.classList.remove('active');
@@ -1165,12 +1438,20 @@ function returnToSelection() {
   });
   safeStopLocalCamera(false);
 
-  setTimeout(() => {
-    // Reset body theme to neutral cosmic
-    document.body.classList.remove('theme-nyanya', 'theme-lala', 'theme-lele');
+  try {
+    window.universeRulesController?.closeAccessGateModal?.();
+  } catch (_) { }
+  document.querySelectorAll('.ur-dialog-backdrop.open').forEach((el) => {
+    el.classList.remove('open');
+    el.setAttribute('aria-hidden', 'true');
+  });
+
+  // Instant atomic view switch (no blank intermediate timer gap)
+  document.body.classList.remove('theme-nyanya', 'theme-lala', 'theme-lele', 'theme-abil', 'theme-akhira', 'theme-ela', 'theme-ruben', 'theme-royan');
+  if (viewSelection) {
     viewSelection.classList.add('active');
     viewSelection.setAttribute('aria-hidden', 'false');
-  }, 180);
+  }
 }
 
 // Toggle Password Visibility
@@ -1216,6 +1497,29 @@ function setSubmitLoading(isLoading) {
   }
 }
 
+const SENSITIVE_LOG_KEYS = new Set(['password', 'pwd', 'token', 'idtoken', 'refreshtoken', 'accesstoken', 'credential', 'secret']);
+function sanitizeLogMeta(meta = {}) {
+  const safe = {};
+  if (!meta || typeof meta !== 'object') return safe;
+  for (const [k, v] of Object.entries(meta)) {
+    if (SENSITIVE_LOG_KEYS.has(String(k).toLowerCase())) continue;
+    safe[k] = v;
+  }
+  return safe;
+}
+
+function logAuthStage(stage, summary, meta = {}, isError = false) {
+  const safe = sanitizeLogMeta(meta);
+  const label = `[AuthFlow ${stage}/10] ${summary}`;
+  if (isError) {
+    console.error(label, safe);
+  } else {
+    console.info(label, safe);
+  }
+}
+
+let lastUniverseOpenError = null;
+
 // Handle Real Firebase Login Submit
 async function handleLoginSubmit(e) {
   e.preventDefault();
@@ -1236,8 +1540,13 @@ async function handleLoginSubmit(e) {
     return;
   }
 
+  const char = CHARACTERS[activeCharacterKey];
+  const charName = char ? char.name : 'Sahabat';
+  logAuthStage(2, 'Form login dikirim', { charKey: activeCharacterKey, email });
+
   // 1. Check if Firebase configuration is active
   if (!isFirebaseConfigured()) {
+    logAuthStage(3, 'Konfigurasi Firebase tidak lengkap pada .env', { charKey: activeCharacterKey }, true);
     showErrorFeedback(
       'Konfigurasi Firebase belum terpasang di file .env. Silakan tambahkan VITE_FIREBASE_API_KEY & VITE_FIREBASE_PROJECT_ID terlebih dahulu.'
     );
@@ -1245,30 +1554,59 @@ async function handleLoginSubmit(e) {
     return;
   }
 
-  const char = CHARACTERS[activeCharacterKey];
-  const charName = char ? char.name : 'Sahabat';
-
   setSubmitLoading(true);
   clearFeedback();
+  lastUniverseOpenError = null;
 
   try {
     // 2. Perform authentic Firebase login and strict character validation
+    logAuthStage(3, 'Mengirim permintaan ke Firebase Auth', {
+      charKey: activeCharacterKey,
+      projectId: auth?.app?.options?.projectId || null
+    });
     const result = await loginWithFirebase(activeCharacterKey, email, password);
 
     currentAuthenticatedUser = result.user;
+    logAuthStage(4, 'Autentikasi Firebase berhasil', {
+      charKey: activeCharacterKey,
+      email: result.user?.email || email
+    });
 
     // Strict UID verification: character must strictly match the verified Firebase UID
     const verifiedChar = identifyUserCharacter(result.user);
+    logAuthStage(5, 'UID berhasil diperoleh & dipetakan', {
+      uid: result.user?.uid || null,
+      verifiedChar
+    });
     const expectedUid = CHARACTER_AUTH_RULES[activeCharacterKey]?.expectedUid;
     if (!verifiedChar || verifiedChar !== activeCharacterKey || (expectedUid && result.user.uid !== expectedUid)) {
       await logoutFirebase();
       currentAuthenticatedUser = null;
       sessionStorage.removeItem('activeUniverseSession');
-      throw new Error(`Kredensial yang dimasukkan bukan milik ${charName}.`);
+      const mismatchErr = new Error(`Kredensial yang dimasukkan bukan milik ${charName}.`);
+      mismatchErr.code = 'auth/character-uid-mismatch';
+      throw mismatchErr;
     }
 
     activeCharacterKey = verifiedChar;
     sessionStorage.setItem('activeUniverseSession', verifiedChar);
+
+    logAuthStage(6, 'Memuat dan menyinkronkan profil pengguna', {
+      uid: result.user.uid,
+      charKey: verifiedChar
+    });
+    if (!syncedProfileUids.has(result.user.uid)) {
+      syncedProfileUids.add(result.user.uid);
+      dbSyncUserProfile(result.user, verifiedChar).catch((profileErr) => {
+        console.warn('[AuthFlow 6/10] Notice sinkronisasi profil Firestore:', profileErr?.code || '', profileErr?.message || profileErr);
+      });
+    }
+    if (!migratedStateUids.has(result.user.uid)) {
+      migratedStateUids.add(result.user.uid);
+      dbMigrateUniverseState(result.user).catch((migErr) => {
+        console.warn('[AuthFlow 6/10] Notice migrasi state universe:', migErr?.code || '', migErr?.message || migErr);
+      });
+    }
 
     // Success feedback
     inputFeedback.textContent = '✦ Kredensial terverifikasi! Membuka gerbang universe... ✦';
@@ -1277,15 +1615,22 @@ async function handleLoginSubmit(e) {
     showToast(`Selamat datang di Universe ${charName}! ✨`);
     triggerSparkleBurst(window.innerWidth / 2, window.innerHeight / 2);
 
-    // Transition to protected private universe page
-    setTimeout(() => {
-      renderPrivateUniverse(result.user, result.characterConfig);
-      setSubmitLoading(false);
-    }, 600);
+    // Immediately enter verified universe (keep #view-login visible if opening fails)
+    const entered = await renderPrivateUniverse(result.user, result.characterConfig, true);
+    if (!entered) {
+      const detailMsg = lastUniverseOpenError?.message
+        || `Gagal membuka Universe ${charName}. Silakan coba lagi.`;
+      const failErr = new Error(detailMsg);
+      if (lastUniverseOpenError?.code) failErr.code = lastUniverseOpenError.code;
+      throw failErr;
+    }
 
   } catch (error) {
-    setSubmitLoading(false);
-    console.error('Login error:', error);
+    logAuthStage(4, 'Autentikasi atau pembukaan universe gagal', {
+      charKey: activeCharacterKey,
+      code: error?.code || lastUniverseOpenError?.code || 'unknown',
+      message: error?.message || String(error)
+    }, true);
     if (error.code) {
       console.warn(`[Firebase Auth Error Details] code: ${error.code}, message: ${error.message}`, error.customData || '');
     }
@@ -1293,49 +1638,59 @@ async function handleLoginSubmit(e) {
     const friendlyMsg = mapFirebaseError(error);
     showErrorFeedback(friendlyMsg);
     showToast('Akses masuk belum berhasil ✧');
+  } finally {
+    setSubmitLoading(false);
   }
 }
 
-// Translate and Map Firebase Authentication Errors to Friendly Indonesian
+// Translate and Map Firebase Authentication Errors to Friendly Indonesian (preserving error.code)
+function formatWithCode(message, code) {
+  return code ? `${message} (${code})` : message;
+}
+
 function mapFirebaseError(error) {
   if (!error) return 'Terjadi kesalahan saat masuk. Silakan coba lagi.';
 
-  // If error is already our custom validation message (e.g. character mismatch or missing env)
+  const code = error.code || '';
+
+  // Preserve custom validation messages while keeping any attached error.code visible
   if (error.message && (
     error.message.startsWith('Akses ditolak:') ||
     error.message.startsWith('Konfigurasi') ||
     error.message.startsWith('Kredensial') ||
     error.message.startsWith('Silakan') ||
     error.message.startsWith('Pilihan') ||
-    error.message.startsWith('Tidak ada')
+    error.message.startsWith('Tidak ada') ||
+    error.message.startsWith('Gagal memuat') ||
+    error.message.startsWith('Gagal membuka')
   )) {
-    return error.message;
+    return formatWithCode(error.message, code);
   }
-
-  const code = error.code || '';
 
   switch (code) {
     case 'auth/invalid-credential':
     case 'auth/wrong-password':
     case 'auth/user-not-found':
-      return 'Email atau password tidak sesuai. Pastikan akun dan sandi sudah benar ✧';
+      return formatWithCode('Email atau password tidak sesuai. Pastikan akun dan sandi sudah benar ✧', code);
     case 'auth/invalid-email':
-      return 'Format email tidak valid. Silakan periksa kembali format alamat email Anda.';
+      return formatWithCode('Format email tidak valid. Silakan periksa kembali format alamat email Anda.', code);
     case 'auth/user-disabled':
-      return 'Akun ini telah dinonaktifkan oleh administrator.';
+      return formatWithCode('Akun ini telah dinonaktifkan oleh administrator.', code);
     case 'auth/too-many-requests':
-      return 'Terlalu banyak percobaan masuk yang gagal. Akses ditangguhkan sementara demi keamanan.';
+      return formatWithCode('Terlalu banyak percobaan masuk yang gagal. Akses ditangguhkan sementara demi keamanan.', code);
     case 'auth/network-request-failed':
-      return 'Gagal terhubung ke server Firebase. Pastikan perangkat Anda terhubung ke internet.';
+      return formatWithCode('Gagal terhubung ke server Firebase. Pastikan perangkat Anda terhubung ke internet.', code);
     case 'auth/unauthorized-domain':
-      return 'Domain atau alamat host saat ini belum terdaftar di Firebase Authorized Domains.';
+      return formatWithCode('Domain atau alamat host saat ini belum terdaftar di Firebase Authorized Domains.', code);
     case 'auth/api-key-not-valid':
     case 'auth/invalid-api-key':
-      return 'Kunci API Firebase tidak valid atau dibatasi. Silakan periksa pengaturan Google Cloud Console.';
+      return formatWithCode('Kunci API Firebase tidak valid atau dibatasi. Silakan periksa pengaturan Google Cloud Console.', code);
+    case 'auth/operation-not-allowed':
+      return formatWithCode('Metode login Email/Password belum diaktifkan di Firebase Console.', code);
     case 'auth/internal-error':
-      return 'Terjadi kendala internal pada server autentikasi. Silakan coba sesaat lagi.';
+      return formatWithCode('Terjadi kendala internal pada server autentikasi. Silakan coba sesaat lagi.', code);
     default:
-      return error.message || 'Gagal memverifikasi akun ke universe. Silakan periksa kembali kredensial.';
+      return formatWithCode(error.message || 'Gagal memverifikasi akun ke universe. Silakan periksa kembali kredensial.', code);
   }
 }
 
@@ -1349,8 +1704,10 @@ function showErrorFeedback(message) {
 // Render, Guard and Show Universe Selection Screen
 async function renderPrivateUniverse(user, characterConfig, autoOpenOwnWorld = false) {
   if (!user || !user.uid) {
+    lastUniverseOpenError = { code: 'auth/missing-uid', message: 'Akses ditolak: Sesi UID pengguna tidak tersedia.' };
+    logAuthStage(7, 'Gagal verifikasi universe: user/UID kosong', {}, true);
     lockdownPrivateUniverse();
-    return;
+    return false;
   }
 
   // CRITICAL: ALWAYS verify the canonical character strictly from verified Firebase UID (Single Source of Truth)
@@ -1370,38 +1727,34 @@ async function renderPrivateUniverse(user, characterConfig, autoOpenOwnWorld = f
   };
 
   if (!charId || !validUniverses[charId]) {
-    console.error('Karakter tidak terdaftar sebagai pemilik universe yang sah:', { uid: user.uid, charId });
+    lastUniverseOpenError = { code: 'auth/unmapped-universe-owner', message: 'Akses ditolak: Akun tidak memiliki universe yang sah.' };
+    logAuthStage(7, 'Karakter tidak terdaftar sebagai pemilik universe', { uid: user.uid, charId }, true);
     showToast('⚠️ Akun ini tidak terdaftar sebagai pemilik universe yang sah.');
-    showErrorFeedback('Akses ditolak: Akun tidak memiliki universe yang sah.');
+    showErrorFeedback(`${lastUniverseOpenError.message} (${lastUniverseOpenError.code})`);
     lockdownPrivateUniverse();
-    return;
+    return false;
   }
+
+  logAuthStage(7, 'Universe & kepemilikan terverifikasi', { uid: user.uid, charId, universe: validUniverses[charId] });
 
   currentAuthenticatedUser = user;
   activeCharacterKey = charId;
   const char = CHARACTERS[charId] || CHARACTER_AUTH_RULES[charId] || characterConfig;
-  setActiveUserCharacter(charId);
-  setActiveUserMoments(charId);
-  setActiveUserStories(charId, user);
-  setActiveUserMessages(charId);
-  setActiveUserGames(charId);
-  if (window.storiesController?.syncActiveUser) {
-    window.storiesController.syncActiveUser(charId, user);
-  }
-  if (window.photoboothController?.syncPhotoboothActiveCharacter) {
-    window.photoboothController.syncPhotoboothActiveCharacter(charId, 'firebase');
-  }
-  if (window.messagesController?.syncMessagesActiveCharacter) {
-    window.messagesController.syncMessagesActiveCharacter(charId);
-  }
-  if (window.gamesController?.syncGamesActiveCharacter) {
-    window.gamesController.syncGamesActiveCharacter(charId);
-  }
-  if (window.starMessagesController?.syncStarMessagesActiveCharacter) {
-    window.starMessagesController.syncStarMessagesActiveCharacter(charId, user);
-  }
-  if (window.kotakPosController?.syncKotakPosActiveCharacter) {
-    window.kotakPosController.syncKotakPosActiveCharacter(charId, user);
+
+  let univCtrl = null;
+  try {
+    univCtrl = await ensureUniversesController();
+    logAuthStage(8, 'Controller & data universe berhasil dimuat', { charId, hasController: Boolean(univCtrl) });
+  } catch (ctrlErr) {
+    const errCode = ctrlErr?.code || 'controller/init-failed';
+    const errDetail = ctrlErr?.message || 'Error inisialisasi modul universe';
+    lastUniverseOpenError = {
+      code: errCode,
+      message: `Gagal memuat controller universe ${char?.name || charId}: ${errDetail}`
+    };
+    logAuthStage(8, 'Gagal memuat universes controller', { charId, code: errCode, message: errDetail }, true);
+    showErrorFeedback(`${lastUniverseOpenError.message} (${errCode})`);
+    return false;
   }
 
   // Set theme on body
@@ -1421,11 +1774,48 @@ async function renderPrivateUniverse(user, characterConfig, autoOpenOwnWorld = f
   if (auditUid) auditUid.textContent = user.uid || '-';
   if (auditUniverse) auditUniverse.textContent = char.universe;
 
+  // Sync controllers AFTER universesController exists (so activeAuthUser is guaranteed set before enterProtectedUniverse)
+  if (univCtrl && typeof univCtrl.syncUniverseStateActiveCharacter === 'function') {
+    univCtrl.syncUniverseStateActiveCharacter(charId, user);
+  } else if (univCtrl && typeof univCtrl.updateUserProfile === 'function') {
+    univCtrl.updateUserProfile(charId, user);
+  }
+
+  try {
+    window.birthdayWorkshopController?.syncAuthorVisibility?.();
+  } catch (_) { }
+
+  // Defer secondary module hydration cleanly off the critical navigation transition
+  startMomentsFirebaseSyncDeferred();
+  syncSecondaryCharacterModules(charId, user, true);
+  if (window.storiesController?.syncActiveUser) {
+    window.storiesController.syncActiveUser(charId, user);
+  }
+  if (window.photoboothController?.syncPhotoboothActiveCharacter) {
+    window.photoboothController.syncPhotoboothActiveCharacter(charId, 'firebase');
+  }
+  if (window.messagesController?.syncMessagesActiveCharacter) {
+    window.messagesController.syncMessagesActiveCharacter(charId);
+  }
+  if (window.gamesController?.syncGamesActiveCharacter) {
+    window.gamesController.syncGamesActiveCharacter(charId);
+  }
+  if (window.starMessagesController?.syncStarMessagesActiveCharacter) {
+    window.starMessagesController.syncStarMessagesActiveCharacter(charId, user);
+  }
+  if (window.kotakPosController?.syncKotakPosActiveCharacter) {
+    window.kotakPosController.syncKotakPosActiveCharacter(charId, user);
+  }
+
   // Switch Views: Hide selection, login, and secondary feature views
-  viewSelection.classList.remove('active');
-  viewSelection.setAttribute('aria-hidden', 'true');
-  viewLogin.classList.remove('active');
-  viewLogin.setAttribute('aria-hidden', 'true');
+  if (viewSelection) {
+    viewSelection.classList.remove('active');
+    viewSelection.setAttribute('aria-hidden', 'true');
+  }
+  if (viewLogin) {
+    viewLogin.classList.remove('active');
+    viewLogin.setAttribute('aria-hidden', 'true');
+  }
 
   ['view-orbit', 'view-moments', 'view-photobooth', 'view-our-stories', 'view-story-workspace', 'view-story-reading', 'view-messages', 'view-games', 'view-star-messages', 'view-kotak-pos', 'view-shadow-gazebo', 'view-shadow-garden', 'view-moonlight-pond', 'view-shadow-art-gallery'].forEach((id) => {
     const el = document.getElementById(id);
@@ -1435,47 +1825,47 @@ async function renderPrivateUniverse(user, characterConfig, autoOpenOwnWorld = f
     }
   });
 
-  const univCtrl = await ensureUniversesController();
-
-  // Always update 3 Island Cards and user profile (badges MY UNIVERSE vs VISIT UNIVERSE)
-  if (univCtrl && typeof univCtrl.syncUniverseStateActiveCharacter === 'function') {
-    univCtrl.syncUniverseStateActiveCharacter(charId, user);
-  } else if (univCtrl && typeof univCtrl.updateUserProfile === 'function') {
-    univCtrl.updateUserProfile(charId, user);
-  }
-
-  // Automatic Post-Login Redirect: Directly open user's own universe
+  // Automatic Post-Login Redirect: Await opening user's own universe deterministically
   if (autoOpenOwnWorld && univCtrl) {
-    if (charId === 'nyanya' && typeof univCtrl.openKidultWorld === 'function') {
-      univCtrl.openKidultWorld();
-      return;
-    } else if (charId === 'lala' && typeof univCtrl.openToYouWorld === 'function') {
-      univCtrl.openToYouWorld();
-      return;
-    } else if (charId === 'lele' && typeof univCtrl.openShadowWorld === 'function') {
-      univCtrl.openShadowWorld();
-      return;
-    } else if ((charId === 'abil' || charId === 'syma') && typeof univCtrl.openPinwheelWorld === 'function') {
-      univCtrl.openPinwheelWorld();
-      return;
-    } else if (charId === 'akhira' && typeof univCtrl.openYawnWorld === 'function') {
-      univCtrl.openYawnWorld();
-      return;
-    } else if (charId === 'ruben' && typeof univCtrl.openAshWorld === 'function') {
-      univCtrl.openAshWorld();
-      return;
-    } else if (charId === 'ela' && typeof univCtrl.openUsAgainWorld === 'function') {
-      univCtrl.openUsAgainWorld();
-      return;
-    } else if (charId === 'royan') {
-      if (typeof univCtrl.openHotWorld === 'function') {
-        univCtrl.openHotWorld();
-        return;
+    logAuthStage(9, 'Memulai navigasi ke universe', { charId, universe: validUniverses[charId] });
+    let openResult = false;
+    try {
+      if (charId === 'nyanya' && typeof univCtrl.openKidultWorld === 'function') {
+        openResult = await univCtrl.openKidultWorld();
+      } else if (charId === 'lala' && typeof univCtrl.openToYouWorld === 'function') {
+        openResult = await univCtrl.openToYouWorld();
+      } else if (charId === 'lele' && typeof univCtrl.openShadowWorld === 'function') {
+        openResult = await univCtrl.openShadowWorld();
+      } else if ((charId === 'abil' || charId === 'syma') && typeof univCtrl.openPinwheelWorld === 'function') {
+        openResult = await univCtrl.openPinwheelWorld();
+      } else if (charId === 'akhira' && typeof univCtrl.openYawnWorld === 'function') {
+        openResult = await univCtrl.openYawnWorld();
+      } else if (charId === 'ruben' && typeof univCtrl.openAshWorld === 'function') {
+        openResult = await univCtrl.openAshWorld();
+      } else if (charId === 'ela' && typeof univCtrl.openUsAgainWorld === 'function') {
+        openResult = await univCtrl.openUsAgainWorld();
+      } else if (charId === 'royan' && typeof univCtrl.openHotWorld === 'function') {
+        openResult = await univCtrl.openHotWorld();
       }
+    } catch (openErr) {
+      lastUniverseOpenError = {
+        code: openErr?.code || 'universe/open-error',
+        message: `Gagal membuka Universe ${char?.name || charId}: ${openErr?.message || String(openErr)}`
+      };
+      logAuthStage(9, 'Gagal saat membuka tampilan universe', { charId, code: lastUniverseOpenError.code, message: lastUniverseOpenError.message }, true);
+      return false;
+    }
+    if (openResult !== false) {
+      try {
+        sessionStorage.setItem('activeUniverseSession', charId === 'syma' ? 'abil' : charId);
+      } catch (_) { }
+      logAuthStage(10, 'Universe berhasil ditampilkan', { charId, universe: validUniverses[charId] });
+      void verifyAndHandleSpecialBirthdayRoute(user);
+      return true;
     }
   }
 
-  // Fallback to three universes selection page if autoOpenOwnWorld is false
+  // Fallback to universes hub page if autoOpenOwnWorld is false
   ['view-kidult-world', 'view-toyou-world', 'view-shadow-world', 'view-pinwheel-world', 'view-pinwheel-haven', 'view-yawn-world', 'view-yawn-gazebo', 'view-yawn-cinema', 'view-azure-palace', 'view-ash-world', 'view-dragon-den', 'view-ash-engineering-lab', 'view-usagain-world', 'view-silent-lotus', 'view-hot-world', 'view-hot-gazebo', 'view-moonpetal-manor', 'view-everdream-house', 'view-enchanted-greenhouse', 'view-kidult-gazebo', 'view-toyou-gazebo', 'view-bloom-cottage', 'view-fairy-atelier', 'view-eclipse'].forEach((id) => {
     const el = document.getElementById(id);
     if (el) {
@@ -1483,8 +1873,14 @@ async function renderPrivateUniverse(user, characterConfig, autoOpenOwnWorld = f
       el.setAttribute('aria-hidden', 'true');
     }
   });
-  viewPrivateUniverse.classList.add('active');
-  viewPrivateUniverse.setAttribute('aria-hidden', 'false');
+  if (viewPrivateUniverse) {
+    viewPrivateUniverse.classList.add('active');
+    viewPrivateUniverse.setAttribute('aria-hidden', 'false');
+    try {
+      sessionStorage.setItem('activeUniverseSession', 'hub');
+    } catch (_) { }
+  }
+  return true;
 }
 
 function safeStopLocalCamera(notify = false) {
@@ -1495,9 +1891,23 @@ function safeStopLocalCamera(notify = false) {
   } catch (_) { }
 }
 export async function showUniversesView() {
-  await ensureUniversesController();
-  stopActiveUniverseVisitSession({ reason: 'user_exit', graceful: true }).catch(() => {});
+  try {
+    window.universesController?.pauseShadowMusic?.({ silent: true });
+    window.universesController?.pauseKidultMusic?.({ silent: true });
+    window.universesController?.pauseToYouMusic?.({ silent: true });
+    window.universesController?.pauseYawnMusic?.({ silent: true });
+    window.universesController?.pausePinwheelMusic?.({ silent: true });
+  } catch (_) { }
+  await Promise.all([ensureUniverseRulesInitialized(), ensureUniversesController()]);
+  stopVisitSessionGracefully();
   window.universeRulesController?.syncActiveUniverseFloatingUI(null);
+  try {
+    window.universeRulesController?.closeAccessGateModal?.();
+  } catch (_) { }
+  document.querySelectorAll('.ur-dialog-backdrop.open').forEach((el) => {
+    el.classList.remove('open');
+    el.setAttribute('aria-hidden', 'true');
+  });
   isPreviewingUniverses = true;
   if (viewSelection) {
     viewSelection.classList.remove('active');
@@ -1549,16 +1959,130 @@ export async function showUniversesView() {
   if (viewPrivateUniverse) {
     viewPrivateUniverse.classList.add('active');
     viewPrivateUniverse.setAttribute('aria-hidden', 'false');
+    if (currentAuthenticatedUser || auth?.currentUser) {
+      try {
+        sessionStorage.setItem('activeUniverseSession', 'hub');
+      } catch (_) { }
+    }
   }
 
   if (activeCharacterKey) {
     if (window.universesController && typeof window.universesController.updateUserProfile === 'function') {
       window.universesController.updateUserProfile(activeCharacterKey);
     }
-    setActiveUserCharacter(activeCharacterKey);
-    setActiveUserMoments(activeCharacterKey);
+    syncSecondaryCharacterModules(activeCharacterKey, undefined, false);
   }
+  try {
+    window.birthdayWorkshopController?.syncAuthorVisibility?.();
+  } catch (_) { }
 }
+
+const SPECIAL_BIRTHDAY_HASH_TOKENS = new Set([
+  '#syma-birthday-surprise',
+  '#birthday-surprise',
+  '#author-workshop',
+  '#the-letter-that-never-asked-for-a-reply'
+]);
+
+const SPECIAL_BIRTHDAY_PAGE_TOKENS = new Set([
+  'syma-birthday-surprise',
+  'birthday-surprise',
+  'author-workshop',
+  'the-letter-that-never-asked-for-a-reply'
+]);
+
+export function parseSpecialBirthdayRouteIntent(loc = typeof window !== 'undefined' ? window.location : null) {
+  if (!loc) return { matched: false };
+  const rawHash = String(loc.hash || '').split('?')[0].trim().toLowerCase();
+  const params = new URLSearchParams(String(loc.search || ''));
+  const pageParam = String(params.get('page') || '').trim().toLowerCase();
+  const surpriseParam = String(params.get('surprise') || '').trim().toLowerCase();
+  const workshopParam = String(params.get('workshop') || '').trim().toLowerCase();
+  const sceneParam = String(params.get('scene') || '').trim().toLowerCase();
+
+  const matched =
+    SPECIAL_BIRTHDAY_HASH_TOKENS.has(rawHash) ||
+    SPECIAL_BIRTHDAY_PAGE_TOKENS.has(pageParam) ||
+    surpriseParam === 'syma' ||
+    workshopParam === 'syma' ||
+    workshopParam === 'lele';
+
+  if (!matched) return { matched: false };
+
+  let requestedMode = 'auto';
+  if (rawHash === '#author-workshop' || pageParam === 'author-workshop' || workshopParam === 'syma' || workshopParam === 'lele') {
+    requestedMode = 'workshop';
+  } else if (sceneParam === 'preview') {
+    requestedMode = 'preview';
+  }
+  return { matched: true, rawHash, requestedMode };
+}
+
+export async function verifyAndHandleSpecialBirthdayRoute(userOverride = null) {
+  if (typeof window === 'undefined') return { matched: false };
+  const intent = parseSpecialBirthdayRouteIntent(window.location);
+  if (!intent.matched) return { matched: false };
+
+  const u = userOverride !== undefined && userOverride !== null ? userOverride : (auth?.currentUser || currentAuthenticatedUser);
+  const vChar = u ? identifyUserCharacter(u) : null;
+  const isLeleVerified = Boolean(u && u.uid === '1ArxphLQpAOoOIvH9BKYw0ebD1e2' && vChar === 'lele');
+  const isSymaVerified = Boolean(u && u.uid === 'Euc0JLt3kWMveUEIjBwXHfOfvQD3' && (vChar === 'abil' || vChar === 'syma'));
+
+  if (!isLeleVerified && !isSymaVerified) {
+    try {
+      window.birthdayWorkshopController?.closeAuthorWorkshop?.();
+      window.birthdayWorkshopController?.closePreparationModal?.();
+    } catch (_) { }
+    [
+      'author-workshop-overlay',
+      'author-letter-editor-modal',
+      'author-scene-preview-modal',
+      'pinwheel-birthday-prep-modal',
+      'pinwheel-birthday-unlocked-modal',
+      'birthday-scene1-overlay',
+      'birthday-scene2-overlay',
+      'birthday-scene3-overlay',
+      'birthday-scene4-overlay',
+      'birthday-scene5-overlay',
+      'birthday-scene6-overlay'
+    ].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.classList.remove('active');
+        el.setAttribute('aria-hidden', 'true');
+      }
+    });
+    try {
+      const cleanUrl = `${window.location.pathname || '/'}#universes`;
+      window.history?.replaceState?.(null, '', cleanUrl);
+    } catch (_) { }
+    showToast(
+      u
+        ? '🔒 Akses Ditolak: Halaman kejutan ulang tahun ini khusus untuk The Author (Lele) & Syma.'
+        : '🔒 Halaman kejutan ini bersifat pribadi. Silakan login terlebih dahulu.'
+    );
+    return { matched: true, allowed: false, role: 'denied' };
+  }
+
+  try {
+    await ensureUniversesController();
+    window.birthdayWorkshopController?.syncAuthorVisibility?.();
+    if (typeof window.openSymaBirthdaySurprise === 'function') {
+      const targetMode = isLeleVerified ? intent.requestedMode : 'auto';
+      const result = await window.openSymaBirthdaySurprise({ mode: targetMode });
+      return {
+        matched: true,
+        allowed: result?.allowed !== false,
+        role: isLeleVerified ? 'author' : 'recipient',
+        result
+      };
+    }
+  } catch (err) {
+    console.warn('[SpecialBirthdayRoute] Notice opening special birthday page:', err);
+  }
+  return { matched: true, allowed: false, role: isLeleVerified ? 'author' : 'recipient' };
+}
+window.verifySpecialBirthdayRoute = verifyAndHandleSpecialBirthdayRoute;
 if (typeof window !== 'undefined') {
   window.ensureUniversesController = ensureUniversesController;
   window.ensureMomentsController = ensureMomentsController;
@@ -1574,8 +2098,22 @@ function lockdownPrivateUniverse() {
   if (isPreviewingUniverses || (typeof window !== 'undefined' && window.isPreviewingUniverses)) {
     return;
   }
-  stopActiveUniverseVisitSession({ reason: 'user_exit', graceful: true }).catch(() => {});
+  try {
+    window.universesController?.pauseShadowMusic?.({ silent: true });
+    window.universesController?.pauseKidultMusic?.({ silent: true });
+    window.universesController?.pauseToYouMusic?.({ silent: true });
+    window.universesController?.pauseYawnMusic?.({ silent: true });
+    window.universesController?.pausePinwheelMusic?.({ silent: true });
+  } catch (_) { }
+  stopVisitSessionGracefully();
   window.universeRulesController?.syncActiveUniverseFloatingUI(null);
+  try {
+    window.universeRulesController?.closeAccessGateModal?.();
+  } catch (_) { }
+  document.querySelectorAll('.ur-dialog-backdrop.open').forEach((el) => {
+    el.classList.remove('open');
+    el.setAttribute('aria-hidden', 'true');
+  });
   const allProtectedViews = [
     'view-private-universe',
     'view-kidult-world',
@@ -1625,7 +2163,10 @@ function lockdownPrivateUniverse() {
   });
 
   // Clear active stories state when private universe locks down
-  setActiveUserStories(null);
+  syncSecondaryCharacterModules(null, null, false);
+  if (lazyModuleCache.stories) {
+    lazyModuleCache.stories.then((m) => m.setActiveUserCharacter?.(null)).catch(() => { });
+  }
   if (window.storiesController?.syncActiveUser) {
     window.storiesController.syncActiveUser(null, null);
   }
@@ -1635,6 +2176,15 @@ function lockdownPrivateUniverse() {
   if (auditUid) auditUid.textContent = '-';
   if (auditCharacterName) auditCharacterName.textContent = '-';
   if (auditUniverse) auditUniverse.textContent = '-';
+
+  try {
+    window.birthdayWorkshopController?.syncAuthorVisibility?.();
+  } catch (_) { }
+  const btnHubSpecial = document.getElementById('btn-hub-special-birthday');
+  if (btnHubSpecial) {
+    btnHubSpecial.style.display = 'none';
+    btnHubSpecial.setAttribute('aria-hidden', 'true');
+  }
 
   if (!viewLogin.classList.contains('active') && !activeCharacterKey) {
     viewSelection.classList.add('active');
@@ -1689,11 +2239,7 @@ async function performLogout() {
     await logoutFirebase();
     currentAuthenticatedUser = null;
     activeCharacterKey = null;
-    setActiveUserCharacter(null);
-    setActiveUserMoments(null);
-    setActiveUserStories(null);
-    setActiveUserMessages(null);
-    setActiveUserGames(null);
+    syncSecondaryCharacterModules(null, null, true);
     if (window.storiesController?.syncActiveUser) {
       window.storiesController.syncActiveUser(null, null);
     }

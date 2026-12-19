@@ -19,6 +19,19 @@ import {
   getCurrentUniverseState,
   updateElementState
 } from './universe_state.js';
+import {
+  initHotBehindView,
+  openBehindHot,
+  closeBehindHot
+} from './hot_behind_view.js';
+
+export const HOT_TRACK_TITLE = 'HOT';
+export const HOT_TRACK_ARTIST = 'SEVENTEEN';
+export const HOT_TRACK_DISPLAY = 'HOT — SEVENTEEN';
+export const HOT_AUDIO_URL = new URL('./Audio/HOT - Seventeen [LIRIK SUB INDO](MP3_160K).mp3', import.meta.url).href;
+
+const GLOBAL_MUTE_STORAGE_KEY = 'olu_audio_muted';
+const HOT_VOLUME_STORAGE_KEY = 'olu_hot_music_vol';
 
 export const HOT_MOODS = {
   tenang: {
@@ -96,7 +109,17 @@ HOT_MOODS.calm = HOT_MOODS.tenang;
 HOT_MOODS.tired = HOT_MOODS.lelah;
 HOT_MOODS.grateful = HOT_MOODS.bersyukur;
 
-export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence, onOpenGazebo, onNavigateStarMessages, onNavigateKotakPos } = {}) {
+export function initHotWorld(options = {}) {
+  const {
+    onShowToast,
+    onTriggerSparkle,
+    onPauseOtherAudio,
+    onOpenBehind,
+    onOpenResidence,
+    onOpenGazebo,
+    onNavigateStarMessages,
+    onNavigateKotakPos
+  } = options;
   const ROYAN_CANONICAL_UID = 'swBN9XodDWRuHE5YbYmeoytrcAx2';
   let activeUser = null;
   let unsubHotStarMessagesUnread = null;
@@ -125,48 +148,57 @@ export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence, o
   }
 
   /* ==========================================================================
-     1. WEB AUDIO API SYNTHESIZER (Elven Forest Ambience, NO Autoplay)
+     1. SHARED OLU AUDIO CONTROLLER (HOT — SEVENTEEN, NO Autoplay)
+        Reference Architecture: Lele (SHADOW) & Shared OLU Audio Sync
      ========================================================================== */
   let audioCtx = null;
-  let isPlaying = false;
-  let currentTrackIdx = 0;
-  let synthInterval = null;
+  let isHotMusicActive = false;
 
-  const PLAYLIST = [
-    {
-      title: 'Whispers of the Elven Wood',
-      sub: 'Gentle Harp & Forest Wind • 58 BPM',
-      tempo: 58,
-      scale: [261.63, 293.66, 329.63, 392.00, 440.00, 523.25] // C Pentatonic Major
-    },
-    {
-      title: 'Moonlit Waterfall Serenade',
-      sub: 'Crystal Chimes & Soft Strings • 64 BPM',
-      tempo: 64,
-      scale: [220.00, 261.63, 293.66, 329.63, 392.00, 440.00] // A Minor Pentatonic
-    },
-    {
-      title: 'Twilight Embers & Stardust',
-      sub: 'Lullaby Bells & Celestial Ambient • 52 BPM',
-      tempo: 52,
-      scale: [261.63, 311.13, 349.23, 392.00, 466.16, 523.25] // Minor 7th Ethereal
+  function readGlobalMute() {
+    try {
+      return localStorage.getItem(GLOBAL_MUTE_STORAGE_KEY) === 'true';
+    } catch (_) {
+      return false;
     }
-  ];
+  }
+
+  function writeGlobalMute(muted) {
+    try {
+      localStorage.setItem(GLOBAL_MUTE_STORAGE_KEY, muted ? 'true' : 'false');
+    } catch (_) { }
+  }
+
+  function readSavedVolume() {
+    try {
+      const raw = localStorage.getItem(HOT_VOLUME_STORAGE_KEY);
+      if (raw !== null) {
+        const parsed = parseFloat(raw);
+        if (!Number.isNaN(parsed)) {
+          return Math.max(0, Math.min(1, parsed));
+        }
+      }
+    } catch (_) { }
+    return 0.7;
+  }
+
+  let hotMusicVolume = readSavedVolume();
+  let isHotMusicMuted = readGlobalMute();
 
   function getAudioContext() {
-    if (!audioCtx) {
+    if (!audioCtx && typeof window !== 'undefined') {
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;
       if (AudioContextClass) {
         audioCtx = new AudioContextClass();
       }
     }
     if (audioCtx && audioCtx.state === 'suspended') {
-      audioCtx.resume();
+      audioCtx.resume().catch(() => { });
     }
     return audioCtx;
   }
 
   function playNote(freq, type = 'sine', duration = 1.8, gainLevel = 0.08) {
+    if (isHotMusicMuted) return;
     const ctx = getAudioContext();
     if (!ctx) return;
     try {
@@ -187,72 +219,257 @@ export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence, o
     } catch (_) { }
   }
 
-  function startMusicLoop() {
-    if (synthInterval) clearInterval(synthInterval);
-    const track = PLAYLIST[currentTrackIdx];
-    const beatInterval = (60 / track.tempo) * 1000;
+  const hotAudioEl = document.getElementById('hot-mood-audio')
+    || (typeof Audio === 'function' ? new Audio(HOT_AUDIO_URL) : null);
 
-    let step = 0;
-    synthInterval = setInterval(() => {
-      if (!isPlaying) return;
-      const noteFreq = track.scale[step % track.scale.length];
-      playNote(noteFreq, 'sine', 2.4, 0.07);
-
-      if (step % 2 === 0) {
-        playNote(track.scale[0] / 2, 'triangle', 3.0, 0.04);
-      }
-      step++;
-
-      const fill = document.getElementById('hot-music-progress-fill');
-      if (fill) {
-        fill.style.width = `${((step % 32) / 32) * 100}%`;
-      }
-    }, beatInterval);
-  }
-
-  function updateMusicUI() {
+  function updateHotMusicUI() {
     const playerEl = document.getElementById('hot-music-player');
+    const discEl = document.getElementById('hot-music-disc') || playerEl?.querySelector('.hot-music-disc');
+    const playBtn = document.getElementById('btn-hot-music-play');
     const playIcon = document.getElementById('hot-play-icon');
     const titleEl = document.getElementById('hot-music-title');
     const subEl = document.getElementById('hot-music-sub');
-    const curTrack = PLAYLIST[currentTrackIdx];
+    const muteBtn = document.getElementById('btn-hot-music-mute');
+    const volSlider = document.getElementById('slider-hot-music-vol');
+    const progressFill = document.getElementById('hot-music-progress-fill');
+    const moodPlayBtn = document.getElementById('btn-hot-mood-play');
+    const moodPlayIcon = document.getElementById('hot-mood-music-icon');
+    const moodSongEl = document.getElementById('hot-mood-song');
 
-    if (titleEl) titleEl.textContent = curTrack.title;
-    if (subEl) subEl.textContent = curTrack.sub;
-
+    if (titleEl) {
+      titleEl.textContent = HOT_TRACK_DISPLAY;
+      titleEl.title = HOT_TRACK_DISPLAY;
+    }
+    if (subEl) {
+      subEl.textContent = 'Enchanted Elven Sanctuary';
+    }
+    if (moodSongEl) {
+      moodSongEl.textContent = `♫ ${HOT_TRACK_DISPLAY}`;
+    }
     if (playerEl) {
-      playerEl.classList.toggle('is-playing', isPlaying);
+      playerEl.classList.toggle('is-playing', isHotMusicActive);
+    }
+    if (discEl) {
+      discEl.classList.toggle('is-playing', isHotMusicActive);
+      discEl.classList.toggle('playing', isHotMusicActive);
+    }
+    if (playBtn) {
+      playBtn.classList.toggle('is-playing', isHotMusicActive);
+      playBtn.setAttribute('aria-pressed', isHotMusicActive ? 'true' : 'false');
+      playBtn.title = isHotMusicActive
+        ? `Jeda ${HOT_TRACK_DISPLAY}`
+        : `Putar ${HOT_TRACK_DISPLAY}`;
     }
     if (playIcon) {
-      playIcon.textContent = isPlaying ? '⏸' : '▶';
+      playIcon.textContent = isHotMusicActive ? '⏸' : '▶';
+    }
+    if (moodPlayBtn) {
+      moodPlayBtn.classList.toggle('is-playing', isHotMusicActive);
+      moodPlayBtn.setAttribute('aria-pressed', isHotMusicActive ? 'true' : 'false');
+      moodPlayBtn.title = isHotMusicActive
+        ? `Jeda ${HOT_TRACK_DISPLAY}`
+        : `Putar ${HOT_TRACK_DISPLAY}`;
+    }
+    if (moodPlayIcon) {
+      moodPlayIcon.textContent = isHotMusicActive ? '⏸' : '▶';
+    }
+    if (muteBtn) {
+      muteBtn.classList.toggle('is-muted', isHotMusicMuted || hotMusicVolume === 0);
+      muteBtn.setAttribute('aria-pressed', isHotMusicMuted ? 'true' : 'false');
+      muteBtn.textContent = (isHotMusicMuted || hotMusicVolume === 0)
+        ? '🔇'
+        : (hotMusicVolume <= 0.45 ? '🔉' : '🔊');
+    }
+    if (volSlider) {
+      volSlider.value = isHotMusicMuted ? 0 : Math.round(hotMusicVolume * 100);
+    }
+    if (progressFill && hotAudioEl && Number.isFinite(hotAudioEl.duration) && hotAudioEl.duration > 0) {
+      const pct = Math.max(0, Math.min(100, (hotAudioEl.currentTime / hotAudioEl.duration) * 100));
+      progressFill.style.width = `${pct.toFixed(1)}%`;
+    } else if (progressFill && !isHotMusicActive) {
+      progressFill.style.width = '0%';
     }
   }
 
-  function toggleMusic() {
-    isPlaying = !isPlaying;
-    if (isPlaying) {
-      getAudioContext();
-      startMusicLoop();
-      if (onShowToast) onShowToast(`♫ Memutar: ${PLAYLIST[currentTrackIdx].title}`);
+  function syncHotAudioProperties() {
+    if (!hotAudioEl) {
+      updateHotMusicUI();
+      return;
+    }
+    if (!hotAudioEl.src) {
+      hotAudioEl.src = HOT_AUDIO_URL;
+    }
+    hotAudioEl.loop = true;
+    hotAudioEl.autoplay = false;
+    hotAudioEl.muted = Boolean(isHotMusicMuted);
+    hotAudioEl.volume = isHotMusicMuted ? 0 : hotMusicVolume;
+    updateHotMusicUI();
+  }
+
+  function pauseHotMusic({ silent = true } = {}) {
+    isHotMusicActive = false;
+    if (hotAudioEl && !hotAudioEl.paused) {
+      try {
+        hotAudioEl.pause();
+      } catch (_) { }
+    }
+    updateHotMusicUI();
+    if (!silent && onShowToast) {
+      onShowToast(`⏸ ${HOT_TRACK_DISPLAY} dijeda 🌿`);
+    }
+  }
+
+  async function playHotMusic({ silent = false } = {}) {
+    isHotMusicMuted = readGlobalMute();
+    syncHotAudioProperties();
+
+    if (typeof onPauseOtherAudio === 'function') {
+      try { onPauseOtherAudio(); } catch (_) { }
+    }
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      try {
+        window.dispatchEvent(new CustomEvent('olu:universe-bgm-start', {
+          detail: { source: 'hot-mood' }
+        }));
+      } catch (_) { }
+    }
+
+    if (!hotAudioEl) return false;
+    if (!hotAudioEl.src) {
+      hotAudioEl.src = HOT_AUDIO_URL;
+    }
+
+    isHotMusicActive = true;
+    updateHotMusicUI();
+
+    try {
+      const playPromise = hotAudioEl.play();
+      if (playPromise && typeof playPromise.then === 'function') {
+        await playPromise;
+      }
+      if (!silent && onShowToast) {
+        if (isHotMusicMuted || hotMusicVolume === 0) {
+          onShowToast(`🔇 Audio sedang bisu (Mute) · ${HOT_TRACK_DISPLAY}`);
+        } else {
+          onShowToast(`♫ Memutar: ${HOT_TRACK_DISPLAY} 🌿`);
+        }
+      }
+      return true;
+    } catch (err) {
+      isHotMusicActive = false;
+      updateHotMusicUI();
+      if (!silent && onShowToast) {
+        onShowToast(`🌿 Klik tombol Putar untuk mendengarkan ${HOT_TRACK_DISPLAY}`);
+      }
+      console.warn('HOT audio playback prevented or unavailable:', err);
+      return false;
+    }
+  }
+
+  function toggleHotMusic() {
+    if (isHotMusicActive) {
+      pauseHotMusic({ silent: false });
     } else {
-      if (synthInterval) clearInterval(synthInterval);
-      const fill = document.getElementById('hot-music-progress-fill');
-      if (fill) fill.style.width = '0%';
+      playHotMusic({ silent: false });
     }
-    updateMusicUI();
   }
 
-  function nextTrack() {
-    currentTrackIdx = (currentTrackIdx + 1) % PLAYLIST.length;
-    updateMusicUI();
-    if (isPlaying) startMusicLoop();
+  function setHotMusicVolume(nextVol, { persist = true } = {}) {
+    const clamped = Math.max(0, Math.min(1, Number(nextVol)));
+    hotMusicVolume = Number.isNaN(clamped) ? 0.7 : clamped;
+    if (hotMusicVolume > 0 && isHotMusicMuted) {
+      isHotMusicMuted = false;
+      writeGlobalMute(false);
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+        try {
+          window.dispatchEvent(new CustomEvent('olu:audio-muted-change', {
+            detail: { muted: false, source: 'hot-mood' }
+          }));
+        } catch (_) { }
+      }
+    }
+    if (persist) {
+      try { localStorage.setItem(HOT_VOLUME_STORAGE_KEY, String(hotMusicVolume)); } catch (_) { }
+    }
+    syncHotAudioProperties();
   }
 
-  function prevTrack() {
-    currentTrackIdx = (currentTrackIdx - 1 + PLAYLIST.length) % PLAYLIST.length;
-    updateMusicUI();
-    if (isPlaying) startMusicLoop();
+  function setHotMusicMuted(nextMuted, { persist = true, notify = true } = {}) {
+    isHotMusicMuted = Boolean(nextMuted);
+    if (persist) {
+      writeGlobalMute(isHotMusicMuted);
+    }
+    syncHotAudioProperties();
+    if (notify && typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      try {
+        window.dispatchEvent(new CustomEvent('olu:audio-muted-change', {
+          detail: { muted: isHotMusicMuted, source: 'hot-mood' }
+        }));
+      } catch (_) { }
+    }
+    return isHotMusicMuted;
   }
+
+  function toggleHotMusicMute() {
+    const next = setHotMusicMuted(!isHotMusicMuted, { persist: true, notify: true });
+    if (onShowToast) {
+      onShowToast(next
+        ? `🔇 Audio HOT dibisukan (${HOT_TRACK_DISPLAY})`
+        : `🔊 Audio HOT aktif (${HOT_TRACK_DISPLAY})`);
+    }
+    return next;
+  }
+
+  function syncHotAudioMutePreference() {
+    isHotMusicMuted = readGlobalMute();
+    syncHotAudioProperties();
+  }
+
+  if (hotAudioEl) {
+    hotAudioEl.preload = 'none';
+    hotAudioEl.loop = true;
+    hotAudioEl.autoplay = false;
+    hotAudioEl.src = HOT_AUDIO_URL;
+    hotAudioEl.addEventListener('play', () => {
+      isHotMusicActive = true;
+      updateHotMusicUI();
+    });
+    hotAudioEl.addEventListener('pause', () => {
+      if (isHotMusicActive) {
+        isHotMusicActive = false;
+        updateHotMusicUI();
+      }
+    });
+    hotAudioEl.addEventListener('timeupdate', updateHotMusicUI);
+    hotAudioEl.addEventListener('ended', () => {
+      if (!hotAudioEl.loop) {
+        isHotMusicActive = false;
+        updateHotMusicUI();
+      }
+    });
+    syncHotAudioProperties();
+  }
+
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('olu:universe-bgm-start', (e) => {
+      if (e?.detail?.source && e.detail.source !== 'hot-mood') {
+        pauseHotMusic({ silent: true });
+      }
+    });
+    window.addEventListener('olu:audio-muted-change', (e) => {
+      if (e?.detail?.source !== 'hot-mood') {
+        syncHotAudioMutePreference();
+      }
+    });
+    window.addEventListener('storage', (e) => {
+      if (e?.key === GLOBAL_MUTE_STORAGE_KEY) {
+        syncHotAudioMutePreference();
+      }
+    });
+  }
+
+  const updateMusicUI = updateHotMusicUI;
+  const toggleMusic = toggleHotMusic;
 
   /* ==========================================================================
      2. CANVAS FX (Floating Fireflies, Falling Petals, Butterflies & Stardust)
@@ -525,11 +742,11 @@ export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence, o
 
   function subscribeHotStarMessagesUnread() {
     if (unsubHotStarMessagesUnread) {
-      try { unsubHotStarMessagesUnread(); } catch (_) {}
+      try { unsubHotStarMessagesUnread(); } catch (_) { }
       unsubHotStarMessagesUnread = null;
     }
     if (unsubHotMailboxUnread) {
-      try { unsubHotMailboxUnread(); } catch (_) {}
+      try { unsubHotMailboxUnread(); } catch (_) { }
       unsubHotMailboxUnread = null;
     }
 
@@ -546,7 +763,7 @@ export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence, o
     try {
       const cached = JSON.parse(localStorage.getItem(`olu_star_messages_${currentUser.uid}`) || '[]');
       updateHotObservatoryBadge(countUnread(cached));
-    } catch (_) {}
+    } catch (_) { }
 
     if (typeof dbSubscribeStarMessages === 'function') {
       unsubHotStarMessagesUnread = dbSubscribeStarMessages(
@@ -556,7 +773,7 @@ export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence, o
           if (typeof dbFetchStarMessages === 'function') {
             dbFetchStarMessages(currentUser)
               .then(stars => updateHotObservatoryBadge(countUnread(stars)))
-              .catch(() => {});
+              .catch(() => { });
           }
         }
       );
@@ -637,7 +854,7 @@ export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence, o
 
   function subscribeHotMailboxUnread() {
     if (unsubHotMailboxUnread) {
-      try { unsubHotMailboxUnread(); } catch (_) {}
+      try { unsubHotMailboxUnread(); } catch (_) { }
       unsubHotMailboxUnread = null;
     }
 
@@ -655,7 +872,7 @@ export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence, o
     try {
       const cached = JSON.parse(localStorage.getItem(`olu_letters_${ROYAN_CANONICAL_UID}`) || '[]');
       updateHotMailboxBadge(countUnread(cached));
-    } catch (_) {}
+    } catch (_) { }
 
     if (typeof dbSubscribeLetters === 'function') {
       unsubHotMailboxUnread = dbSubscribeLetters(
@@ -665,7 +882,7 @@ export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence, o
           if (typeof dbFetchLetters === 'function') {
             dbFetchLetters({ uid: ROYAN_CANONICAL_UID })
               .then(letters => updateHotMailboxBadge(countUnread(letters)))
-              .catch(() => {});
+              .catch(() => { });
           }
         }
       );
@@ -775,7 +992,6 @@ export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence, o
 
   /* --- Mood System (Aligned with Lele's SHADOW Mood System + Shared Universe State) --- */
   let currentHotMoodKey = 'tenang';
-  let isHotMoodMusicActive = false;
 
   function resolveHotMoodUid(explicitUid = null) {
     if (explicitUid) return explicitUid;
@@ -798,7 +1014,7 @@ export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence, o
     const songEl = document.getElementById('hot-mood-song');
     if (iconEl) iconEl.textContent = moodData.icon;
     if (textEl) textEl.textContent = moodData.label;
-    if (songEl) songEl.textContent = moodData.songTitle;
+    if (songEl) songEl.textContent = `♫ ${HOT_TRACK_DISPLAY}`;
 
     // 2. Update Profile Sidebar Badge
     const badge = document.getElementById('hot-profile-mood');
@@ -817,7 +1033,7 @@ export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence, o
       const storageKey = isPreviewMode ? 'olu_hot_preview_temp_mood' : `olu_hot_mood_${uid}`;
       try {
         localStorage.setItem(storageKey, moodData.id);
-      } catch (_) {}
+      } catch (_) { }
 
       // Persist to shared Firestore universe_states only if authenticated as Royan & not preview mode
       try {
@@ -827,7 +1043,7 @@ export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence, o
         if (!isPreviewMode && (verifiedChar === 'royan' || curChar === 'royan' || curChar === 'hot')) {
           updateElementState('gazebo', { mood: moodData.id });
         }
-      } catch (_) {}
+      } catch (_) { }
 
       // Record Mood History
       try {
@@ -844,7 +1060,7 @@ export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence, o
           time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
         });
         localStorage.setItem(histKey, JSON.stringify(hist.slice(0, 40)));
-      } catch (_) {}
+      } catch (_) { }
 
       // Gentle chord & feedback
       (moodData.roots || [261.63, 329.63, 392.0]).slice(0, 3).forEach((freq, idx) => {
@@ -873,7 +1089,7 @@ export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence, o
         if ((cKey === 'royan' || cKey === 'hot') && state?.elements?.gazebo?.mood) {
           savedMood = state.elements.gazebo.mood;
         }
-      } catch (_) {}
+      } catch (_) { }
     }
 
     // 2. Fallback to UID-scoped localStorage (or preview key)
@@ -881,7 +1097,7 @@ export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence, o
       try {
         const storageKey = isPreviewMode ? 'olu_hot_preview_temp_mood' : `olu_hot_mood_${uid}`;
         savedMood = localStorage.getItem(storageKey);
-      } catch (_) {}
+      } catch (_) { }
     }
 
     applyHotMood(savedMood || 'tenang', false);
@@ -906,7 +1122,7 @@ export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence, o
       try {
         const raw = localStorage.getItem(histKey);
         if (raw) history = JSON.parse(raw);
-      } catch (_) {}
+      } catch (_) { }
 
       if (!Array.isArray(history) || history.length === 0) {
         listEl.innerHTML = `<div style="text-align:center; padding:1.5rem; color:#d8b4fe; font-size:0.84rem;">Belum ada riwayat mood tercatat.<br>Pilih mood Royan untuk mencatatnya.</div>`;
@@ -987,19 +1203,7 @@ export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence, o
     if (moodPlayBtn) {
       moodPlayBtn.onclick = (e) => {
         e.stopPropagation();
-        isHotMoodMusicActive = !isHotMoodMusicActive;
-        moodPlayBtn.classList.toggle('is-playing', isHotMoodMusicActive);
-        const iconSpan = document.getElementById('hot-mood-music-icon');
-        if (iconSpan) iconSpan.textContent = isHotMoodMusicActive ? '⏸' : '▶';
-        const m = HOT_MOODS[currentHotMoodKey] || HOT_MOODS.tenang;
-        if (isHotMoodMusicActive) {
-          (m.roots || [261.63, 329.63, 392.0]).slice(0, 3).forEach((f, idx) => {
-            setTimeout(() => playNote(f, 'sine', 1.6, 0.06), idx * 70);
-          });
-          if (onShowToast) onShowToast(`♫ Memutar ${m.songTitle} ✧`);
-        } else {
-          if (onShowToast) onShowToast('⏸ Alunan suasana dijeda ✧');
-        }
+        toggleHotMusic();
       };
     }
 
@@ -1091,15 +1295,41 @@ export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence, o
       });
     }
 
-    // Music controls
+    // Shared Music Player controls (HOT — SEVENTEEN)
     const playBtn = document.getElementById('btn-hot-music-play');
-    if (playBtn) playBtn.addEventListener('click', toggleMusic);
+    if (playBtn) {
+      playBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleHotMusic();
+      });
+    }
 
-    const prevBtn = document.getElementById('btn-hot-music-prev');
-    if (prevBtn) prevBtn.addEventListener('click', prevTrack);
+    const muteBtn = document.getElementById('btn-hot-music-mute');
+    if (muteBtn) {
+      muteBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleHotMusicMute();
+      });
+    }
 
-    const nextBtn = document.getElementById('btn-hot-music-next');
-    if (nextBtn) nextBtn.addEventListener('click', nextTrack);
+    const volSlider = document.getElementById('slider-hot-music-vol');
+    if (volSlider) {
+      volSlider.addEventListener('input', (e) => {
+        e.stopPropagation();
+        setHotMusicVolume(Number(e.target.value) / 100);
+      });
+    }
+
+    // Automatically pause HOT music and close Behind overlay whenever #view-hot-world leaves active state
+    if (worldSection && typeof MutationObserver === 'function') {
+      const hotWorldObserver = new MutationObserver(() => {
+        if (!worldSection.classList.contains('active')) {
+          pauseHotMusic({ silent: true });
+          closeBehindHot();
+        }
+      });
+      hotWorldObserver.observe(worldSection, { attributes: true, attributeFilter: ['class'] });
+    }
 
     // Back to Universes selection button (← Universes)
     const backUniversesBtn = document.getElementById('btn-hot-back-universes');
@@ -1164,7 +1394,17 @@ export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence, o
 
     const navBehind = document.getElementById('btn-hot-nav-behind');
     if (navBehind) {
-      navBehind.addEventListener('click', () => openModal('hot-behind-modal'));
+      navBehind.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (typeof onOpenBehind === 'function') {
+          onOpenBehind();
+        } else if (hotBehindCtrl) {
+          hotBehindCtrl.openBehindHot();
+        } else {
+          openBehindHot({ onShowToast, onTriggerSparkle });
+        }
+      });
     }
 
     const navPhotobooth = document.getElementById('btn-hot-nav-photobooth');
@@ -1247,6 +1487,7 @@ export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence, o
     initMailbox();
     initGecko();
     initMood();
+    syncHotAudioMutePreference();
     updateMusicUI();
 
     if (onShowToast) {
@@ -1264,11 +1505,11 @@ export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence, o
   function closeHotWorld() {
     closeAllModals();
     if (unsubHotStarMessagesUnread) {
-      try { unsubHotStarMessagesUnread(); } catch (_) {}
+      try { unsubHotStarMessagesUnread(); } catch (_) { }
       unsubHotStarMessagesUnread = null;
     }
     if (unsubHotMailboxUnread) {
-      try { unsubHotMailboxUnread(); } catch (_) {}
+      try { unsubHotMailboxUnread(); } catch (_) { }
       unsubHotMailboxUnread = null;
     }
     if (geckoSanctuaryCtrl) {
@@ -1282,12 +1523,32 @@ export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence, o
       cancelAnimationFrame(animFrameId);
       animFrameId = null;
     }
-    if (isPlaying) {
-      isPlaying = false;
-      if (synthInterval) clearInterval(synthInterval);
-      updateMusicUI();
-    }
+    pauseHotMusic({ silent: true });
+    closeBehindHot();
   }
+
+  // Initialize Behind the Hot (Enchanted Elven Sanctuary Memoir) sharing the single HOT audio controller
+  const hotBehindCtrl = typeof initHotBehindView === 'function' ? initHotBehindView({
+    onShowToast,
+    onTriggerSparkle,
+    audioController: {
+      play: playHotMusic,
+      pause: pauseHotMusic,
+      toggle: toggleHotMusic,
+      setVolume: setHotMusicVolume,
+      toggleMute: toggleHotMusicMute,
+      getStatus: () => ({
+        isPlaying: isHotMusicActive,
+        isMuted: isHotMusicMuted,
+        volume: hotMusicVolume,
+        trackTitle: HOT_TRACK_TITLE,
+        trackArtist: HOT_TRACK_ARTIST,
+        trackDisplay: HOT_TRACK_DISPLAY,
+        audioUrl: HOT_AUDIO_URL,
+        audioPaused: hotAudioEl ? hotAudioEl.paused : true
+      })
+    }
+  }) : null;
 
   // Self-wire events
   wireEvents();
@@ -1295,6 +1556,9 @@ export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence, o
   return {
     openHotWorld,
     closeHotWorld,
+    openBehindHot: () => (hotBehindCtrl ? hotBehindCtrl.openBehindHot() : openBehindHot({ onShowToast, onTriggerSparkle })),
+    closeBehindHot,
+    hotBehindController: hotBehindCtrl,
     openHotStarMessages,
     openHotKotakPos,
     updateHotObservatoryBadge,
@@ -1306,6 +1570,24 @@ export function initHotWorld({ onShowToast, onTriggerSparkle, onOpenResidence, o
     restoreHotMood,
     toggleHotMoodPicker,
     openHotMoodHistory,
+    playHotMusic,
+    pauseHotMusic,
+    toggleHotMusic,
+    toggleMusic,
+    setHotMusicVolume,
+    setHotMusicMuted,
+    toggleHotMusicMute,
+    syncAudioMutePreference: syncHotAudioMutePreference,
+    getMusicStatus: () => ({
+      isPlaying: isHotMusicActive,
+      isMuted: isHotMusicMuted,
+      volume: hotMusicVolume,
+      trackTitle: HOT_TRACK_TITLE,
+      trackArtist: HOT_TRACK_ARTIST,
+      trackDisplay: HOT_TRACK_DISPLAY,
+      audioUrl: HOT_AUDIO_URL,
+      audioPaused: hotAudioEl ? hotAudioEl.paused : true
+    }),
     geckoSanctuaryController: geckoSanctuaryCtrl
   };
 }

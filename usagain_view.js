@@ -21,10 +21,19 @@ import {
   stopUsAgainBehindVideo
 } from './usagain_behind_view.js';
 
+export const USAGAIN_TRACK_TITLE = 'Us_ Again';
+export const USAGAIN_TRACK_ARTIST = 'SEVENTEEN';
+export const USAGAIN_TRACK_DISPLAY = 'Us_ Again — SEVENTEEN';
+export const USAGAIN_AUDIO_URL = new URL('./Audio/Us_ Again - Seventeen [LIRIK SUB INDO](MP3_160K).mp3', import.meta.url).href;
+
+const GLOBAL_MUTE_STORAGE_KEY = 'olu_audio_muted';
+const USAGAIN_VOLUME_STORAGE_KEY = 'olu_usagain_music_vol';
+
 export function initUsAgainWorld(options = {}) {
   const {
     onShowToast,
     onTriggerSparkle,
+    onPauseOtherAudio,
     onOpenResidence,
     onOpenGazebo,
     onNavigateStarMessages,
@@ -42,142 +51,296 @@ export function initUsAgainWorld(options = {}) {
   const worldSection = document.getElementById('view-usagain-world');
   const fxCanvas = document.getElementById('usagain-fx-canvas');
 
-  // Music Player State & Web Audio API Synthesizer
+  // Shared Audio Controller State (Shadow / OLU Reference Architecture)
   let audioCtx = null;
-  let isPlaying = false;
-  let currentTrackIdx = 0;
-  let musicTimer = null;
-  let synthInterval = null;
-
-  const PLAYLIST = [
-    {
-      title: 'Lotus in the Moonlight',
-      sub: 'Zen Meditation Bells & Gentle Koto • 56 BPM',
-      tempo: 56,
-      scale: [261.63, 293.66, 329.63, 392.00, 440.00, 523.25] // Pentatonic Major
-    },
-    {
-      title: 'Sanctuary of Stillness',
-      sub: 'Serene Ambient Piano & River Waves • 60 BPM',
-      tempo: 60,
-      scale: [220.00, 261.63, 293.66, 329.63, 392.00, 440.00] // Minor Pentatonic
-    },
-    {
-      title: 'Night Bloom',
-      sub: 'Lavender Strings & Singing Bowls • 50 BPM',
-      tempo: 50,
-      scale: [261.63, 311.13, 349.23, 392.00, 466.16, 523.25] // Minor 7th
-    }
-  ];
+  let isUsAgainMusicActive = false;
 
   function getAudioContext() {
-    if (!audioCtx) {
+    if (!audioCtx && typeof window !== 'undefined') {
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;
       if (AudioContextClass) {
         audioCtx = new AudioContextClass();
       }
     }
     if (audioCtx && audioCtx.state === 'suspended') {
-      audioCtx.resume();
+      audioCtx.resume().catch(() => { });
     }
     return audioCtx;
   }
 
   function playNote(freq, type = 'sine', duration = 1.6, gainLevel = 0.08) {
+    if (isUsAgainMusicMuted) return;
     const ctx = getAudioContext();
     if (!ctx) return;
     try {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-
       osc.type = type;
       osc.frequency.setValueAtTime(freq, ctx.currentTime);
-
       gain.gain.setValueAtTime(gainLevel, ctx.currentTime);
       gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + duration);
-
       osc.connect(gain);
       gain.connect(ctx.destination);
-
       osc.start();
       osc.stop(ctx.currentTime + duration);
     } catch (_) { }
   }
 
-  function startMusicLoop() {
-    if (synthInterval) clearInterval(synthInterval);
-    const track = PLAYLIST[currentTrackIdx];
-    const beatInterval = (60 / track.tempo) * 1000;
-
-    let step = 0;
-    synthInterval = setInterval(() => {
-      if (!isPlaying) return;
-      const noteFreq = track.scale[step % track.scale.length];
-      playNote(noteFreq, 'sine', 2.2, 0.07);
-
-      if (step % 2 === 0) {
-        playNote(track.scale[0] * 0.5, 'triangle', 2.8, 0.04);
-      }
-      if (step % 4 === 3) {
-        playNote(track.scale[track.scale.length - 1] * 1.5, 'sine', 1.4, 0.03);
-      }
-      step++;
-    }, beatInterval);
-  }
-
-  function stopMusicLoop() {
-    if (synthInterval) {
-      clearInterval(synthInterval);
-      synthInterval = null;
+  function readGlobalMute() {
+    try {
+      return localStorage.getItem(GLOBAL_MUTE_STORAGE_KEY) === 'true';
+    } catch (_) {
+      return false;
     }
   }
 
-  function togglePlayMusic() {
-    const playIcon = document.getElementById('usagain-play-icon');
-    const discEl = document.getElementById('usagain-music-disc');
+  function writeGlobalMute(muted) {
+    try {
+      localStorage.setItem(GLOBAL_MUTE_STORAGE_KEY, muted ? 'true' : 'false');
+    } catch (_) { }
+  }
 
-    if (isPlaying) {
-      isPlaying = false;
-      stopMusicLoop();
-      if (playIcon) playIcon.textContent = '▶';
-      if (discEl) discEl.classList.remove('playing');
-      if (musicTimer) clearInterval(musicTimer);
+  function readSavedVolume() {
+    try {
+      const raw = localStorage.getItem(USAGAIN_VOLUME_STORAGE_KEY);
+      if (raw !== null) {
+        const parsed = parseFloat(raw);
+        if (!Number.isNaN(parsed)) {
+          return Math.max(0, Math.min(1, parsed));
+        }
+      }
+    } catch (_) { }
+    return 0.7;
+  }
+
+  let usagainMusicVolume = readSavedVolume();
+  let isUsAgainMusicMuted = readGlobalMute();
+
+  const usagainDiscEl = document.getElementById('usagain-music-disc');
+  const usagainTitleEl = document.getElementById('usagain-music-title');
+  const usagainSubEl = document.getElementById('usagain-music-sub');
+  const usagainProgressFillEl = document.getElementById('usagain-music-progress-fill');
+  const btnUsAgainPlay = document.getElementById('btn-usagain-music-play');
+  const usagainPlayIconEl = document.getElementById('usagain-play-icon');
+  const btnUsAgainMute = document.getElementById('btn-usagain-music-mute');
+  const sliderUsAgainVol = document.getElementById('slider-usagain-music-vol');
+  const usagainAudioEl = document.getElementById('usagain-mood-audio')
+    || (typeof Audio === 'function' ? new Audio(USAGAIN_AUDIO_URL) : null);
+
+  function updateUsAgainMusicUI() {
+    if (usagainTitleEl) {
+      usagainTitleEl.textContent = USAGAIN_TRACK_DISPLAY;
+      usagainTitleEl.title = `${USAGAIN_TRACK_TITLE} — ${USAGAIN_TRACK_ARTIST}`;
+    }
+    if (usagainSubEl) {
+      usagainSubEl.textContent = 'US AGAIN · The Silent Lotus';
+    }
+    if (usagainDiscEl) {
+      usagainDiscEl.classList.toggle('playing', isUsAgainMusicActive);
+      usagainDiscEl.classList.toggle('is-playing', isUsAgainMusicActive);
+    }
+    if (btnUsAgainPlay) {
+      btnUsAgainPlay.classList.toggle('is-playing', isUsAgainMusicActive);
+      btnUsAgainPlay.setAttribute('aria-pressed', isUsAgainMusicActive ? 'true' : 'false');
+      btnUsAgainPlay.title = isUsAgainMusicActive
+        ? `Jeda ${USAGAIN_TRACK_TITLE} — ${USAGAIN_TRACK_ARTIST}`
+        : `Putar ${USAGAIN_TRACK_TITLE} — ${USAGAIN_TRACK_ARTIST}`;
+    }
+    if (usagainPlayIconEl) {
+      usagainPlayIconEl.textContent = isUsAgainMusicActive ? '⏸' : '▶';
+    }
+    if (btnUsAgainMute) {
+      btnUsAgainMute.classList.toggle('is-muted', isUsAgainMusicMuted || usagainMusicVolume === 0);
+      btnUsAgainMute.setAttribute('aria-pressed', isUsAgainMusicMuted ? 'true' : 'false');
+      btnUsAgainMute.textContent = (isUsAgainMusicMuted || usagainMusicVolume === 0)
+        ? '🔇'
+        : (usagainMusicVolume <= 0.45 ? '🔉' : '🔊');
+    }
+    if (sliderUsAgainVol) {
+      sliderUsAgainVol.value = isUsAgainMusicMuted ? 0 : Math.round(usagainMusicVolume * 100);
+    }
+    if (usagainProgressFillEl && usagainAudioEl && Number.isFinite(usagainAudioEl.duration) && usagainAudioEl.duration > 0) {
+      const pct = Math.max(0, Math.min(100, (usagainAudioEl.currentTime / usagainAudioEl.duration) * 100));
+      usagainProgressFillEl.style.width = `${pct.toFixed(1)}%`;
+    } else if (usagainProgressFillEl && !isUsAgainMusicActive) {
+      usagainProgressFillEl.style.width = '0%';
+    }
+  }
+
+  function syncUsAgainAudioProperties() {
+    if (!usagainAudioEl) {
+      updateUsAgainMusicUI();
+      return;
+    }
+    if (!usagainAudioEl.src) {
+      usagainAudioEl.src = USAGAIN_AUDIO_URL;
+    }
+    usagainAudioEl.loop = true;
+    usagainAudioEl.autoplay = false;
+    usagainAudioEl.muted = Boolean(isUsAgainMusicMuted);
+    usagainAudioEl.volume = isUsAgainMusicMuted ? 0 : usagainMusicVolume;
+    updateUsAgainMusicUI();
+  }
+
+  function pauseUsAgainMusic({ silent = true } = {}) {
+    isUsAgainMusicActive = false;
+    if (usagainAudioEl && !usagainAudioEl.paused) {
+      try {
+        usagainAudioEl.pause();
+      } catch (_) { }
+    }
+    updateUsAgainMusicUI();
+    if (!silent && onShowToast) {
+      onShowToast(`⏸ ${USAGAIN_TRACK_TITLE} — ${USAGAIN_TRACK_ARTIST} dijeda 🌸`);
+    }
+  }
+
+  async function playUsAgainMusic({ silent = false } = {}) {
+    isUsAgainMusicMuted = readGlobalMute();
+    syncUsAgainAudioProperties();
+
+    if (typeof onPauseOtherAudio === 'function') {
+      try { onPauseOtherAudio(); } catch (_) { }
+    }
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      try {
+        window.dispatchEvent(new CustomEvent('olu:universe-bgm-start', {
+          detail: { source: 'usagain-mood' }
+        }));
+      } catch (_) { }
+    }
+
+    if (!usagainAudioEl) return false;
+    if (!usagainAudioEl.src) {
+      usagainAudioEl.src = USAGAIN_AUDIO_URL;
+    }
+
+    isUsAgainMusicActive = true;
+    updateUsAgainMusicUI();
+
+    try {
+      const playPromise = usagainAudioEl.play();
+      if (playPromise && typeof playPromise.then === 'function') {
+        await playPromise;
+      }
+      if (!silent && onShowToast) {
+        if (isUsAgainMusicMuted || usagainMusicVolume === 0) {
+          onShowToast(`🔇 Audio sedang bisu (Mute) · ${USAGAIN_TRACK_TITLE} — ${USAGAIN_TRACK_ARTIST}`);
+        } else {
+          onShowToast(`♫ Memutar: ${USAGAIN_TRACK_TITLE} — ${USAGAIN_TRACK_ARTIST} 🌸`);
+        }
+      }
+      return true;
+    } catch (err) {
+      isUsAgainMusicActive = false;
+      updateUsAgainMusicUI();
+      if (!silent && onShowToast) {
+        onShowToast(`🌸 Klik tombol Putar untuk mendengarkan ${USAGAIN_TRACK_TITLE} — ${USAGAIN_TRACK_ARTIST}`);
+      }
+      console.warn('US AGAIN audio playback prevented or unavailable:', err);
+      return false;
+    }
+  }
+
+  function toggleUsAgainMusic() {
+    if (isUsAgainMusicActive) {
+      pauseUsAgainMusic({ silent: false });
     } else {
-      isPlaying = true;
-      getAudioContext();
-      startMusicLoop();
-      if (playIcon) playIcon.textContent = '⏸';
-      if (discEl) discEl.classList.add('playing');
-
-      let progress = 0;
-      const fillEl = document.getElementById('usagain-music-progress-fill');
-      if (musicTimer) clearInterval(musicTimer);
-      musicTimer = setInterval(() => {
-        if (!isPlaying) return;
-        progress = (progress + 1) % 100;
-        if (fillEl) fillEl.style.width = `${progress}%`;
-      }, 500);
+      playUsAgainMusic({ silent: false });
     }
   }
 
-  function changeTrack(direction) {
-    currentTrackIdx = (currentTrackIdx + direction + PLAYLIST.length) % PLAYLIST.length;
-    const track = PLAYLIST[currentTrackIdx];
-    const titleEl = document.getElementById('usagain-music-title');
-    const subEl = document.getElementById('usagain-music-sub');
-    const fillEl = document.getElementById('usagain-music-progress-fill');
-
-    if (titleEl) titleEl.textContent = track.title;
-    if (subEl) subEl.textContent = track.sub;
-    if (fillEl) fillEl.style.width = '0%';
-
-    if (isPlaying) {
-      startMusicLoop();
+  function setUsAgainMusicVolume(nextVol, { persist = true } = {}) {
+    const clamped = Math.max(0, Math.min(1, Number(nextVol)));
+    usagainMusicVolume = Number.isNaN(clamped) ? 0.7 : clamped;
+    if (usagainMusicVolume > 0 && isUsAgainMusicMuted) {
+      isUsAgainMusicMuted = false;
+      writeGlobalMute(false);
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+        try {
+          window.dispatchEvent(new CustomEvent('olu:audio-muted-change', { detail: { muted: false, source: 'usagain-mood' } }));
+        } catch (_) { }
+      }
     }
+    if (persist) {
+      try { localStorage.setItem(USAGAIN_VOLUME_STORAGE_KEY, String(usagainMusicVolume)); } catch (_) { }
+    }
+    syncUsAgainAudioProperties();
+  }
+
+  function setUsAgainMusicMuted(nextMuted, { persist = true, notify = true } = {}) {
+    isUsAgainMusicMuted = Boolean(nextMuted);
+    if (persist) {
+      writeGlobalMute(isUsAgainMusicMuted);
+    }
+    syncUsAgainAudioProperties();
+    if (notify && typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      try {
+        window.dispatchEvent(new CustomEvent('olu:audio-muted-change', { detail: { muted: isUsAgainMusicMuted, source: 'usagain-mood' } }));
+      } catch (_) { }
+    }
+    return isUsAgainMusicMuted;
+  }
+
+  function toggleUsAgainMusicMute() {
+    const next = setUsAgainMusicMuted(!isUsAgainMusicMuted, { persist: true, notify: true });
     if (onShowToast) {
-      onShowToast(`🌸 Memutar: ${track.title}`);
+      onShowToast(next
+        ? `🔇 Audio US AGAIN dibisukan (${USAGAIN_TRACK_TITLE} — ${USAGAIN_TRACK_ARTIST})`
+        : `🔊 Audio US AGAIN aktif (${USAGAIN_TRACK_TITLE} — ${USAGAIN_TRACK_ARTIST})`);
     }
+    return next;
   }
+
+  function syncUsAgainAudioMutePreference() {
+    isUsAgainMusicMuted = readGlobalMute();
+    syncUsAgainAudioProperties();
+  }
+
+  if (usagainAudioEl) {
+    usagainAudioEl.preload = 'none';
+    usagainAudioEl.loop = true;
+    usagainAudioEl.autoplay = false;
+    usagainAudioEl.src = USAGAIN_AUDIO_URL;
+    usagainAudioEl.addEventListener('play', () => {
+      isUsAgainMusicActive = true;
+      updateUsAgainMusicUI();
+    });
+    usagainAudioEl.addEventListener('pause', () => {
+      if (isUsAgainMusicActive) {
+        isUsAgainMusicActive = false;
+        updateUsAgainMusicUI();
+      }
+    });
+    usagainAudioEl.addEventListener('timeupdate', updateUsAgainMusicUI);
+    usagainAudioEl.addEventListener('ended', () => {
+      if (!usagainAudioEl.loop) {
+        isUsAgainMusicActive = false;
+        updateUsAgainMusicUI();
+      }
+    });
+    syncUsAgainAudioProperties();
+  }
+
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('olu:universe-bgm-start', (e) => {
+      if (e?.detail?.source && e.detail.source !== 'usagain-mood') {
+        pauseUsAgainMusic({ silent: true });
+      }
+    });
+    window.addEventListener('olu:audio-muted-change', (e) => {
+      if (e?.detail?.source !== 'usagain-mood') {
+        syncUsAgainAudioMutePreference();
+      }
+    });
+    window.addEventListener('storage', (e) => {
+      if (e?.key === GLOBAL_MUTE_STORAGE_KEY) {
+        syncUsAgainAudioMutePreference();
+      }
+    });
+  }
+
+  const togglePlayMusic = toggleUsAgainMusic;
 
   // --- Canvas FX: Falling Pink Lotus Petals & Floating Butterflies ---
   let fxAnimationId = null;
@@ -875,14 +1038,27 @@ export function initUsAgainWorld(options = {}) {
 
   // --- Attach Event Listeners ---
   function setupEventListeners() {
-    // Music Controls
-    const btnPlay = document.getElementById('btn-usagain-music-play');
-    const btnPrev = document.getElementById('btn-usagain-music-prev');
-    const btnNext = document.getElementById('btn-usagain-music-next');
-
-    if (btnPlay) btnPlay.addEventListener('click', togglePlayMusic);
-    if (btnPrev) btnPrev.addEventListener('click', () => changeTrack(-1));
-    if (btnNext) btnNext.addEventListener('click', () => changeTrack(1));
+    // Music Controls (Shared OLU Audio Architecture)
+    if (btnUsAgainPlay) {
+      btnUsAgainPlay.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleUsAgainMusic();
+      });
+    }
+    if (btnUsAgainMute) {
+      btnUsAgainMute.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleUsAgainMusicMute();
+      });
+    }
+    if (sliderUsAgainVol) {
+      sliderUsAgainVol.addEventListener('input', (e) => {
+        e.stopPropagation();
+        const val = parseFloat(e.target.value);
+        setUsAgainMusicVolume(Number.isNaN(val) ? 0.7 : val / 100);
+      });
+      sliderUsAgainVol.addEventListener('click', (e) => e.stopPropagation());
+    }
 
     // Hotspot Buttons (Meditation Gazebo launches the full interactive Gazebo view when wired)
     const hotspots = [
@@ -967,6 +1143,7 @@ export function initUsAgainWorld(options = {}) {
     const btnStory = document.getElementById('btn-usagain-nav-story');
     if (btnStory) {
       btnStory.addEventListener('click', () => {
+        pauseUsAgainMusic({ silent: true });
         if (window.storiesController && typeof window.storiesController.openStories === 'function') {
           window.storiesController.openStories();
         } else {
@@ -982,12 +1159,14 @@ export function initUsAgainWorld(options = {}) {
     if (btnBehindLotus) {
       btnBehindLotus.addEventListener('click', (e) => {
         e.stopPropagation();
+        pauseUsAgainMusic({ silent: true });
         openBehindLotus({ onShowToast, onTriggerSparkle });
       });
     }
 
     // Moments Navigation Helpers for Ela (US AGAIN)
     function openMomentsForEla() {
+      pauseUsAgainMusic({ silent: true });
       if (typeof onNavigateMoments === 'function') {
         onNavigateMoments('view-usagain-world', 'ela');
       } else if (window.momentsController && typeof window.momentsController.openMoments === 'function') {
@@ -1117,6 +1296,9 @@ export function initUsAgainWorld(options = {}) {
     // Initialize Canvas FX
     initFxCanvas();
 
+    // Sync global mute & audio player UI without autoplay
+    syncUsAgainAudioMutePreference();
+
     // Subscribe to Star Messages unread notifications for Ela
     subscribeUsAgainStarMessagesUnread(user?.uid || ELA_CANONICAL_UID);
 
@@ -1150,9 +1332,17 @@ export function initUsAgainWorld(options = {}) {
       cancelAnimationFrame(fxAnimationId);
       fxAnimationId = null;
     }
-    if (isPlaying) {
-      togglePlayMusic();
-    }
+    pauseUsAgainMusic({ silent: true });
+  }
+
+  // Auto-pause Ela's music whenever view-usagain-world becomes inactive
+  if (worldSection && typeof MutationObserver === 'function') {
+    const usagainVisObserver = new MutationObserver(() => {
+      if (!worldSection.classList.contains('active') && isUsAgainMusicActive) {
+        pauseUsAgainMusic({ silent: true });
+      }
+    });
+    usagainVisObserver.observe(worldSection, { attributes: true, attributeFilter: ['class'] });
   }
 
   // Initialize Behind the Lotus (Ela's Sacred Memoir)
@@ -1168,6 +1358,22 @@ export function initUsAgainWorld(options = {}) {
     openUsAgainWorld,
     closeUsAgainWorld,
     togglePlayMusic,
+    playUsAgainMusic,
+    pauseUsAgainMusic,
+    toggleUsAgainMusic,
+    setUsAgainMusicVolume,
+    setUsAgainMusicMuted,
+    toggleUsAgainMusicMute,
+    syncAudioMutePreference: syncUsAgainAudioMutePreference,
+    getMusicStatus: () => ({
+      title: USAGAIN_TRACK_TITLE,
+      artist: USAGAIN_TRACK_ARTIST,
+      displayTitle: USAGAIN_TRACK_DISPLAY,
+      src: USAGAIN_AUDIO_URL,
+      isPlaying: isUsAgainMusicActive,
+      isMuted: isUsAgainMusicMuted,
+      volume: usagainMusicVolume
+    }),
     updateUsAgainObservatoryBadge,
     subscribeUsAgainStarMessagesUnread,
     openSharedStarMessages,

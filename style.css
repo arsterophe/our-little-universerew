@@ -223,68 +223,70 @@ body.theme-lele .nebula-character {
   z-index: 0;
 }
 
-@media (-webkit-min-device-pixel-ratio: 2),
-(min-resolution: 192dpi) {
-  .universe-panorama-bg {
-    background-image: url('/assets/bg_universe_hd_2x.jpg');
-  }
-}
-
-/* --- COSMIC INITIAL PAGE LOADER --- */
+/* --- COMPACT NON-BLOCKING LOADING INDICATOR --- */
 .cosmic-app-loader {
   position: fixed;
-  inset: 0;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%) translateY(0);
   z-index: 9999;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle at 50% 30%, rgba(30, 20, 60, 0.95) 0%, rgba(10, 6, 24, 0.98) 100%);
+  padding: 0.42rem 0.95rem;
+  border-radius: 999px;
+  background: rgba(20, 14, 46, 0.88);
+  border: 1px solid rgba(196, 181, 253, 0.42);
+  box-shadow: 0 8px 24px rgba(8, 5, 22, 0.55);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   opacity: 1;
   visibility: visible;
-  transition: opacity 0.35s ease, visibility 0.35s ease;
-  pointer-events: all;
+  transition: opacity 0.2s ease, visibility 0.2s ease, transform 0.2s ease;
+  pointer-events: none;
 }
 
 .cosmic-app-loader.loaded {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
+  transform: translateX(-50%) translateY(-8px);
 }
 
 .loader-inner {
-  display: flex;
-  flex-direction: column;
+  display: inline-flex;
+  flex-direction: row;
   align-items: center;
-  gap: 1.1rem;
+  gap: 0.5rem;
 }
 
 .loader-star {
-  font-size: 2.4rem;
+  font-size: 0.95rem;
   color: #c084fc;
-  filter: drop-shadow(0 0 16px rgba(192, 132, 252, 0.8));
+  filter: drop-shadow(0 0 8px rgba(192, 132, 252, 0.75));
   animation: loaderStarPulse 1.4s ease-in-out infinite alternate;
 }
 
 @keyframes loaderStarPulse {
   0% {
-    transform: scale(0.85) rotate(-10deg);
-    opacity: 0.6;
+    transform: scale(0.9) rotate(-8deg);
+    opacity: 0.7;
   }
 
   100% {
-    transform: scale(1.25) rotate(10deg);
+    transform: scale(1.12) rotate(8deg);
     opacity: 1;
-    filter: drop-shadow(0 0 25px rgba(244, 114, 182, 0.9));
+    filter: drop-shadow(0 0 14px rgba(244, 114, 182, 0.85));
   }
 }
 
 .loader-text {
-  font-family: var(--font-serif);
-  font-size: 1.05rem;
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 500;
   color: #e9d5ff;
-  letter-spacing: 0.08em;
-  font-style: italic;
-  text-shadow: 0 0 12px rgba(192, 132, 252, 0.6);
+  letter-spacing: 0.03em;
+  text-shadow: 0 0 8px rgba(192, 132, 252, 0.45);
 }
 
 @keyframes bgSubtleBreathing {
@@ -580,6 +582,12 @@ body.theme-lele .universe-panorama-bg {
 }
 
 /* Card Ambient Aura behind */
+.card-ambient-aura,
+.card-inner-glow,
+.card-hover-border {
+  pointer-events: none;
+}
+
 .card-ambient-aura {
   position: absolute;
   inset: -12px;

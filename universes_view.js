@@ -23,6 +23,7 @@ import {
 import { initShadowKingdomFx } from './shadow_kingdom_fx.js';
 import {
   resolveAuthenticatedActor,
+  getUniverseDefinition,
   checkVisitorUniverseAccess,
   startUniverseVisitSession,
   stopActiveUniverseVisitSession,
@@ -64,7 +65,7 @@ import { initSilentLotusView } from './silent_lotus_view.js';
 import { initHotWorld } from './hot_view.js';
 import { initHotGazeboView } from './hot_gazebo_view.js';
 import { initMoonpetalManorView } from './moonpetal_manor_view.js';
-import { auth, dbSubscribeLetters, dbFetchLetters } from './firebase.js';
+import { auth, dbSubscribeLetters, dbFetchLetters, isFirebaseConfigured } from './firebase.js';
 
 // Universe Definitions matching the Reference Mockup and PRD
 export const UNIVERSE_DATA = {
@@ -282,7 +283,15 @@ export const KIDULT_LOCATIONS = {
   }
 };
 
-// Minimalist Mood Picker Definitions & Curated Soundtrack Recommendations
+// Minimalist Mood Picker Definitions & KIDULT Track Configuration
+export const NYANYA_UID = '1uwba7MrGVU3xHu57VVLvztskrg2';
+export const KIDULT_TRACK_TITLE = '어른 아이';
+export const KIDULT_TRACK_ARTIST = 'SEVENTEEN';
+export const KIDULT_TRACK_DISPLAY = '♫ 어른 아이 — SEVENTEEN';
+export const KIDULT_AUDIO_URL = new URL('./Audio/어른 아이(MP3_160K).mp3', import.meta.url).href;
+const KIDULT_GLOBAL_MUTE_STORAGE_KEY = 'olu_audio_muted';
+const KIDULT_VOLUME_STORAGE_KEY = 'olu_kidult_music_vol';
+
 export const KIDULT_MOODS = {
   bahagia: {
     id: 'bahagia',
@@ -336,6 +345,14 @@ export const KIDULT_MOODS = {
 };
 
 // Minimalist Mood Picker Definitions & Curated Soundtrack Recommendations (TO YOU — Lala ☼)
+export const LALA_UID = 'EqByKA8FXoTEt0OmIsSDPfnxMDB3';
+export const TOYOU_TRACK_TITLE = '소용돌이';
+export const TOYOU_TRACK_ARTIST = 'SEVENTEEN';
+export const TOYOU_TRACK_DISPLAY = '♫ 소용돌이 — SEVENTEEN';
+export const TOYOU_AUDIO_URL = new URL('./Audio/소용돌이(MP3_160K).mp3', import.meta.url).href;
+const TOYOU_GLOBAL_MUTE_STORAGE_KEY = 'olu_audio_muted';
+const TOYOU_VOLUME_STORAGE_KEY = 'olu_toyou_music_vol';
+
 export const TOYOU_MOODS = {
   bahagia: {
     id: 'bahagia',
@@ -613,44 +630,63 @@ export function initUniversesView({
   let activeUser = 'nyanya';
   let activeCharacterKey = 'nyanya';
 
+  function safeInitWorldController(label, factoryFn) {
+    try {
+      return factoryFn();
+    } catch (initErr) {
+      console.error(`[UniversesView] Gagal inisialisasi modul ${label}:`, initErr);
+      return null;
+    }
+  }
+
   // Initialize Lele's Secret Journal (BEHIND THE SHADOW) controller
-  const shadowBehindCtrl = typeof initShadowBehindView === 'function' ? initShadowBehindView({
+  const shadowBehindCtrl = typeof initShadowBehindView === 'function' ? safeInitWorldController('shadowBehind', () => initShadowBehindView({
     onShowToast,
     onTriggerSparkle
-  }) : null;
+  })) : null;
 
   // Initialize Lele's Mood & Angel/Devil Duality Controller (SHADOW ☾)
-  const shadowMoodCtrl = typeof initShadowMoodView === 'function' ? initShadowMoodView({
+  const shadowMoodCtrl = typeof initShadowMoodView === 'function' ? safeInitWorldController('shadowMood', () => initShadowMoodView({
     getActiveAuthUser: () => activeAuthUser,
     onTriggerSparkle,
     onShowToast,
     onPauseOtherAudio: () => {
-      try { shadowBehindCtrl?.pauseShadowBehindVideo?.(); } catch (_) {}
-      try { window.shadowGazeboController?.stopDiziMusic?.(); } catch (_) {}
-      try { window.shadowGazeboController?.stopAmbientSound?.(); } catch (_) {}
-      try { window.shadowGardenController?.stopGardenMusic?.(); } catch (_) {}
-      try { window.birthdayWorkshopController?.soundtrack?.stopAll?.(); } catch (_) {}
+      try { shadowBehindCtrl?.pauseShadowBehindVideo?.(); } catch (_) { }
+      try { window.shadowGazeboController?.stopDiziMusic?.(); } catch (_) { }
+      try { window.shadowGazeboController?.stopAmbientSound?.(); } catch (_) { }
+      try { window.shadowGardenController?.stopGardenMusic?.(); } catch (_) { }
+      try { window.birthdayWorkshopController?.soundtrack?.stopAll?.(); } catch (_) { }
+      pauseUsAgainMusicSafe({ silent: true });
+      pauseHotMusicSafe({ silent: true });
     },
     updateElementState
-  }) : null;
+  })) : null;
 
   // Initialize Nyanya's Secret Grimoire (BEHIND THE WITCH) controller
-  const kidultBehindCtrl = typeof initKidultBehindView === 'function' ? initKidultBehindView({
+  const kidultBehindCtrl = typeof initKidultBehindView === 'function' ? safeInitWorldController('kidultBehind', () => initKidultBehindView({
     onShowToast,
     onTriggerSparkle
-  }) : null;
+  })) : null;
 
   // Initialize Lala's Secret Fairy Journal (BEHIND THE FAIRY) controller
-  const toyouBehindCtrl = typeof initToYouBehindView === 'function' ? initToYouBehindView({
+  const toyouBehindCtrl = typeof initToYouBehindView === 'function' ? safeInitWorldController('toyouBehind', () => initToYouBehindView({
     onShowToast,
     onTriggerSparkle
-  }) : null;
+  })) : null;
 
   // Initialize Syma's Universe (PINWHEEL — The Nine Tailed Sanctuary) & The Pinwheel Haven controllers
   let pinwheelHavenCtrl = null;
-  const pinwheelCtrl = typeof initPinwheelWorld === 'function' ? initPinwheelWorld({
+  const pinwheelCtrl = typeof initPinwheelWorld === 'function' ? safeInitWorldController('pinwheel', () => initPinwheelWorld({
     onShowToast,
     onTriggerSparkle,
+    onPauseOtherAudio: () => {
+      pauseKidultMusicSafe({ silent: true });
+      pauseToYouMusicSafe({ silent: true });
+      pauseYawnMusicSafe({ silent: true });
+      pauseUsAgainMusicSafe({ silent: true });
+      pauseHotMusicSafe({ silent: true });
+      shadowMoodCtrl?.pauseShadowMusic?.({ silent: true });
+    },
     onOpenResidence: () => {
       if (!checkUnivFeatureAllowed('pinwheel', 'residence')) return;
       if (pinwheelCtrl) pinwheelCtrl.closePinwheelWorld();
@@ -674,22 +710,67 @@ export function initUniversesView({
         onNavigatePhotobooth(fromView, characterKey);
       }
     }
-  }) : null;
+  })) : null;
 
-  pinwheelHavenCtrl = typeof initPinwheelHavenView === 'function' ? initPinwheelHavenView({
+  pinwheelHavenCtrl = typeof initPinwheelHavenView === 'function' ? safeInitWorldController('pinwheelHaven', () => initPinwheelHavenView({
     onShowToast,
     onTriggerSparkle,
     onNavigateBack: () => {
       if (pinwheelHavenCtrl) pinwheelHavenCtrl.closePinwheelHaven();
       handleOpenPinwheelWorld(activeAuthUser);
     }
-  }) : null;
+  })) : null;
 
   function getRulesCtrl() {
     return typeof window !== 'undefined' ? window.universeRulesController : null;
   }
 
+  let kidultMusicCtrl = null;
+  function pauseKidultMusicSafe(opts = { silent: true }) {
+    try {
+      kidultMusicCtrl?.pauseKidultMusic?.(opts);
+    } catch (_) { }
+  }
+
+  let toyouMusicCtrl = null;
+  function pauseToYouMusicSafe(opts = { silent: true }) {
+    try {
+      toyouMusicCtrl?.pauseToYouMusic?.(opts);
+    } catch (_) { }
+  }
+
+  function pauseYawnMusicSafe(opts = { silent: true }) {
+    try {
+      yawnCtrl?.pauseYawnMusic?.(opts);
+    } catch (_) { }
+  }
+
+  function pausePinwheelMusicSafe(opts = { silent: true }) {
+    try {
+      pinwheelCtrl?.pausePinwheelMusic?.(opts);
+    } catch (_) { }
+  }
+
+  function pauseUsAgainMusicSafe(opts = { silent: true }) {
+    try {
+      usagainCtrl?.pauseUsAgainMusic?.(opts);
+    } catch (_) { }
+  }
+
+  function pauseHotMusicSafe(opts = { silent: true }) {
+    try {
+      hotCtrl?.pauseHotMusic?.(opts);
+    } catch (_) { }
+  }
+
   function forceCloseActiveUniversesAndSubViews() {
+    pauseKidultMusicSafe({ silent: true });
+    pauseToYouMusicSafe({ silent: true });
+    pauseYawnMusicSafe({ silent: true });
+    pausePinwheelMusicSafe({ silent: true });
+    pauseUsAgainMusicSafe({ silent: true });
+    pauseHotMusicSafe({ silent: true });
+    shadowMoodCtrl?.pauseShadowMusic?.({ silent: true });
     [
       'view-kidult-world', 'view-toyou-world', 'view-shadow-world', 'view-pinwheel-world', 'view-pinwheel-haven',
       'view-yawn-world', 'view-yawn-gazebo', 'view-yawn-cinema', 'view-azure-palace',
@@ -711,44 +792,137 @@ export function initUniversesView({
       viewUniv.classList.add('active');
       viewUniv.setAttribute('aria-hidden', 'false');
     }
+    if (auth?.currentUser || activeAuthUser) {
+      try {
+        sessionStorage.setItem('activeUniverseSession', 'hub');
+      } catch (_) { }
+    }
+  }
+
+  function hideShellViewsBeforeWorldOpen() {
+    ['view-selection', 'view-login', 'view-private-universe'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.classList.remove('active');
+        el.setAttribute('aria-hidden', 'true');
+      }
+    });
+    [
+      'view-kidult-world', 'view-toyou-world', 'view-shadow-world', 'view-pinwheel-world', 'view-pinwheel-haven',
+      'view-yawn-world', 'view-yawn-gazebo', 'view-yawn-cinema', 'view-azure-palace',
+      'view-ash-world', 'view-dragon-den', 'view-ash-engineering-lab',
+      'view-usagain-world', 'view-silent-lotus', 'view-hot-world', 'view-hot-gazebo',
+      'view-moonpetal-manor', 'view-everdream-house', 'view-enchanted-greenhouse',
+      'view-kidult-gazebo', 'view-toyou-gazebo', 'view-bloom-cottage', 'view-fairy-atelier',
+      'view-eclipse', 'view-shadow-gazebo', 'view-shadow-garden', 'view-moonlight-pond',
+      'view-shadow-art-gallery', 'view-gecko-sanctuary'
+    ].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.classList.remove('active');
+        el.setAttribute('aria-hidden', 'true');
+      }
+    });
   }
 
   async function enterProtectedUniverse(universeId, proceedOpenFn) {
-    const actor = resolveAuthenticatedActor(activeAuthUser);
-    const rulesCtrl = getRulesCtrl();
+    const def = getUniverseDefinition(universeId);
+    const actor = resolveAuthenticatedActor(activeAuthUser || auth?.currentUser);
+    let rulesCtrl = getRulesCtrl();
 
     // Unauthenticated local preview scripts skip Firestore session logging cleanly
     if (!actor) {
-      await stopActiveUniverseVisitSession({ reason: 'user_exit', graceful: true });
+      const isDirectTestPreview = (typeof window !== 'undefined' && window.isPreviewingUniverses === true);
+      if (!isDirectTestPreview && typeof isFirebaseConfigured === 'function' && isFirebaseConfigured() && typeof onSwitchCharacter === 'function' && def?.ownerChar) {
+        if (onShowToast) {
+          onShowToast(`🔒 Sesi autentikasi diperlukan untuk memasuki ${def.universeName}. Silakan login terlebih dahulu ✧`);
+        }
+        onSwitchCharacter(def.ownerChar);
+        return false;
+      }
+      stopActiveUniverseVisitSession({ reason: 'user_exit', graceful: true }).catch(() => { });
+      hideShellViewsBeforeWorldOpen();
       proceedOpenFn();
       rulesCtrl?.syncActiveUniverseFloatingUI(universeId);
       return true;
     }
 
-    const evalRes = await checkVisitorUniverseAccess(universeId, activeAuthUser);
+    // Verified owner fast-path: UID matched ownerUid locally -> enter immediately without waiting on remote modules/Firestore
+    if (def && actor.uid === def.ownerUid) {
+      hideShellViewsBeforeWorldOpen();
+      proceedOpenFn();
+      try {
+        sessionStorage.setItem('activeUniverseSession', def.ownerChar);
+      } catch (_) { }
+      stopActiveUniverseVisitSession({ reason: 'user_exit', graceful: true }).catch(() => { });
+      if (rulesCtrl) {
+        rulesCtrl.syncActiveUniverseFloatingUI(universeId);
+      } else if (typeof window?.ensureUniverseRulesInitialized === 'function') {
+        window.ensureUniverseRulesInitialized()
+          .then((ctrl) => ctrl?.syncActiveUniverseFloatingUI(universeId))
+          .catch(() => { });
+      }
+      return true;
+    }
+
+    if (!rulesCtrl && typeof window?.ensureUniverseRulesInitialized === 'function') {
+      try {
+        let timer = null;
+        rulesCtrl = await Promise.race([
+          window.ensureUniverseRulesInitialized(),
+          new Promise((resolve) => {
+            timer = setTimeout(() => resolve(null), 5000);
+          })
+        ]).finally(() => {
+          if (timer) clearTimeout(timer);
+        });
+      } catch (_) { }
+    }
+
+    let evalRes;
+    try {
+      evalRes = await checkVisitorUniverseAccess(universeId, actor);
+    } catch (accessErr) {
+      console.warn('Notice checking universe access:', accessErr);
+      evalRes = { allowed: false, reason: 'error_checking_access', message: accessErr?.message || 'Gagal memeriksa izin akses universe.' };
+    }
+
     if (!evalRes.allowed) {
+      // Ensure hub remains visible behind gate modal instead of leaving all views hidden
+      const viewUniv = document.getElementById('view-private-universe');
+      const viewSel = document.getElementById('view-selection');
+      const viewLog = document.getElementById('view-login');
+      if (viewSel) { viewSel.classList.remove('active'); viewSel.setAttribute('aria-hidden', 'true'); }
+      if (viewLog) { viewLog.classList.remove('active'); viewLog.setAttribute('aria-hidden', 'true'); }
+      if (viewUniv) { viewUniv.classList.add('active'); viewUniv.setAttribute('aria-hidden', 'false'); }
       rulesCtrl?.syncActiveUniverseFloatingUI(null);
-      rulesCtrl?.openAccessGateModal(universeId, evalRes);
+      if (rulesCtrl && typeof rulesCtrl.openAccessGateModal === 'function') {
+        rulesCtrl.openAccessGateModal(universeId, evalRes);
+      } else if (onShowToast) {
+        onShowToast(evalRes.message || '🔒 Akses ke universe ini dibatasi atau memerlukan persetujuan pemilik.');
+      }
       return false;
     }
 
+    hideShellViewsBeforeWorldOpen();
     proceedOpenFn();
+    try {
+      sessionStorage.setItem('activeUniverseSession', `visit:${def?.universeId || universeId}`);
+    } catch (_) { }
     rulesCtrl?.syncActiveUniverseFloatingUI(universeId);
 
-    if (!evalRes.isOwner) {
-      await startUniverseVisitSession(universeId, evalRes, {
-        onRevoked: ({ reason, evaluation }) => {
-          forceCloseActiveUniversesAndSubViews();
-          rulesCtrl?.syncActiveUniverseFloatingUI(null);
-          if (onShowToast) {
-            onShowToast('🔒 Akses kunjunganmu ke universe ini diperbarui atau dicabut oleh pemilik.');
-          }
-          rulesCtrl?.openAccessGateModal(universeId, evaluation || { reason });
+    startUniverseVisitSession(universeId, evalRes, {
+      onRevoked: ({ reason, evaluation }) => {
+        forceCloseActiveUniversesAndSubViews();
+        rulesCtrl?.syncActiveUniverseFloatingUI(null);
+        if (onShowToast) {
+          onShowToast('🔒 Akses kunjunganmu ke universe ini diperbarui atau dicabut oleh pemilik.');
         }
-      });
-    } else {
-      await stopActiveUniverseVisitSession({ reason: 'user_exit', graceful: true });
-    }
+        rulesCtrl?.openAccessGateModal(universeId, evaluation || { reason });
+      }
+    }).catch((sessErr) => {
+      console.warn('Notice starting visitor session log:', sessErr);
+    });
     return true;
   }
 
@@ -762,6 +936,12 @@ export function initUniversesView({
   }
 
   function handleOpenPinwheelWorld(user = activeAuthUser) {
+    pauseKidultMusicSafe({ silent: true });
+    pauseToYouMusicSafe({ silent: true });
+    pauseYawnMusicSafe({ silent: true });
+    pauseUsAgainMusicSafe({ silent: true });
+    pauseHotMusicSafe({ silent: true });
+    shadowMoodCtrl?.pauseShadowMusic?.({ silent: true });
     const targetUser = user || activeAuthUser;
     return enterProtectedUniverse('pinwheel', () => {
       if (pinwheelCtrl) {
@@ -773,6 +953,12 @@ export function initUniversesView({
   }
 
   function handleOpenYawnWorld(user = activeAuthUser) {
+    pauseKidultMusicSafe({ silent: true });
+    pauseToYouMusicSafe({ silent: true });
+    pausePinwheelMusicSafe({ silent: true });
+    pauseUsAgainMusicSafe({ silent: true });
+    pauseHotMusicSafe({ silent: true });
+    shadowMoodCtrl?.pauseShadowMusic?.({ silent: true });
     const targetUser = user || activeAuthUser;
     return enterProtectedUniverse('yawn', () => {
       if (yawnCtrl) yawnCtrl.openYawnWorld(targetUser);
@@ -780,6 +966,13 @@ export function initUniversesView({
   }
 
   function handleOpenAshWorld(user = activeAuthUser) {
+    pauseKidultMusicSafe({ silent: true });
+    pauseToYouMusicSafe({ silent: true });
+    pauseYawnMusicSafe({ silent: true });
+    pausePinwheelMusicSafe({ silent: true });
+    pauseUsAgainMusicSafe({ silent: true });
+    pauseHotMusicSafe({ silent: true });
+    shadowMoodCtrl?.pauseShadowMusic?.({ silent: true });
     const targetUser = user || activeAuthUser;
     return enterProtectedUniverse('ash', () => {
       if (ashCtrl) ashCtrl.openAshWorld(targetUser);
@@ -787,6 +980,12 @@ export function initUniversesView({
   }
 
   function handleOpenUsAgainWorld(user = activeAuthUser) {
+    pauseKidultMusicSafe({ silent: true });
+    pauseToYouMusicSafe({ silent: true });
+    pauseYawnMusicSafe({ silent: true });
+    pausePinwheelMusicSafe({ silent: true });
+    pauseHotMusicSafe({ silent: true });
+    shadowMoodCtrl?.pauseShadowMusic?.({ silent: true });
     const targetUser = user || activeAuthUser;
     return enterProtectedUniverse('us_again', () => {
       if (usagainCtrl) usagainCtrl.openUsAgainWorld(targetUser);
@@ -797,9 +996,17 @@ export function initUniversesView({
   let azurePalaceCtrl = null;
   let yawnGazeboCtrl = null;
   let yawnCinemaCtrl = null;
-  const yawnCtrl = typeof initYawnWorld === 'function' ? initYawnWorld({
+  const yawnCtrl = typeof initYawnWorld === 'function' ? safeInitWorldController('yawn', () => initYawnWorld({
     onShowToast,
     onTriggerSparkle,
+    onPauseOtherAudio: () => {
+      pauseKidultMusicSafe({ silent: true });
+      pauseToYouMusicSafe({ silent: true });
+      pausePinwheelMusicSafe({ silent: true });
+      pauseUsAgainMusicSafe({ silent: true });
+      pauseHotMusicSafe({ silent: true });
+      shadowMoodCtrl?.pauseShadowMusic?.({ silent: true });
+    },
     onOpenResidence: () => {
       if (!checkUnivFeatureAllowed('yawn', 'residence')) return;
       if (yawnCtrl) yawnCtrl.closeYawnWorld();
@@ -838,9 +1045,9 @@ export function initUniversesView({
         onNavigatePhotobooth(fromView, characterKey);
       }
     }
-  }) : null;
+  })) : null;
 
-  yawnGazeboCtrl = typeof initYawnGazeboView === 'function' ? initYawnGazeboView({
+  yawnGazeboCtrl = typeof initYawnGazeboView === 'function' ? safeInitWorldController('yawnGazebo', () => initYawnGazeboView({
     onShowToast,
     onTriggerSparkle,
     onNavigateBack: () => {
@@ -848,30 +1055,30 @@ export function initUniversesView({
       if (yawnCtrl) yawnCtrl.openYawnWorld(activeAuthUser);
     },
     onNavigateStoryWorkspace
-  }) : null;
+  })) : null;
 
-  yawnCinemaCtrl = typeof initYawnCinemaView === 'function' ? initYawnCinemaView({
+  yawnCinemaCtrl = typeof initYawnCinemaView === 'function' ? safeInitWorldController('yawnCinema', () => initYawnCinemaView({
     onShowToast,
     onTriggerSparkle,
     onNavigateBack: () => {
       if (yawnCinemaCtrl) yawnCinemaCtrl.closeYawnCinema();
       if (yawnCtrl) yawnCtrl.openYawnWorld(activeAuthUser);
     }
-  }) : null;
+  })) : null;
 
-  azurePalaceCtrl = typeof initAzurePalaceView === 'function' ? initAzurePalaceView({
+  azurePalaceCtrl = typeof initAzurePalaceView === 'function' ? safeInitWorldController('azurePalace', () => initAzurePalaceView({
     onShowToast,
     onTriggerSparkle,
     onNavigateBack: () => {
       if (azurePalaceCtrl) azurePalaceCtrl.closeAzurePalace();
       if (yawnCtrl) yawnCtrl.openYawnWorld(activeAuthUser);
     }
-  }) : null;
+  })) : null;
 
   // Initialize Ruben's Universe (ASH — The Dragon's Den) & The Dragon's Den Residence controllers
   let dragonDenCtrl = null;
   let ashEngineeringCtrl = null;
-  const ashCtrl = typeof initAshWorld === 'function' ? initAshWorld({
+  const ashCtrl = typeof initAshWorld === 'function' ? safeInitWorldController('ash', () => initAshWorld({
     onShowToast,
     onTriggerSparkle,
     onOpenResidence: () => {
@@ -912,32 +1119,40 @@ export function initUniversesView({
         onNavigateGames(fromView, characterKey);
       }
     }
-  }) : null;
+  })) : null;
 
-  dragonDenCtrl = typeof initDragonDenView === 'function' ? initDragonDenView({
+  dragonDenCtrl = typeof initDragonDenView === 'function' ? safeInitWorldController('dragonDen', () => initDragonDenView({
     onShowToast,
     onTriggerSparkle,
     onNavigateBack: () => {
       if (dragonDenCtrl) dragonDenCtrl.closeDragonDen();
       if (ashCtrl) ashCtrl.openAshWorld(activeAuthUser);
     }
-  }) : null;
+  })) : null;
 
-  ashEngineeringCtrl = typeof initAshEngineeringLabView === 'function' ? initAshEngineeringLabView({
+  ashEngineeringCtrl = typeof initAshEngineeringLabView === 'function' ? safeInitWorldController('ashEngineering', () => initAshEngineeringLabView({
     onShowToast,
     onTriggerSparkle,
     onNavigateBack: () => {
       if (ashEngineeringCtrl) ashEngineeringCtrl.closeEngineeringLab();
       if (ashCtrl) ashCtrl.openAshWorld(activeAuthUser);
     }
-  }) : null;
+  })) : null;
 
   // Initialize Ela's Universe (US AGAIN — THE SILENT LOTUS), Meditation Gazebo & The Silent Lotus House controllers
   let silentLotusCtrl = null;
   let usagainGazeboCtrl = null;
-  const usagainCtrl = typeof initUsAgainWorld === 'function' ? initUsAgainWorld({
+  const usagainCtrl = typeof initUsAgainWorld === 'function' ? safeInitWorldController('usAgain', () => initUsAgainWorld({
     onShowToast,
     onTriggerSparkle,
+    onPauseOtherAudio: () => {
+      pauseKidultMusicSafe({ silent: true });
+      pauseToYouMusicSafe({ silent: true });
+      pauseYawnMusicSafe({ silent: true });
+      pausePinwheelMusicSafe({ silent: true });
+      pauseHotMusicSafe({ silent: true });
+      shadowMoodCtrl?.pauseShadowMusic?.({ silent: true });
+    },
     onOpenResidence: () => {
       if (!checkUnivFeatureAllowed('us_again', 'residence')) return;
       if (usagainCtrl) usagainCtrl.closeUsAgainWorld();
@@ -976,9 +1191,9 @@ export function initUniversesView({
         onNavigatePhotobooth(fromView, characterKey);
       }
     }
-  }) : null;
+  })) : null;
 
-  silentLotusCtrl = typeof initSilentLotusView === 'function' ? initSilentLotusView({
+  silentLotusCtrl = typeof initSilentLotusView === 'function' ? safeInitWorldController('silentLotus', () => initSilentLotusView({
     onShowToast,
     onTriggerSparkle,
     onNavigateBack: () => {
@@ -991,9 +1206,9 @@ export function initUniversesView({
         onNavigateKotakPos(orig, fromChar || 'ela');
       }
     }
-  }) : null;
+  })) : null;
 
-  usagainGazeboCtrl = typeof initUsAgainGazeboView === 'function' ? initUsAgainGazeboView({
+  usagainGazeboCtrl = typeof initUsAgainGazeboView === 'function' ? safeInitWorldController('usAgainGazebo', () => initUsAgainGazeboView({
     onShowToast,
     onTriggerSparkle,
     onNavigateBack: () => {
@@ -1004,14 +1219,27 @@ export function initUniversesView({
     onNavigateOrbit: (fromView = 'view-usagain-gazebo', characterKey = 'ela') => {
       if (typeof onNavigateOrbit === 'function') onNavigateOrbit(fromView, characterKey);
     }
-  }) : null;
+  })) : null;
 
   // Initialize Royan's Universe (HOT — THE ENCHANTED ELVEN SANCTUARY), Enchanted Gazebo & The Moonpetal Manor controllers
   let moonpetalManorCtrl = null;
   let hotGazeboCtrl = null;
-  const hotCtrl = typeof initHotWorld === 'function' ? initHotWorld({
+  const hotCtrl = typeof initHotWorld === 'function' ? safeInitWorldController('hot', () => initHotWorld({
     onShowToast,
     onTriggerSparkle,
+    onPauseOtherAudio: () => {
+      pauseKidultMusicSafe({ silent: true });
+      pauseToYouMusicSafe({ silent: true });
+      pauseYawnMusicSafe({ silent: true });
+      pausePinwheelMusicSafe({ silent: true });
+      pauseUsAgainMusicSafe({ silent: true });
+      shadowMoodCtrl?.pauseShadowMusic?.({ silent: true });
+    },
+    onOpenBehind: () => {
+      if (!checkUnivFeatureAllowed('hot', 'behind')) return false;
+      hotCtrl?.openBehindHot?.();
+      return true;
+    },
     onOpenResidence: () => {
       if (!checkUnivFeatureAllowed('hot', 'residence')) return;
       if (hotCtrl) hotCtrl.closeHotWorld();
@@ -1040,9 +1268,9 @@ export function initUniversesView({
         onNavigateKotakPos(originUniv, fromChar || 'royan', initialTab || 'inbox');
       }
     }
-  }) : null;
+  })) : null;
 
-  hotGazeboCtrl = typeof initHotGazeboView === 'function' ? initHotGazeboView({
+  hotGazeboCtrl = typeof initHotGazeboView === 'function' ? safeInitWorldController('hotGazebo', () => initHotGazeboView({
     onShowToast,
     onTriggerSparkle,
     onNavigateBack: () => {
@@ -1050,16 +1278,16 @@ export function initUniversesView({
       handleOpenHotWorld(activeAuthUser);
     },
     onNavigateStoryWorkspace
-  }) : null;
+  })) : null;
 
-  moonpetalManorCtrl = typeof initMoonpetalManorView === 'function' ? initMoonpetalManorView({
+  moonpetalManorCtrl = typeof initMoonpetalManorView === 'function' ? safeInitWorldController('moonpetalManor', () => initMoonpetalManorView({
     onShowToast,
     onTriggerSparkle,
     onNavigateBack: () => {
       if (moonpetalManorCtrl) moonpetalManorCtrl.closeMoonpetalManor();
       if (hotCtrl) hotCtrl.openHotWorld(activeAuthUser);
     }
-  }) : null;
+  })) : null;
 
   // Horizontal Planet Navigation (Mouse Drag, Touch Swipe, Arrow Buttons, Dots & Keyboard)
   const islandsStage = typeof document?.querySelector === 'function' ? document.querySelector('.universes-islands-stage') : null;
@@ -1069,8 +1297,14 @@ export function initUniversesView({
   const dragHintEl = typeof document?.getElementById === 'function' ? document.getElementById('univ-drag-hint') : null;
   let suppressNextPlanetClickUntil = 0;
 
+  let profileAutoCenterTimer = null;
+  let lastAutoCenteredCharKey = null;
+  let lastManualStageScrollAt = 0;
+
   if (islandsStage) {
     islandsStage.scrollLeft = 0;
+    islandsStage.addEventListener('pointerdown', () => { lastManualStageScrollAt = Date.now(); }, { passive: true });
+    islandsStage.addEventListener('wheel', () => { lastManualStageScrollAt = Date.now(); }, { passive: true });
 
     const getPlanetCards = () => Array.from(islandsStage.querySelectorAll('.univ-island-card'));
 
@@ -1175,7 +1409,7 @@ export function initUniversesView({
     let isDragging = false;
     let dragStartX = 0;
     let dragStartScrollLeft = 0;
-    const DRAG_THRESHOLD_PX = 6;
+    const DRAG_THRESHOLD_PX = 12;
 
     islandsStage.addEventListener('pointerdown', (e) => {
       // Only handle primary mouse button for drag-to-scroll; touch uses native momentum swipe
@@ -1304,6 +1538,16 @@ export function initUniversesView({
         e.stopPropagation();
         return;
       }
+      // If user clicked a universe card in the hub while not logged into Firebase (real browser session), route cleanly to login
+      const hasActorSession = Boolean(auth?.currentUser || activeAuthUser);
+      const isDirectTestPreview = (typeof window !== 'undefined' && window.isPreviewingUniverses === true);
+      if (!hasActorSession && !isDirectTestPreview && typeof isFirebaseConfigured === 'function' && isFirebaseConfigured() && typeof onSwitchCharacter === 'function' && data?.charKey) {
+        if (onShowToast) {
+          onShowToast(`🔒 Silakan login terlebih dahulu untuk memasuki ${data.name} ✧`);
+        }
+        onSwitchCharacter(data.charKey);
+        return;
+      }
       if (univKey === 'kidult') {
         openKidultWorld(e);
       } else if (univKey === 'to_you') {
@@ -1326,7 +1570,10 @@ export function initUniversesView({
     });
 
     card.addEventListener('focus', () => {
-      card.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
+      // Only scroll on keyboard focus (:focus-visible) so mouse/touch clicks never shift cards mid-click
+      if (typeof card.matches === 'function' && card.matches(':focus-visible')) {
+        card.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
+      }
     });
   });
 
@@ -1368,6 +1615,12 @@ export function initUniversesView({
   const ALLOW_HOT_PREVIEW_ACCESS = true;
 
   function handleOpenHotWorld(eventOrUser, forcePreview = false) {
+    pauseKidultMusicSafe({ silent: true });
+    pauseToYouMusicSafe({ silent: true });
+    pauseYawnMusicSafe({ silent: true });
+    pausePinwheelMusicSafe({ silent: true });
+    pauseUsAgainMusicSafe({ silent: true });
+    shadowMoodCtrl?.pauseShadowMusic?.({ silent: true });
     const isOwner = (activeUser === 'royan') || (activeAuthUser && activeAuthUser.uid === 'swBN9XodDWRuHE5YbYmeoytrcAx2');
     const isPreview = forcePreview || (!isOwner && ALLOW_HOT_PREVIEW_ACCESS);
 
@@ -1705,6 +1958,7 @@ export function initUniversesView({
   const btnKidultEverdream = document.getElementById('btn-kidult-everdream-house');
   if (btnKidultEverdream) {
     btnKidultEverdream.addEventListener('click', (e) => {
+      pauseKidultMusicSafe({ silent: true });
       if (onTriggerSparkle) onTriggerSparkle(e.clientX, e.clientY);
       if (kidultHouseCtrl && typeof kidultHouseCtrl.openKidultHouse === 'function') {
         kidultHouseCtrl.openKidultHouse(activeCharacterKey || activeUser || 'nyanya', 'living');
@@ -1717,6 +1971,7 @@ export function initUniversesView({
   const btnKidultGH = document.getElementById('btn-kidult-greenhouse');
   if (btnKidultGH) {
     btnKidultGH.addEventListener('click', (e) => {
+      pauseKidultMusicSafe({ silent: true });
       if (onTriggerSparkle) onTriggerSparkle(e.clientX, e.clientY);
       if (greenhouseCtrl && typeof greenhouseCtrl.openGreenhouse === 'function') {
         greenhouseCtrl.openGreenhouse(activeCharacterKey || activeUser || 'nyanya');
@@ -1745,6 +2000,7 @@ export function initUniversesView({
   const btnKidultGazebo = document.getElementById('btn-kidult-gazebo');
   if (btnKidultGazebo) {
     btnKidultGazebo.addEventListener('click', (e) => {
+      pauseKidultMusicSafe({ silent: true });
       if (onTriggerSparkle) onTriggerSparkle(e.clientX, e.clientY);
       if (kidultGazeboCtrl && typeof kidultGazeboCtrl.openKidultGazebo === 'function') {
         kidultGazeboCtrl.openKidultGazebo(activeCharacterKey || activeUser || 'nyanya');
@@ -1753,6 +2009,12 @@ export function initUniversesView({
   }
 
   function openKidultWorld(event) {
+    pauseToYouMusicSafe({ silent: true });
+    pauseYawnMusicSafe({ silent: true });
+    pausePinwheelMusicSafe({ silent: true });
+    pauseUsAgainMusicSafe({ silent: true });
+    pauseHotMusicSafe({ silent: true });
+    shadowMoodCtrl?.pauseShadowMusic?.({ silent: true });
     return enterProtectedUniverse('kidult', () => {
       closeAllUnivModals();
       closeToYouLocationPanel();
@@ -1794,6 +2056,7 @@ export function initUniversesView({
       // Load persistent state and decorations from Firestore (Fase 8)
       loadUniverseState('nyanya', activeAuthUser);
       restoreKidultMood();
+      kidultMusicCtrl?.syncAudioMutePreference?.();
 
       if (onTriggerSparkle) {
         const x = event ? event.clientX : window.innerWidth / 2;
@@ -1808,8 +2071,9 @@ export function initUniversesView({
   }
 
   function closeKidultWorld() {
+    pauseKidultMusicSafe({ silent: true });
     flushPendingUniverseSave();
-    stopActiveUniverseVisitSession({ reason: 'user_exit', graceful: true }).catch(() => {});
+    stopActiveUniverseVisitSession({ reason: 'user_exit', graceful: true }).catch(() => { });
     getRulesCtrl()?.syncActiveUniverseFloatingUI(null);
     closeKidultLocationPanel();
     if (typeof closeBehindWitch === 'function') {
@@ -2004,11 +2268,13 @@ export function initUniversesView({
         onTriggerSparkle(e.clientX || window.innerWidth / 2, e.clientY || window.innerHeight / 2);
       }
       if (loc.actionType === 'greenhouse') {
+        pauseKidultMusicSafe({ silent: true });
         closeKidultLocationPanel();
         if (greenhouseCtrl && typeof greenhouseCtrl.openGreenhouse === 'function') {
           greenhouseCtrl.openGreenhouse(activeCharacterKey || activeUser || 'nyanya');
         }
       } else if (loc.actionType === 'everdream_house') {
+        pauseKidultMusicSafe({ silent: true });
         closeKidultLocationPanel();
         if (kidultHouseCtrl && typeof kidultHouseCtrl.openKidultHouse === 'function') {
           kidultHouseCtrl.openKidultHouse(activeCharacterKey || activeUser || 'nyanya', 'living');
@@ -2016,11 +2282,13 @@ export function initUniversesView({
           everdreamHouseCtrl.openEverdreamHouse('exterior');
         }
       } else if (loc.actionType === 'kidult_gazebo') {
+        pauseKidultMusicSafe({ silent: true });
         closeKidultLocationPanel();
         if (kidultGazeboCtrl && typeof kidultGazeboCtrl.openKidultGazebo === 'function') {
           kidultGazeboCtrl.openKidultGazebo(activeCharacterKey || activeUser || 'nyanya');
         }
       } else if (loc.actionType === 'orbit' && typeof onNavigateOrbit === 'function') {
+        pauseKidultMusicSafe({ silent: true });
         closeKidultLocationPanel();
         if (viewKidultWorld) {
           viewKidultWorld.classList.remove('active');
@@ -2028,6 +2296,7 @@ export function initUniversesView({
         }
         onNavigateOrbit('view-kidult-world');
       } else if (loc.actionType === 'star_messages' && typeof onNavigateStarMessages === 'function') {
+        pauseKidultMusicSafe({ silent: true });
         closeKidultLocationPanel();
         if (viewKidultWorld) {
           viewKidultWorld.classList.remove('active');
@@ -2035,6 +2304,7 @@ export function initUniversesView({
         }
         onNavigateStarMessages('kidult');
       } else if (loc.actionType === 'kotak_pos' && typeof onNavigateKotakPos === 'function') {
+        pauseKidultMusicSafe({ silent: true });
         closeKidultLocationPanel();
         if (viewKidultWorld) {
           viewKidultWorld.classList.remove('active');
@@ -2042,6 +2312,7 @@ export function initUniversesView({
         }
         onNavigateKotakPos('kidult');
       } else if (loc.actionType === 'moments' && typeof onNavigateMoments === 'function') {
+        pauseKidultMusicSafe({ silent: true });
         closeKidultLocationPanel();
         if (viewKidultWorld) {
           viewKidultWorld.classList.remove('active');
@@ -2077,6 +2348,7 @@ export function initUniversesView({
   const btnKidultStory = document.getElementById('btn-kidult-story');
   if (btnKidultStory) {
     btnKidultStory.addEventListener('click', () => {
+      pauseKidultMusicSafe({ silent: true });
       if (typeof onNavigateStoryWorkspace === 'function') {
         if (viewKidultWorld) viewKidultWorld.classList.remove('active');
         onNavigateStoryWorkspace('view-kidult-world', 'my-works');
@@ -2087,6 +2359,7 @@ export function initUniversesView({
   const btnKidultPhotobooth = document.getElementById('btn-kidult-photobooth');
   if (btnKidultPhotobooth) {
     btnKidultPhotobooth.addEventListener('click', () => {
+      pauseKidultMusicSafe({ silent: true });
       if (typeof onNavigatePhotobooth === 'function') {
         if (viewKidultWorld) viewKidultWorld.classList.remove('active');
         onNavigatePhotobooth('view-kidult-world', 'nyanya');
@@ -2102,6 +2375,7 @@ export function initUniversesView({
   const btnKidultOrbit = document.getElementById('btn-kidult-nav-orbit');
   if (btnKidultOrbit) {
     btnKidultOrbit.addEventListener('click', (e) => {
+      pauseKidultMusicSafe({ silent: true });
       if (onTriggerSparkle) onTriggerSparkle(e.clientX, e.clientY);
       if (typeof onNavigateOrbit === 'function') {
         onNavigateOrbit('view-kidult-world', 'nyanya');
@@ -2111,6 +2385,7 @@ export function initUniversesView({
   const btnKidultStarMessages = document.getElementById('btn-kidult-star-messages');
   if (btnKidultStarMessages) {
     btnKidultStarMessages.addEventListener('click', (e) => {
+      pauseKidultMusicSafe({ silent: true });
       if (onTriggerSparkle) {
         onTriggerSparkle(e.clientX || window.innerWidth / 4, e.clientY || 180);
       }
@@ -2130,6 +2405,7 @@ export function initUniversesView({
   const btnKidultGallery = document.getElementById('btn-kidult-gallery');
   if (btnKidultGallery) {
     btnKidultGallery.addEventListener('click', (e) => {
+      pauseKidultMusicSafe({ silent: true });
       if (onTriggerSparkle) {
         onTriggerSparkle(e.clientX || window.innerWidth - 60, e.clientY || window.innerHeight - 60);
       }
@@ -2156,9 +2432,216 @@ export function initUniversesView({
   const moodOptionPills = document.querySelectorAll('.mood-option-pill');
   const btnKidultMoodPlay = document.getElementById('btn-kidult-mood-play');
   const kidultMusicIcon = document.getElementById('kidult-music-icon');
+  const btnKidultMusicMute = document.getElementById('btn-kidult-music-mute');
+  const sliderKidultMusicVol = document.getElementById('slider-kidult-music-vol');
+  const kidultAudioEl = document.getElementById('kidult-mood-audio')
+    || (typeof Audio === 'function' ? new Audio(KIDULT_AUDIO_URL) : null);
 
   let currentKidultMoodKey = 'tenang';
   let isKidultMusicActive = false;
+
+  function readKidultGlobalMute() {
+    try {
+      return localStorage.getItem(KIDULT_GLOBAL_MUTE_STORAGE_KEY) === 'true';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function writeKidultGlobalMute(muted) {
+    try {
+      localStorage.setItem(KIDULT_GLOBAL_MUTE_STORAGE_KEY, muted ? 'true' : 'false');
+    } catch (_) { }
+  }
+
+  function readKidultSavedVolume() {
+    try {
+      const raw = localStorage.getItem(KIDULT_VOLUME_STORAGE_KEY);
+      if (raw !== null) {
+        const parsed = parseFloat(raw);
+        if (!Number.isNaN(parsed)) {
+          return Math.max(0, Math.min(1, parsed));
+        }
+      }
+    } catch (_) { }
+    return 0.7;
+  }
+
+  let kidultMusicVolume = readKidultSavedVolume();
+  let isKidultMusicMuted = readKidultGlobalMute();
+
+  function updateKidultMusicUI() {
+    if (kidultMoodSong) {
+      kidultMoodSong.textContent = KIDULT_TRACK_DISPLAY;
+      kidultMoodSong.title = `${KIDULT_TRACK_TITLE} — ${KIDULT_TRACK_ARTIST}`;
+    }
+    if (btnKidultMoodPlay) {
+      btnKidultMoodPlay.classList.toggle('is-playing', isKidultMusicActive);
+      btnKidultMoodPlay.setAttribute('aria-pressed', isKidultMusicActive ? 'true' : 'false');
+      btnKidultMoodPlay.title = isKidultMusicActive
+        ? `Jeda ${KIDULT_TRACK_TITLE} — ${KIDULT_TRACK_ARTIST}`
+        : `Putar ${KIDULT_TRACK_TITLE} — ${KIDULT_TRACK_ARTIST}`;
+    }
+    if (kidultMusicIcon) {
+      kidultMusicIcon.textContent = isKidultMusicActive ? '⏸' : '▶';
+    }
+    if (btnKidultMusicMute) {
+      btnKidultMusicMute.classList.toggle('is-muted', isKidultMusicMuted || kidultMusicVolume === 0);
+      btnKidultMusicMute.setAttribute('aria-pressed', isKidultMusicMuted ? 'true' : 'false');
+      btnKidultMusicMute.textContent = (isKidultMusicMuted || kidultMusicVolume === 0)
+        ? '🔇'
+        : (kidultMusicVolume <= 0.45 ? '🔉' : '🔊');
+    }
+    if (sliderKidultMusicVol) {
+      sliderKidultMusicVol.value = isKidultMusicMuted ? 0 : Math.round(kidultMusicVolume * 100);
+    }
+  }
+
+  function syncKidultAudioProperties() {
+    if (!kidultAudioEl) {
+      updateKidultMusicUI();
+      return;
+    }
+    if (!kidultAudioEl.src) {
+      kidultAudioEl.src = KIDULT_AUDIO_URL;
+    }
+    kidultAudioEl.loop = true;
+    kidultAudioEl.autoplay = false;
+    kidultAudioEl.muted = Boolean(isKidultMusicMuted);
+    kidultAudioEl.volume = isKidultMusicMuted ? 0 : kidultMusicVolume;
+    updateKidultMusicUI();
+  }
+
+  function pauseKidultMusic({ silent = true } = {}) {
+    isKidultMusicActive = false;
+    if (kidultAudioEl && !kidultAudioEl.paused) {
+      try {
+        kidultAudioEl.pause();
+      } catch (_) { }
+    }
+    updateKidultMusicUI();
+    if (!silent && onShowToast) {
+      onShowToast(`⏸ ${KIDULT_TRACK_TITLE} — ${KIDULT_TRACK_ARTIST} dijeda ✧`);
+    }
+  }
+
+  async function playKidultMusic({ silent = false } = {}) {
+    isKidultMusicMuted = readKidultGlobalMute();
+    syncKidultAudioProperties();
+
+    shadowMoodCtrl?.pauseShadowMusic?.({ silent: true });
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      try {
+        window.dispatchEvent(new CustomEvent('olu:universe-bgm-start', {
+          detail: { source: 'kidult-mood' }
+        }));
+      } catch (_) { }
+    }
+
+    if (!kidultAudioEl) return false;
+    if (!kidultAudioEl.src) {
+      kidultAudioEl.src = KIDULT_AUDIO_URL;
+    }
+
+    isKidultMusicActive = true;
+    updateKidultMusicUI();
+
+    try {
+      const playPromise = kidultAudioEl.play();
+      if (playPromise && typeof playPromise.then === 'function') {
+        await playPromise;
+      }
+      if (!silent && onShowToast) {
+        if (isKidultMusicMuted || kidultMusicVolume === 0) {
+          onShowToast(`🔇 Audio sedang bisu (Mute) · ${KIDULT_TRACK_TITLE} — ${KIDULT_TRACK_ARTIST}`);
+        } else {
+          onShowToast(`♫ Memutar: ${KIDULT_TRACK_TITLE} — ${KIDULT_TRACK_ARTIST} ✧`);
+        }
+      }
+      return true;
+    } catch (err) {
+      isKidultMusicActive = false;
+      updateKidultMusicUI();
+      if (!silent && onShowToast) {
+        onShowToast(`✧ Klik tombol Putar untuk mendengarkan ${KIDULT_TRACK_TITLE} — ${KIDULT_TRACK_ARTIST}`);
+      }
+      console.warn('KIDULT audio playback prevented or unavailable:', err);
+      return false;
+    }
+  }
+
+  function toggleKidultMusic() {
+    if (isKidultMusicActive) {
+      pauseKidultMusic({ silent: false });
+    } else {
+      playKidultMusic({ silent: false });
+    }
+  }
+
+  function setKidultMusicVolume(nextVol, { persist = true } = {}) {
+    const clamped = Math.max(0, Math.min(1, Number(nextVol)));
+    kidultMusicVolume = Number.isNaN(clamped) ? 0.7 : clamped;
+    if (kidultMusicVolume > 0 && isKidultMusicMuted) {
+      isKidultMusicMuted = false;
+      writeKidultGlobalMute(false);
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+        try {
+          window.dispatchEvent(new CustomEvent('olu:audio-muted-change', { detail: { muted: false, source: 'kidult-mood' } }));
+        } catch (_) { }
+      }
+    }
+    if (persist) {
+      try { localStorage.setItem(KIDULT_VOLUME_STORAGE_KEY, String(kidultMusicVolume)); } catch (_) { }
+    }
+    syncKidultAudioProperties();
+  }
+
+  function setKidultMusicMuted(nextMuted, { persist = true, notify = true } = {}) {
+    isKidultMusicMuted = Boolean(nextMuted);
+    if (persist) {
+      writeKidultGlobalMute(isKidultMusicMuted);
+    }
+    syncKidultAudioProperties();
+    if (notify && typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      try {
+        window.dispatchEvent(new CustomEvent('olu:audio-muted-change', { detail: { muted: isKidultMusicMuted, source: 'kidult-mood' } }));
+      } catch (_) { }
+    }
+    return isKidultMusicMuted;
+  }
+
+  function toggleKidultMusicMute() {
+    const next = setKidultMusicMuted(!isKidultMusicMuted, { persist: true, notify: true });
+    if (onShowToast) {
+      onShowToast(next
+        ? `🔇 Audio KIDULT dibisukan (${KIDULT_TRACK_TITLE} — ${KIDULT_TRACK_ARTIST})`
+        : `🔊 Audio KIDULT aktif (${KIDULT_TRACK_TITLE} — ${KIDULT_TRACK_ARTIST})`);
+    }
+    return next;
+  }
+
+  function syncKidultAudioMutePreference() {
+    isKidultMusicMuted = readKidultGlobalMute();
+    syncKidultAudioProperties();
+  }
+
+  kidultMusicCtrl = {
+    playKidultMusic,
+    pauseKidultMusic,
+    toggleKidultMusic,
+    setKidultMusicVolume,
+    setKidultMusicMuted,
+    toggleKidultMusicMute,
+    syncAudioMutePreference: syncKidultAudioMutePreference,
+    getMusicStatus: () => ({
+      title: KIDULT_TRACK_TITLE,
+      artist: KIDULT_TRACK_ARTIST,
+      src: KIDULT_AUDIO_URL,
+      isPlaying: isKidultMusicActive,
+      isMuted: isKidultMusicMuted,
+      volume: kidultMusicVolume
+    })
+  };
 
   function applyKidultMood(moodKey, saveToState = true) {
     const moodData = KIDULT_MOODS[moodKey] || KIDULT_MOODS.tenang;
@@ -2171,7 +2654,8 @@ export function initUniversesView({
       kidultMoodText.textContent = moodData.label;
     }
     if (kidultMoodSong) {
-      kidultMoodSong.textContent = moodData.songTitle;
+      kidultMoodSong.textContent = KIDULT_TRACK_DISPLAY;
+      kidultMoodSong.title = `${KIDULT_TRACK_TITLE} — ${KIDULT_TRACK_ARTIST}`;
     }
 
     // Update active pill styling
@@ -2191,7 +2675,7 @@ export function initUniversesView({
       }
 
       // 2. Persist in localStorage per UID
-      const userUid = activeAuthUser?.uid || '1uwba7MrGVU3xHu57VVLvztskrg2';
+      const userUid = activeAuthUser?.uid || NYANYA_UID;
       try {
         localStorage.setItem(`olu_kidult_mood_${userUid}`, moodData.id);
       } catch (_) { }
@@ -2201,15 +2685,15 @@ export function initUniversesView({
       }
       if (onShowToast) {
         onShowToast(isKidultMusicActive
-          ? `✨ Mood hari ini: ${moodData.icon} ${moodData.label} · Memutar: ${moodData.songTitle} ♫`
-          : `✨ Mood hari ini: ${moodData.icon} ${moodData.label} · Rekomendasi lagu: ${moodData.songTitle} ♫`
+          ? `✨ Mood hari ini: ${moodData.icon} ${moodData.label} · Memutar: ${KIDULT_TRACK_TITLE} — ${KIDULT_TRACK_ARTIST} ♫`
+          : `✨ Mood hari ini: ${moodData.icon} ${moodData.label} · ${KIDULT_TRACK_DISPLAY}`
         );
       }
     }
   }
 
   function restoreKidultMood() {
-    const userUid = activeAuthUser?.uid || '1uwba7MrGVU3xHu57VVLvztskrg2';
+    const userUid = activeAuthUser?.uid || NYANYA_UID;
     let savedMood = null;
     try {
       savedMood = localStorage.getItem(`olu_kidult_mood_${userUid}`);
@@ -2266,22 +2750,71 @@ export function initUniversesView({
     }
   });
 
+  // Configure KIDULT MP3 player safely (zero autoplay on page load)
+  if (kidultAudioEl) {
+    kidultAudioEl.preload = 'none';
+    kidultAudioEl.loop = true;
+    kidultAudioEl.autoplay = false;
+    kidultAudioEl.src = KIDULT_AUDIO_URL;
+    kidultAudioEl.addEventListener('play', () => {
+      isKidultMusicActive = true;
+      updateKidultMusicUI();
+    });
+    kidultAudioEl.addEventListener('pause', () => {
+      if (isKidultMusicActive) {
+        isKidultMusicActive = false;
+        updateKidultMusicUI();
+      }
+    });
+    kidultAudioEl.addEventListener('ended', () => {
+      if (!kidultAudioEl.loop) {
+        isKidultMusicActive = false;
+        updateKidultMusicUI();
+      }
+    });
+    syncKidultAudioProperties();
+  }
+
   if (btnKidultMoodPlay) {
     btnKidultMoodPlay.addEventListener('click', (e) => {
       e.stopPropagation();
-      isKidultMusicActive = !isKidultMusicActive;
-      const moodData = KIDULT_MOODS[currentKidultMoodKey] || KIDULT_MOODS.tenang;
-      if (kidultMusicIcon) {
-        kidultMusicIcon.textContent = isKidultMusicActive ? '⏸' : '▶';
-      }
       if (onTriggerSparkle) {
         onTriggerSparkle(e.clientX || 120, e.clientY || window.innerHeight - 80);
       }
-      if (onShowToast) {
-        onShowToast(isKidultMusicActive
-          ? `♫ Memutar ${moodData.songTitle}: ${moodData.songDesc} ✧`
-          : '⏸ Alunan musik suasana dijeda ✧'
-        );
+      toggleKidultMusic();
+    });
+  }
+
+  if (btnKidultMusicMute) {
+    btnKidultMusicMute.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleKidultMusicMute();
+    });
+  }
+
+  if (sliderKidultMusicVol) {
+    sliderKidultMusicVol.addEventListener('input', (e) => {
+      e.stopPropagation();
+      const val = parseFloat(e.target.value);
+      setKidultMusicVolume(Number.isNaN(val) ? 0.7 : val / 100);
+    });
+    sliderKidultMusicVol.addEventListener('click', (e) => e.stopPropagation());
+  }
+
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('olu:universe-bgm-start', (e) => {
+      if (e?.detail?.source && e.detail.source !== 'kidult-mood') {
+        pauseKidultMusic({ silent: true });
+      }
+    });
+    window.addEventListener('olu:audio-muted-change', (e) => {
+      if (e?.detail?.source !== 'kidult-mood') {
+        syncKidultAudioMutePreference();
+      }
+    });
+    window.addEventListener('storage', (e) => {
+      if (e?.key === KIDULT_GLOBAL_MUTE_STORAGE_KEY) {
+        syncKidultAudioMutePreference();
       }
     });
   }
@@ -2318,10 +2851,15 @@ export function initUniversesView({
   const btnToggleToYouMoodPicker = document.getElementById('btn-toggle-toyou-mood-picker');
   const btnToYouMoodPlay = document.getElementById('btn-toyou-mood-play');
   const toyouMusicIcon = document.getElementById('toyou-music-icon');
+  const btnToYouMusicMute = document.getElementById('btn-toyou-music-mute');
+  const sliderToYouMusicVol = document.getElementById('slider-toyou-music-vol');
+  const toyouAudioEl = document.getElementById('toyou-mood-audio')
+    || (typeof Audio === 'function' ? new Audio(TOYOU_AUDIO_URL) : null);
 
   const btnToYouOrbit = document.getElementById('btn-toyou-nav-orbit');
   if (btnToYouOrbit) {
     btnToYouOrbit.addEventListener('click', (e) => {
+      pauseToYouMusicSafe({ silent: true });
       if (onTriggerSparkle) onTriggerSparkle(e.clientX, e.clientY);
       if (typeof onNavigateOrbit === 'function') {
         onNavigateOrbit('view-toyou-world', 'lala');
@@ -2338,6 +2876,7 @@ export function initUniversesView({
     onShowToast,
     onTriggerSparkle,
     onOpenKotakPos: (initialTab = 'inbox', prefillOptions = null) => {
+      if (!checkUnivFeatureAllowed('shadow', 'mailbox')) return;
       if (typeof onNavigateKotakPos === 'function') {
         onNavigateKotakPos('shadow', 'lele', initialTab, prefillOptions);
       }
@@ -2389,6 +2928,12 @@ export function initUniversesView({
   }) : null;
 
   function openToYouWorld(event) {
+    pauseKidultMusicSafe({ silent: true });
+    pauseYawnMusicSafe({ silent: true });
+    pausePinwheelMusicSafe({ silent: true });
+    pauseUsAgainMusicSafe({ silent: true });
+    pauseHotMusicSafe({ silent: true });
+    shadowMoodCtrl?.pauseShadowMusic?.({ silent: true });
     return enterProtectedUniverse('to_you', () => {
       closeAllUnivModals();
       closeKidultLocationPanel();
@@ -2429,6 +2974,7 @@ export function initUniversesView({
       // Load persistent state and decorations from Firestore (Fase 8)
       loadUniverseState('lala', activeAuthUser);
       restoreToYouMood();
+      toyouMusicCtrl?.syncAudioMutePreference?.();
       subscribeToYouMailboxUnread(activeAuthUser?.uid);
 
       if (onTriggerSparkle) {
@@ -2444,8 +2990,9 @@ export function initUniversesView({
   }
 
   function closeToYouWorld() {
+    pauseToYouMusicSafe({ silent: true });
     flushPendingUniverseSave();
-    stopActiveUniverseVisitSession({ reason: 'user_exit', graceful: true }).catch(() => {});
+    stopActiveUniverseVisitSession({ reason: 'user_exit', graceful: true }).catch(() => { });
     getRulesCtrl()?.syncActiveUniverseFloatingUI(null);
     closeToYouLocationPanel();
     if (typeof toyouMailboxUnsub === 'function') {
@@ -2552,6 +3099,7 @@ export function initUniversesView({
       const locKey = btn.getAttribute('data-toyou-loc');
       if (locKey === 'gazebo' && activeToYouLocationKey === 'gazebo') {
         if (toyouGazeboCtrl && typeof toyouGazeboCtrl.openToyouGazebo === 'function') {
+          pauseToYouMusicSafe({ silent: true });
           closeToYouLocationPanel();
           if (viewToYouWorld) {
             viewToYouWorld.classList.remove('active');
@@ -2563,6 +3111,7 @@ export function initUniversesView({
       }
       if (locKey === 'atelier' && activeToYouLocationKey === 'atelier') {
         if (fairyAtelierCtrl && typeof fairyAtelierCtrl.openFairyAtelier === 'function') {
+          pauseToYouMusicSafe({ silent: true });
           closeToYouLocationPanel();
           if (viewToYouWorld) {
             viewToYouWorld.classList.remove('active');
@@ -2575,6 +3124,7 @@ export function initUniversesView({
       if (locKey === 'rumah' && activeToYouLocationKey === 'rumah') {
         // If already selected and clicked again, enter immediately
         if (bloomCottageCtrl && typeof bloomCottageCtrl.openBloomCottage === 'function') {
+          pauseToYouMusicSafe({ silent: true });
           closeToYouLocationPanel();
           if (viewToYouWorld) {
             viewToYouWorld.classList.remove('active');
@@ -2585,6 +3135,7 @@ export function initUniversesView({
         }
       }
       if (locKey === 'kotak_pos' && activeToYouLocationKey === 'kotak_pos') {
+        pauseToYouMusicSafe({ silent: true });
         closeToYouLocationPanel();
         if (viewToYouWorld) {
           viewToYouWorld.classList.remove('active');
@@ -2606,6 +3157,7 @@ export function initUniversesView({
       if (locKey === 'rumah' && activeToYouLocationKey === 'rumah') {
         // If already selected and clicked again, enter immediately
         if (bloomCottageCtrl && typeof bloomCottageCtrl.openBloomCottage === 'function') {
+          pauseToYouMusicSafe({ silent: true });
           closeToYouLocationPanel();
           if (viewToYouWorld) {
             viewToYouWorld.classList.remove('active');
@@ -2624,6 +3176,7 @@ export function initUniversesView({
       e.stopPropagation();
       const locKey = btn.getAttribute('data-toyou-loc');
       if (locKey === 'gazebo' && toyouGazeboCtrl && typeof toyouGazeboCtrl.openToyouGazebo === 'function') {
+        pauseToYouMusicSafe({ silent: true });
         closeToYouLocationPanel();
         if (viewToYouWorld) {
           viewToYouWorld.classList.remove('active');
@@ -2633,6 +3186,7 @@ export function initUniversesView({
         return;
       }
       if (locKey === 'atelier' && fairyAtelierCtrl && typeof fairyAtelierCtrl.openFairyAtelier === 'function') {
+        pauseToYouMusicSafe({ silent: true });
         closeToYouLocationPanel();
         if (viewToYouWorld) {
           viewToYouWorld.classList.remove('active');
@@ -2642,6 +3196,7 @@ export function initUniversesView({
         return;
       }
       if (locKey === 'kotak_pos' && typeof onNavigateKotakPos === 'function') {
+        pauseToYouMusicSafe({ silent: true });
         closeToYouLocationPanel();
         if (viewToYouWorld) {
           viewToYouWorld.classList.remove('active');
@@ -2677,6 +3232,7 @@ export function initUniversesView({
         onTriggerSparkle(e.clientX || window.innerWidth / 2, e.clientY || window.innerHeight / 2);
       }
       if (loc.actionType === 'toyou_gazebo') {
+        pauseToYouMusicSafe({ silent: true });
         closeToYouLocationPanel();
         if (viewToYouWorld) {
           viewToYouWorld.classList.remove('active');
@@ -2686,6 +3242,7 @@ export function initUniversesView({
           toyouGazeboCtrl.openToyouGazebo(activeCharacterKey || activeUser || 'lala');
         }
       } else if (loc.actionType === 'fairy_atelier') {
+        pauseToYouMusicSafe({ silent: true });
         closeToYouLocationPanel();
         if (viewToYouWorld) {
           viewToYouWorld.classList.remove('active');
@@ -2695,6 +3252,7 @@ export function initUniversesView({
           fairyAtelierCtrl.openFairyAtelier(activeCharacterKey || activeUser || 'lala');
         }
       } else if (loc.actionType === 'bloom_cottage') {
+        pauseToYouMusicSafe({ silent: true });
         closeToYouLocationPanel();
         if (viewToYouWorld) {
           viewToYouWorld.classList.remove('active');
@@ -2704,6 +3262,7 @@ export function initUniversesView({
           bloomCottageCtrl.openBloomCottage(activeCharacterKey || activeUser || 'lala');
         }
       } else if (loc.actionType === 'orbit' && typeof onNavigateOrbit === 'function') {
+        pauseToYouMusicSafe({ silent: true });
         closeToYouLocationPanel();
         if (viewToYouWorld) {
           viewToYouWorld.classList.remove('active');
@@ -2711,6 +3270,7 @@ export function initUniversesView({
         }
         onNavigateOrbit('view-toyou-world');
       } else if (loc.actionType === 'star_messages' && typeof onNavigateStarMessages === 'function') {
+        pauseToYouMusicSafe({ silent: true });
         closeToYouLocationPanel();
         if (viewToYouWorld) {
           viewToYouWorld.classList.remove('active');
@@ -2718,6 +3278,7 @@ export function initUniversesView({
         }
         onNavigateStarMessages('to_you');
       } else if (loc.actionType === 'kotak_pos' && typeof onNavigateKotakPos === 'function') {
+        pauseToYouMusicSafe({ silent: true });
         closeToYouLocationPanel();
         if (viewToYouWorld) {
           viewToYouWorld.classList.remove('active');
@@ -2725,6 +3286,7 @@ export function initUniversesView({
         }
         onNavigateKotakPos('to_you');
       } else if (loc.actionType === 'moments' && typeof onNavigateMoments === 'function') {
+        pauseToYouMusicSafe({ silent: true });
         closeToYouLocationPanel();
         if (viewToYouWorld) {
           viewToYouWorld.classList.remove('active');
@@ -2763,6 +3325,7 @@ export function initUniversesView({
   const btnToYouStory = document.getElementById('btn-toyou-story');
   if (btnToYouStory) {
     btnToYouStory.addEventListener('click', () => {
+      pauseToYouMusicSafe({ silent: true });
       if (typeof onNavigateStoryWorkspace === 'function') {
         if (viewToYouWorld) viewToYouWorld.classList.remove('active');
         onNavigateStoryWorkspace('view-toyou-world', 'my-works');
@@ -2773,6 +3336,7 @@ export function initUniversesView({
   const btnToYouPhotobooth = document.getElementById('btn-toyou-photobooth');
   if (btnToYouPhotobooth) {
     btnToYouPhotobooth.addEventListener('click', () => {
+      pauseToYouMusicSafe({ silent: true });
       if (typeof onNavigatePhotobooth === 'function') {
         if (viewToYouWorld) viewToYouWorld.classList.remove('active');
         onNavigatePhotobooth('view-toyou-world', 'lala');
@@ -2860,10 +3424,214 @@ export function initUniversesView({
   }
 
   // ==========================================================
-  // TO YOU — MINIMALIST MOOD PICKER & FAIRY MUSIC CONTROLLER (LALA ☼)
+  // TO YOU — MINIMALIST MOOD PICKER & MUSIC PLAYER (LALA ☼)
   // ==========================================================
   let currentToYouMoodKey = 'tenang';
   let isToYouMusicActive = false;
+
+  function readToYouGlobalMute() {
+    try {
+      return localStorage.getItem(TOYOU_GLOBAL_MUTE_STORAGE_KEY) === 'true';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function writeToYouGlobalMute(muted) {
+    try {
+      localStorage.setItem(TOYOU_GLOBAL_MUTE_STORAGE_KEY, muted ? 'true' : 'false');
+    } catch (_) { }
+  }
+
+  function readToYouSavedVolume() {
+    try {
+      const raw = localStorage.getItem(TOYOU_VOLUME_STORAGE_KEY);
+      if (raw !== null) {
+        const parsed = parseFloat(raw);
+        if (!Number.isNaN(parsed)) {
+          return Math.max(0, Math.min(1, parsed));
+        }
+      }
+    } catch (_) { }
+    return 0.7;
+  }
+
+  let toyouMusicVolume = readToYouSavedVolume();
+  let isToYouMusicMuted = readToYouGlobalMute();
+
+  function updateToYouMusicUI() {
+    if (toyouMoodSong) {
+      toyouMoodSong.textContent = TOYOU_TRACK_DISPLAY;
+      toyouMoodSong.title = `${TOYOU_TRACK_TITLE} — ${TOYOU_TRACK_ARTIST}`;
+    }
+    if (btnToYouMoodPlay) {
+      btnToYouMoodPlay.classList.toggle('is-playing', isToYouMusicActive);
+      btnToYouMoodPlay.setAttribute('aria-pressed', isToYouMusicActive ? 'true' : 'false');
+      btnToYouMoodPlay.title = isToYouMusicActive
+        ? `Jeda ${TOYOU_TRACK_TITLE} — ${TOYOU_TRACK_ARTIST}`
+        : `Putar ${TOYOU_TRACK_TITLE} — ${TOYOU_TRACK_ARTIST}`;
+    }
+    if (toyouMusicIcon) {
+      toyouMusicIcon.textContent = isToYouMusicActive ? '⏸' : '▶';
+    }
+    if (btnToYouMusicMute) {
+      btnToYouMusicMute.classList.toggle('is-muted', isToYouMusicMuted || toyouMusicVolume === 0);
+      btnToYouMusicMute.setAttribute('aria-pressed', isToYouMusicMuted ? 'true' : 'false');
+      btnToYouMusicMute.textContent = (isToYouMusicMuted || toyouMusicVolume === 0)
+        ? '🔇'
+        : (toyouMusicVolume <= 0.45 ? '🔉' : '🔊');
+    }
+    if (sliderToYouMusicVol) {
+      sliderToYouMusicVol.value = isToYouMusicMuted ? 0 : Math.round(toyouMusicVolume * 100);
+    }
+  }
+
+  function syncToYouAudioProperties() {
+    if (!toyouAudioEl) {
+      updateToYouMusicUI();
+      return;
+    }
+    if (!toyouAudioEl.src) {
+      toyouAudioEl.src = TOYOU_AUDIO_URL;
+    }
+    toyouAudioEl.loop = true;
+    toyouAudioEl.autoplay = false;
+    toyouAudioEl.muted = Boolean(isToYouMusicMuted);
+    toyouAudioEl.volume = isToYouMusicMuted ? 0 : toyouMusicVolume;
+    updateToYouMusicUI();
+  }
+
+  function pauseToYouMusic({ silent = true } = {}) {
+    isToYouMusicActive = false;
+    if (toyouAudioEl && !toyouAudioEl.paused) {
+      try {
+        toyouAudioEl.pause();
+      } catch (_) { }
+    }
+    updateToYouMusicUI();
+    if (!silent && onShowToast) {
+      onShowToast(`⏸ ${TOYOU_TRACK_TITLE} — ${TOYOU_TRACK_ARTIST} dijeda ☼`);
+    }
+  }
+
+  async function playToYouMusic({ silent = false } = {}) {
+    isToYouMusicMuted = readToYouGlobalMute();
+    syncToYouAudioProperties();
+
+    pauseKidultMusicSafe({ silent: true });
+    shadowMoodCtrl?.pauseShadowMusic?.({ silent: true });
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      try {
+        window.dispatchEvent(new CustomEvent('olu:universe-bgm-start', {
+          detail: { source: 'toyou-mood' }
+        }));
+      } catch (_) { }
+    }
+
+    if (!toyouAudioEl) return false;
+    if (!toyouAudioEl.src) {
+      toyouAudioEl.src = TOYOU_AUDIO_URL;
+    }
+
+    isToYouMusicActive = true;
+    updateToYouMusicUI();
+
+    try {
+      const playPromise = toyouAudioEl.play();
+      if (playPromise && typeof playPromise.then === 'function') {
+        await playPromise;
+      }
+      if (!silent && onShowToast) {
+        if (isToYouMusicMuted || toyouMusicVolume === 0) {
+          onShowToast(`🔇 Audio sedang bisu (Mute) · ${TOYOU_TRACK_TITLE} — ${TOYOU_TRACK_ARTIST}`);
+        } else {
+          onShowToast(`♫ Memutar: ${TOYOU_TRACK_TITLE} — ${TOYOU_TRACK_ARTIST} ☼`);
+        }
+      }
+      return true;
+    } catch (err) {
+      isToYouMusicActive = false;
+      updateToYouMusicUI();
+      if (!silent && onShowToast) {
+        onShowToast(`☼ Klik tombol Putar untuk mendengarkan ${TOYOU_TRACK_TITLE} — ${TOYOU_TRACK_ARTIST}`);
+      }
+      console.warn('TO YOU audio playback prevented or unavailable:', err);
+      return false;
+    }
+  }
+
+  function toggleToYouMusic() {
+    if (isToYouMusicActive) {
+      pauseToYouMusic({ silent: false });
+    } else {
+      playToYouMusic({ silent: false });
+    }
+  }
+
+  function setToYouMusicVolume(nextVol, { persist = true } = {}) {
+    const clamped = Math.max(0, Math.min(1, Number(nextVol)));
+    toyouMusicVolume = Number.isNaN(clamped) ? 0.7 : clamped;
+    if (toyouMusicVolume > 0 && isToYouMusicMuted) {
+      isToYouMusicMuted = false;
+      writeToYouGlobalMute(false);
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+        try {
+          window.dispatchEvent(new CustomEvent('olu:audio-muted-change', { detail: { muted: false, source: 'toyou-mood' } }));
+        } catch (_) { }
+      }
+    }
+    if (persist) {
+      try { localStorage.setItem(TOYOU_VOLUME_STORAGE_KEY, String(toyouMusicVolume)); } catch (_) { }
+    }
+    syncToYouAudioProperties();
+  }
+
+  function setToYouMusicMuted(nextMuted, { persist = true, notify = true } = {}) {
+    isToYouMusicMuted = Boolean(nextMuted);
+    if (persist) {
+      writeToYouGlobalMute(isToYouMusicMuted);
+    }
+    syncToYouAudioProperties();
+    if (notify && typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      try {
+        window.dispatchEvent(new CustomEvent('olu:audio-muted-change', { detail: { muted: isToYouMusicMuted, source: 'toyou-mood' } }));
+      } catch (_) { }
+    }
+    return isToYouMusicMuted;
+  }
+
+  function toggleToYouMusicMute() {
+    const next = setToYouMusicMuted(!isToYouMusicMuted, { persist: true, notify: true });
+    if (onShowToast) {
+      onShowToast(next
+        ? `🔇 Audio TO YOU dibisukan (${TOYOU_TRACK_TITLE} — ${TOYOU_TRACK_ARTIST})`
+        : `🔊 Audio TO YOU aktif (${TOYOU_TRACK_TITLE} — ${TOYOU_TRACK_ARTIST})`);
+    }
+    return next;
+  }
+
+  function syncToYouAudioMutePreference() {
+    isToYouMusicMuted = readToYouGlobalMute();
+    syncToYouAudioProperties();
+  }
+
+  toyouMusicCtrl = {
+    playToYouMusic,
+    pauseToYouMusic,
+    toggleToYouMusic,
+    setToYouMusicVolume,
+    setToYouMusicMuted,
+    toggleToYouMusicMute,
+    syncAudioMutePreference: syncToYouAudioMutePreference,
+    getMusicStatus: () => ({
+      title: TOYOU_TRACK_TITLE,
+      artist: TOYOU_TRACK_ARTIST,
+      src: TOYOU_AUDIO_URL,
+      isPlaying: isToYouMusicActive,
+      isMuted: isToYouMusicMuted,
+      volume: toyouMusicVolume
+    })
+  };
 
   function applyToYouMood(moodKey, saveToState = true) {
     const moodData = TOYOU_MOODS[moodKey] || TOYOU_MOODS.tenang;
@@ -2876,7 +3644,8 @@ export function initUniversesView({
       toyouMoodText.textContent = moodData.label;
     }
     if (toyouMoodSong) {
-      toyouMoodSong.textContent = moodData.songTitle;
+      toyouMoodSong.textContent = TOYOU_TRACK_DISPLAY;
+      toyouMoodSong.title = `${TOYOU_TRACK_TITLE} — ${TOYOU_TRACK_ARTIST}`;
     }
 
     if (toyouMoodOptionPills && toyouMoodOptionPills.length > 0) {
@@ -2893,7 +3662,7 @@ export function initUniversesView({
         console.warn('Notice saving Lala mood to state:', err);
       }
 
-      const userUid = activeAuthUser?.uid || '1uwba7MrGVU3xHu57VVLvztskrg2';
+      const userUid = activeAuthUser?.uid || LALA_UID;
       try {
         localStorage.setItem(`olu_toyou_mood_${userUid}`, moodData.id);
       } catch (_) { }
@@ -2903,15 +3672,15 @@ export function initUniversesView({
       }
       if (onShowToast) {
         onShowToast(isToYouMusicActive
-          ? `☼ Mood hari ini: ${moodData.icon} ${moodData.label} · Memutar: ${moodData.songTitle} ♫`
-          : `☼ Mood hari ini: ${moodData.icon} ${moodData.label} · Rekomendasi lagu: ${moodData.songTitle} ♫`
+          ? `☼ Mood hari ini: ${moodData.icon} ${moodData.label} · Memutar: ${TOYOU_TRACK_TITLE} — ${TOYOU_TRACK_ARTIST} ♫`
+          : `☼ Mood hari ini: ${moodData.icon} ${moodData.label} · ${TOYOU_TRACK_DISPLAY}`
         );
       }
     }
   }
 
   function restoreToYouMood() {
-    const userUid = activeAuthUser?.uid || '1uwba7MrGVU3xHu57VVLvztskrg2';
+    const userUid = activeAuthUser?.uid || LALA_UID;
     let savedMood = null;
     try {
       savedMood = localStorage.getItem(`olu_toyou_mood_${userUid}`);
@@ -2968,24 +3737,82 @@ export function initUniversesView({
     }
   });
 
+  // Configure TO YOU MP3 player safely (zero autoplay on page load)
+  if (toyouAudioEl) {
+    toyouAudioEl.preload = 'none';
+    toyouAudioEl.loop = true;
+    toyouAudioEl.autoplay = false;
+    toyouAudioEl.src = TOYOU_AUDIO_URL;
+    toyouAudioEl.addEventListener('play', () => {
+      isToYouMusicActive = true;
+      updateToYouMusicUI();
+    });
+    toyouAudioEl.addEventListener('pause', () => {
+      if (isToYouMusicActive) {
+        isToYouMusicActive = false;
+        updateToYouMusicUI();
+      }
+    });
+    toyouAudioEl.addEventListener('ended', () => {
+      if (!toyouAudioEl.loop) {
+        isToYouMusicActive = false;
+        updateToYouMusicUI();
+      }
+    });
+    syncToYouAudioProperties();
+  }
+
   if (btnToYouMoodPlay) {
     btnToYouMoodPlay.addEventListener('click', (e) => {
       e.stopPropagation();
-      isToYouMusicActive = !isToYouMusicActive;
-      const moodData = TOYOU_MOODS[currentToYouMoodKey] || TOYOU_MOODS.tenang;
-      if (toyouMusicIcon) {
-        toyouMusicIcon.textContent = isToYouMusicActive ? '⏸' : '▶';
-      }
       if (onTriggerSparkle) {
         onTriggerSparkle(e.clientX || 120, e.clientY || window.innerHeight - 80);
       }
-      if (onShowToast) {
-        onShowToast(isToYouMusicActive
-          ? `♫ Memutar ${moodData.songTitle}: ${moodData.songDesc} ☼`
-          : '⏸ Alunan musik suasana TO YOU dijeda ☼'
-        );
+      toggleToYouMusic();
+    });
+  }
+
+  if (btnToYouMusicMute) {
+    btnToYouMusicMute.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleToYouMusicMute();
+    });
+  }
+
+  if (sliderToYouMusicVol) {
+    sliderToYouMusicVol.addEventListener('input', (e) => {
+      e.stopPropagation();
+      const val = parseFloat(e.target.value);
+      setToYouMusicVolume(Number.isNaN(val) ? 0.7 : val / 100);
+    });
+    sliderToYouMusicVol.addEventListener('click', (e) => e.stopPropagation());
+  }
+
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('olu:universe-bgm-start', (e) => {
+      if (e?.detail?.source && e.detail.source !== 'toyou-mood') {
+        pauseToYouMusic({ silent: true });
       }
     });
+    window.addEventListener('olu:audio-muted-change', (e) => {
+      if (e?.detail?.source !== 'toyou-mood') {
+        syncToYouAudioMutePreference();
+      }
+    });
+    window.addEventListener('storage', (e) => {
+      if (e?.key === TOYOU_GLOBAL_MUTE_STORAGE_KEY) {
+        syncToYouAudioMutePreference();
+      }
+    });
+  }
+
+  if (viewToYouWorld && typeof MutationObserver === 'function') {
+    const toyouVisObserver = new MutationObserver(() => {
+      if (!viewToYouWorld.classList.contains('active') && isToYouMusicActive) {
+        pauseToYouMusic({ silent: true });
+      }
+    });
+    toyouVisObserver.observe(viewToYouWorld, { attributes: true, attributeFilter: ['class'] });
   }
 
   // Top-left Quick Action Pill for Star Messages (Teleskop)
@@ -3065,11 +3892,11 @@ export function initUniversesView({
 
   function syncShadowMailboxBadge() {
     if (unsubShadowMailboxUnread) {
-      try { unsubShadowMailboxUnread(); } catch (_) {}
+      try { unsubShadowMailboxUnread(); } catch (_) { }
       unsubShadowMailboxUnread = null;
     }
 
-    const actor = activeAuthUser || auth?.currentUser || null;
+    const actor = auth?.currentUser || activeAuthUser || null;
     if (!actor || actor.uid !== LELE_UID) {
       updateShadowMailboxBadge(0);
       return;
@@ -3083,7 +3910,7 @@ export function initUniversesView({
     try {
       const cached = JSON.parse(localStorage.getItem(`olu_letters_${LELE_UID}`) || '[]');
       updateShadowMailboxBadge(countUnread(cached));
-    } catch (_) {}
+    } catch (_) { }
 
     if (typeof dbSubscribeLetters === 'function') {
       unsubShadowMailboxUnread = dbSubscribeLetters(
@@ -3093,7 +3920,7 @@ export function initUniversesView({
           if (typeof dbFetchLetters === 'function') {
             dbFetchLetters(actor)
               .then(letters => updateShadowMailboxBadge(countUnread(letters)))
-              .catch(() => {});
+              .catch(() => { });
           }
         }
       );
@@ -3101,6 +3928,12 @@ export function initUniversesView({
   }
 
   function openShadowWorld(event) {
+    pauseKidultMusicSafe({ silent: true });
+    pauseToYouMusicSafe({ silent: true });
+    pauseYawnMusicSafe({ silent: true });
+    pausePinwheelMusicSafe({ silent: true });
+    pauseUsAgainMusicSafe({ silent: true });
+    pauseHotMusicSafe({ silent: true });
     return enterProtectedUniverse('shadow', () => {
       closeAllUnivModals();
       closeKidultLocationPanel();
@@ -3163,11 +3996,11 @@ export function initUniversesView({
   function closeShadowWorld() {
     shadowMoodCtrl?.pauseShadowMusic?.({ silent: true });
     if (unsubShadowMailboxUnread) {
-      try { unsubShadowMailboxUnread(); } catch (_) {}
+      try { unsubShadowMailboxUnread(); } catch (_) { }
       unsubShadowMailboxUnread = null;
     }
     flushPendingUniverseSave();
-    stopActiveUniverseVisitSession({ reason: 'user_exit', graceful: true }).catch(() => {});
+    stopActiveUniverseVisitSession({ reason: 'user_exit', graceful: true }).catch(() => { });
     getRulesCtrl()?.syncActiveUniverseFloatingUI(null);
     closeShadowLocationPanel();
     if (typeof closeBehindShadow === 'function') {
@@ -3280,7 +4113,7 @@ export function initUniversesView({
     }
     const targetChar = activeCharacterKey || activeUser || 'lele';
     if (typeof onNavigateKotakPos === 'function') {
-      onNavigateKotakPos('shadow');
+      onNavigateKotakPos('shadow', targetChar, 'inbox');
     } else if (typeof window.kotakPosController?.openKotakPos === 'function') {
       window.kotakPosController.openKotakPos('shadow', targetChar, 'inbox');
     } else if (typeof window.ensureKotakPosController === 'function') {
@@ -3300,6 +4133,7 @@ export function initUniversesView({
         shadowKingdomFx.triggerClickBurst(e.clientX, e.clientY);
       }
       if (locKey === 'rumah_kristal') {
+        if (!checkUnivFeatureAllowed('shadow', 'residence')) return;
         const currentUser = activeUser || activeCharacterKey || 'lele';
         if (!isAuthorAuthorized(currentUser)) {
           if (onShowToast) {
@@ -3377,7 +4211,7 @@ export function initUniversesView({
         shadow_gazebo: 'gazebo',
         shadow_garden: 'garden',
         shadow_art_gallery: 'art_gallery',
-        toast: 'pond_river'
+        toast: loc.id === 'kolam_berendam' ? 'kolam_berendam' : (loc.id === 'sungai_kristal' ? 'sungai_kristal' : 'pond_river')
       };
       if (!checkUnivFeatureAllowed('shadow', shadowFeatureMap[loc.actionType] || loc.id)) return;
       if (shadowKingdomFx) {
@@ -3470,6 +4304,7 @@ export function initUniversesView({
   const btnShadowStory = document.getElementById('btn-shadow-story');
   if (btnShadowStory) {
     btnShadowStory.addEventListener('click', () => {
+      if (!checkUnivFeatureAllowed('shadow', 'stories')) return;
       shadowMoodCtrl?.pauseShadowMusic?.({ silent: true });
       if (typeof onNavigateStoryWorkspace === 'function') {
         if (viewShadowWorld) viewShadowWorld.classList.remove('active');
@@ -3481,6 +4316,7 @@ export function initUniversesView({
   const btnShadowPhotobooth = document.getElementById('btn-shadow-photobooth');
   if (btnShadowPhotobooth) {
     btnShadowPhotobooth.addEventListener('click', () => {
+      if (!checkUnivFeatureAllowed('shadow', 'photobooth')) return;
       shadowMoodCtrl?.pauseShadowMusic?.({ silent: true });
       if (typeof onNavigatePhotobooth === 'function') {
         if (viewShadowWorld) viewShadowWorld.classList.remove('active');
@@ -3746,19 +4582,25 @@ export function initUniversesView({
       }
     });
 
-    // Auto-scroll the horizontal stage to focus on active character's own universe
-    const myCardClass = normalizedKey === 'royan' ? 'card-hot' :
-      normalizedKey === 'us_again' || normalizedKey === 'ela' ? 'card-usagain' :
-        normalizedKey === 'ruben' ? 'card-ash' :
-          normalizedKey === 'abil' ? 'card-pinwheel' :
-            normalizedKey === 'akhira' ? 'card-yawn' :
-              normalizedKey === 'lele' ? 'card-shadow' :
-                normalizedKey === 'lala' ? 'card-toyou' : 'card-kidult';
-    const myCard = document.querySelector(`.univ-island-card.${myCardClass}`);
-    if (myCard && typeof myCard.scrollIntoView === 'function') {
-      setTimeout(() => {
-        myCard.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-      }, 120);
+    // Auto-scroll the horizontal stage only once when character first enters/switches hub (never yank after user scrolls)
+    if (lastAutoCenteredCharKey !== normalizedKey) {
+      lastAutoCenteredCharKey = normalizedKey;
+      const myCardClass = normalizedKey === 'royan' ? 'card-hot' :
+        normalizedKey === 'us_again' || normalizedKey === 'ela' ? 'card-usagain' :
+          normalizedKey === 'ruben' ? 'card-ash' :
+            normalizedKey === 'abil' ? 'card-pinwheel' :
+              normalizedKey === 'akhira' ? 'card-yawn' :
+                normalizedKey === 'lele' ? 'card-shadow' :
+                  normalizedKey === 'lala' ? 'card-toyou' : 'card-kidult';
+      const myCard = typeof document.querySelector === 'function' ? document.querySelector(`.univ-island-card.${myCardClass}`) : null;
+      if (myCard && typeof myCard.scrollIntoView === 'function') {
+        if (profileAutoCenterTimer) clearTimeout(profileAutoCenterTimer);
+        profileAutoCenterTimer = setTimeout(() => {
+          profileAutoCenterTimer = null;
+          if (Date.now() - lastManualStageScrollAt < 800) return;
+          myCard.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        }, 120);
+      }
     }
   }
 
@@ -4286,16 +5128,22 @@ export function initUniversesView({
       updateUserProfile(charKey, authUser);
       if (!authUser || charKey !== 'lele') {
         if (unsubShadowMailboxUnread) {
-          try { unsubShadowMailboxUnread(); } catch (_) {}
+          try { unsubShadowMailboxUnread(); } catch (_) { }
           unsubShadowMailboxUnread = null;
         }
         updateShadowMailboxBadge(0);
       }
     },
     cleanupUniverseStateOnLogout: () => {
+      pauseKidultMusicSafe({ silent: true });
+      pauseToYouMusicSafe({ silent: true });
+      pauseYawnMusicSafe({ silent: true });
+      pausePinwheelMusicSafe({ silent: true });
+      pauseUsAgainMusicSafe({ silent: true });
+      pauseHotMusicSafe({ silent: true });
       shadowMoodCtrl?.pauseShadowMusic?.({ silent: true });
       if (unsubShadowMailboxUnread) {
-        try { unsubShadowMailboxUnread(); } catch (_) {}
+        try { unsubShadowMailboxUnread(); } catch (_) { }
         unsubShadowMailboxUnread = null;
       }
       updateShadowMailboxBadge(0);
@@ -4306,43 +5154,88 @@ export function initUniversesView({
     closeKidultWorld,
     selectKidultLocation,
     kidultBehindController: kidultBehindCtrl,
-    openBehindWitch: () => kidultBehindCtrl?.openBehindWitch(),
+    openBehindWitch: () => {
+      if (!checkUnivFeatureAllowed('kidult', 'behind')) return false;
+      pauseKidultMusicSafe({ silent: true });
+      return kidultBehindCtrl?.openBehindWitch();
+    },
     closeBehindWitch: () => kidultBehindCtrl?.closeBehindWitch(),
     everdreamHouseController: everdreamHouseCtrl,
-    openEverdreamHouse: (room = 'exterior') => (kidultHouseCtrl?.openKidultHouse ? kidultHouseCtrl.openKidultHouse(activeCharacterKey || activeUser || 'nyanya', room === 'exterior' ? 'living' : room) : everdreamHouseCtrl?.openEverdreamHouse(room)),
+    openEverdreamHouse: (room = 'exterior') => {
+      if (!checkUnivFeatureAllowed('kidult', 'residence')) return false;
+      pauseKidultMusicSafe({ silent: true });
+      return kidultHouseCtrl?.openKidultHouse ? kidultHouseCtrl.openKidultHouse(activeCharacterKey || activeUser || 'nyanya', room === 'exterior' ? 'living' : room) : everdreamHouseCtrl?.openEverdreamHouse(room);
+    },
     closeEverdreamHouse: () => (kidultHouseCtrl?.closeKidultHouse ? kidultHouseCtrl.closeKidultHouse() : everdreamHouseCtrl?.closeEverdreamHouse()),
     kidultHouseController: kidultHouseCtrl || everdreamHouseCtrl,
-    openKidultHouse: (char = null, room = 'living') => (checkUnivFeatureAllowed('kidult', 'residence') ? (kidultHouseCtrl?.openKidultHouse ? kidultHouseCtrl.openKidultHouse(char || activeCharacterKey || activeUser || 'nyanya', room) : everdreamHouseCtrl?.openEverdreamHouse(room)) : false),
+    openKidultHouse: (char = null, room = 'living') => {
+      if (!checkUnivFeatureAllowed('kidult', 'residence')) return false;
+      pauseKidultMusicSafe({ silent: true });
+      return kidultHouseCtrl?.openKidultHouse ? kidultHouseCtrl.openKidultHouse(char || activeCharacterKey || activeUser || 'nyanya', room) : everdreamHouseCtrl?.openEverdreamHouse(room);
+    },
     closeKidultHouse: () => (kidultHouseCtrl?.closeKidultHouse ? kidultHouseCtrl.closeKidultHouse() : everdreamHouseCtrl?.closeEverdreamHouse()),
     greenhouseController: greenhouseCtrl,
-    openGreenhouse: (char = null) => (checkUnivFeatureAllowed('kidult', 'greenhouse') ? greenhouseCtrl?.openGreenhouse(char || activeCharacterKey || activeUser || 'nyanya') : false),
+    openGreenhouse: (char = null) => {
+      if (!checkUnivFeatureAllowed('kidult', 'greenhouse')) return false;
+      pauseKidultMusicSafe({ silent: true });
+      return greenhouseCtrl?.openGreenhouse(char || activeCharacterKey || activeUser || 'nyanya');
+    },
     closeGreenhouse: () => greenhouseCtrl?.closeGreenhouse(),
     kidultGazeboController: kidultGazeboCtrl,
-    openKidultGazebo: (char = null) => (checkUnivFeatureAllowed('kidult', 'gazebo') ? kidultGazeboCtrl?.openKidultGazebo(char || activeCharacterKey || activeUser || 'nyanya') : false),
+    openKidultGazebo: (char = null) => {
+      if (!checkUnivFeatureAllowed('kidult', 'gazebo')) return false;
+      pauseKidultMusicSafe({ silent: true });
+      return kidultGazeboCtrl?.openKidultGazebo(char || activeCharacterKey || activeUser || 'nyanya');
+    },
     closeKidultGazebo: () => kidultGazeboCtrl?.closeKidultGazebo(),
     openToYouWorld,
     closeToYouWorld,
     selectToYouLocation,
+    playToYouMusic,
+    pauseToYouMusic,
+    toggleToYouMusic,
+    setToYouMusicVolume,
+    setToYouMusicMuted,
+    toggleToYouMusicMute,
+    syncToYouAudioMutePreference,
+    getToYouMusicStatus: () => toyouMusicCtrl?.getMusicStatus?.(),
     bloomCottageController: bloomCottageCtrl,
-    openBloomCottage: (char = null, room = 'living') => (checkUnivFeatureAllowed('to_you', 'residence') ? bloomCottageCtrl?.openBloomCottage(char || activeCharacterKey || activeUser || 'lala', room) : false),
+    openBloomCottage: (char = null, room = 'living') => {
+      if (!checkUnivFeatureAllowed('to_you', 'residence')) return false;
+      pauseToYouMusicSafe({ silent: true });
+      return bloomCottageCtrl?.openBloomCottage(char || activeCharacterKey || activeUser || 'lala', room);
+    },
     closeBloomCottage: () => bloomCottageCtrl?.closeBloomCottage(),
     fairyAtelierController: fairyAtelierCtrl,
-    openFairyAtelier: (char = null) => (checkUnivFeatureAllowed('to_you', 'atelier') ? fairyAtelierCtrl?.openFairyAtelier(char || activeCharacterKey || activeUser || 'lala') : false),
+    openFairyAtelier: (char = null) => {
+      if (!checkUnivFeatureAllowed('to_you', 'atelier')) return false;
+      pauseToYouMusicSafe({ silent: true });
+      return fairyAtelierCtrl?.openFairyAtelier(char || activeCharacterKey || activeUser || 'lala');
+    },
     closeFairyAtelier: () => fairyAtelierCtrl?.closeFairyAtelier(),
     toyouGazeboController: toyouGazeboCtrl,
-    openToyouGazebo: (char = null) => (checkUnivFeatureAllowed('to_you', 'gazebo') ? toyouGazeboCtrl?.openToyouGazebo(char || activeCharacterKey || activeUser || 'lala') : false),
+    openToyouGazebo: (char = null) => {
+      if (!checkUnivFeatureAllowed('to_you', 'gazebo')) return false;
+      pauseToYouMusicSafe({ silent: true });
+      return toyouGazeboCtrl?.openToyouGazebo(char || activeCharacterKey || activeUser || 'lala');
+    },
     closeToyouGazebo: () => toyouGazeboCtrl?.closeToyouGazebo(),
     toyouBehindController: toyouBehindCtrl,
-    openBehindFairy: () => toyouBehindCtrl?.openBehindFairy(),
+    openBehindFairy: () => {
+      if (!checkUnivFeatureAllowed('to_you', 'behind')) return false;
+      pauseToYouMusicSafe({ silent: true });
+      return toyouBehindCtrl?.openBehindFairy();
+    },
     closeBehindFairy: () => toyouBehindCtrl?.closeBehindFairy(),
     openShadowWorld,
     closeShadowWorld,
     selectShadowLocation,
     shadowBehindController: shadowBehindCtrl,
-    openBehindShadow: () => shadowBehindCtrl?.openBehindShadow(),
+    openBehindShadow: () => (checkUnivFeatureAllowed('shadow', 'behind') ? shadowBehindCtrl?.openBehindShadow() : false),
     closeBehindShadow: () => shadowBehindCtrl?.closeBehindShadow(),
     eclipseController: eclipseCtrl,
     openEclipseSanctuary: (char = null, room = 'grand_hall') => {
+      if (!checkUnivFeatureAllowed('shadow', 'residence')) return false;
       const targetUser = char || activeUser || activeCharacterKey || 'lele';
       if (!isAuthorAuthorized(targetUser)) {
         if (onShowToast) {
@@ -4359,6 +5252,25 @@ export function initUniversesView({
     },
     closeEclipseSanctuary: () => eclipseCtrl?.closeEclipseSanctuary(),
     openPinwheelWorld: (user = activeAuthUser) => handleOpenPinwheelWorld(user),
+    playPinwheelMusic: (opts) => pinwheelCtrl?.playPinwheelMusic?.(opts),
+    pausePinwheelMusic: (opts) => pinwheelCtrl?.pausePinwheelMusic?.(opts),
+    togglePinwheelMusic: () => pinwheelCtrl?.togglePinwheelMusic?.(),
+    setPinwheelMusicVolume: (val, opts) => pinwheelCtrl?.setPinwheelMusicVolume?.(val, opts),
+    setPinwheelMusicMuted: (muted, opts) => pinwheelCtrl?.setPinwheelMusicMuted?.(muted, opts),
+    togglePinwheelMusicMute: () => pinwheelCtrl?.togglePinwheelMusicMute?.(),
+    syncPinwheelAudioMutePreference: () => pinwheelCtrl?.syncAudioMutePreference?.(),
+    getPinwheelMusicStatus: () => pinwheelCtrl?.getMusicStatus?.(),
+    openUniverseById: (univId, user = activeAuthUser) => {
+      if (univId === 'kidult') return openKidultWorld();
+      if (univId === 'to_you') return openToYouWorld();
+      if (univId === 'shadow') return openShadowWorld();
+      if (univId === 'pinwheel') return handleOpenPinwheelWorld(user);
+      if (univId === 'yawn') return handleOpenYawnWorld(user);
+      if (univId === 'ash') return handleOpenAshWorld(user);
+      if (univId === 'us_again') return handleOpenUsAgainWorld(user);
+      if (univId === 'hot') return handleOpenHotWorld(user);
+      return Promise.resolve(false);
+    },
     closePinwheelWorld: () => pinwheelCtrl?.closePinwheelWorld(),
     applyPinwheelMood: (mood, save, user) => pinwheelCtrl?.applyPinwheelMood?.(mood, save, user),
     restorePinwheelMood: (uid) => pinwheelCtrl?.restorePinwheelMood?.(uid),
@@ -4367,7 +5279,7 @@ export function initUniversesView({
     openPinwheelPhotography: (uid, tab) => (checkUnivFeatureAllowed('pinwheel', 'studio') ? pinwheelCtrl?.openPhotography(uid, tab) : false),
     openPinwheelVisionStudio: (uid, tab) => (checkUnivFeatureAllowed('pinwheel', 'studio') ? pinwheelCtrl?.openVisionStudio(uid, tab) : false),
     pinwheelController: pinwheelCtrl,
-    openBehindPinwheel: () => pinwheelCtrl?.openBehindPinwheel(),
+    openBehindPinwheel: () => (checkUnivFeatureAllowed('pinwheel', 'behind') ? pinwheelCtrl?.openBehindPinwheel() : false),
     closeBehindPinwheel: () => pinwheelCtrl?.closeBehindPinwheel(),
     pinwheelBehindController: pinwheelCtrl?.pinwheelBehindController,
     openPinwheelHaven: (user = activeAuthUser, room = 'living') => (checkUnivFeatureAllowed('pinwheel', 'residence') ? pinwheelHavenCtrl?.openPinwheelHaven(user, room) : false),
@@ -4388,7 +5300,7 @@ export function initUniversesView({
     openAshWorld: (user = activeAuthUser) => handleOpenAshWorld(user),
     closeAshWorld: () => ashCtrl?.closeAshWorld(),
     ashController: ashCtrl,
-    openBehindAsh: () => ashCtrl?.openBehindAsh(),
+    openBehindAsh: () => (checkUnivFeatureAllowed('ash', 'behind') ? ashCtrl?.openBehindAsh() : false),
     closeBehindAsh: () => ashCtrl?.closeBehindAsh(),
     ashBehindController: ashCtrl?.ashBehindController,
     openDragonDen: (user = activeAuthUser, room = 'hall') => (checkUnivFeatureAllowed('ash', 'residence') ? dragonDenCtrl?.openDragonDen(user, room) : false),
@@ -4396,8 +5308,16 @@ export function initUniversesView({
     dragonDenController: dragonDenCtrl,
     openUsAgainWorld: (user = activeAuthUser) => handleOpenUsAgainWorld(user),
     closeUsAgainWorld: () => usagainCtrl?.closeUsAgainWorld(),
+    playUsAgainMusic: (opts) => usagainCtrl?.playUsAgainMusic?.(opts),
+    pauseUsAgainMusic: (opts) => usagainCtrl?.pauseUsAgainMusic?.(opts),
+    toggleUsAgainMusic: () => usagainCtrl?.toggleUsAgainMusic?.(),
+    setUsAgainMusicVolume: (val, opts) => usagainCtrl?.setUsAgainMusicVolume?.(val, opts),
+    setUsAgainMusicMuted: (muted, opts) => usagainCtrl?.setUsAgainMusicMuted?.(muted, opts),
+    toggleUsAgainMusicMute: () => usagainCtrl?.toggleUsAgainMusicMute?.(),
+    syncUsAgainAudioMutePreference: () => usagainCtrl?.syncAudioMutePreference?.(),
+    getUsAgainMusicStatus: () => usagainCtrl?.getMusicStatus?.(),
     usagainController: usagainCtrl,
-    openBehindLotus: () => usagainCtrl?.openBehindLotus(),
+    openBehindLotus: () => (checkUnivFeatureAllowed('us_again', 'behind') ? usagainCtrl?.openBehindLotus() : false),
     closeBehindLotus: () => usagainCtrl?.closeBehindLotus(),
     openSilentLotusHouse: (user = activeAuthUser, room = 'living') => (checkUnivFeatureAllowed('us_again', 'residence') ? silentLotusCtrl?.openSilentLotusHouse(user, room) : false),
     closeSilentLotusHouse: () => silentLotusCtrl?.closeSilentLotusHouse(),
@@ -4407,6 +5327,17 @@ export function initUniversesView({
     usagainGazeboController: usagainGazeboCtrl,
     openHotWorld: (user = activeAuthUser) => handleOpenHotWorld(user),
     closeHotWorld: () => hotCtrl?.closeHotWorld(),
+    openBehindHot: () => (checkUnivFeatureAllowed('hot', 'behind') ? hotCtrl?.openBehindHot?.() : false),
+    closeBehindHot: () => hotCtrl?.closeBehindHot?.(),
+    hotBehindController: hotCtrl?.hotBehindController,
+    playHotMusic: (opts) => hotCtrl?.playHotMusic?.(opts),
+    pauseHotMusic: (opts) => hotCtrl?.pauseHotMusic?.(opts),
+    toggleHotMusic: () => hotCtrl?.toggleHotMusic?.(),
+    setHotMusicVolume: (val, opts) => hotCtrl?.setHotMusicVolume?.(val, opts),
+    setHotMusicMuted: (muted, opts) => hotCtrl?.setHotMusicMuted?.(muted, opts),
+    toggleHotMusicMute: () => hotCtrl?.toggleHotMusicMute?.(),
+    syncHotAudioMutePreference: () => hotCtrl?.syncAudioMutePreference?.(),
+    getHotMusicStatus: () => hotCtrl?.getMusicStatus?.(),
     hotController: hotCtrl,
     openHotGazebo: (user = activeAuthUser, previewMode = false) => (checkUnivFeatureAllowed('hot', 'gazebo') ? hotGazeboCtrl?.openHotGazebo(user, previewMode) : false),
     closeHotGazebo: () => hotGazeboCtrl?.closeHotGazebo(),
@@ -4417,6 +5348,14 @@ export function initUniversesView({
     applyKidultMood,
     getCurrentKidultMood: () => currentKidultMoodKey,
     restoreKidultMood,
+    playKidultMusic,
+    pauseKidultMusic,
+    toggleKidultMusic,
+    setKidultMusicVolume,
+    setKidultMusicMuted,
+    toggleKidultMusicMute,
+    syncKidultAudioMutePreference,
+    getKidultMusicStatus: () => kidultMusicCtrl?.getMusicStatus?.(),
     applyToYouMood,
     getCurrentToYouMood: () => currentToYouMoodKey,
     restoreToYouMood,
@@ -4426,6 +5365,14 @@ export function initUniversesView({
     restoreYawnMood: (uid) => yawnCtrl?.restoreYawnMood(uid),
     toggleYawnMoodPicker: (force) => yawnCtrl?.toggleYawnMoodPicker(force),
     openYawnMoodHistory: () => yawnCtrl?.openYawnMoodHistory(),
+    playYawnMusic: (opts) => yawnCtrl?.playYawnMusic?.(opts),
+    pauseYawnMusic: (opts) => yawnCtrl?.pauseYawnMusic?.(opts),
+    toggleYawnMusic: () => yawnCtrl?.toggleYawnMusic?.(),
+    setYawnMusicVolume: (vol, opts) => yawnCtrl?.setYawnMusicVolume?.(vol, opts),
+    setYawnMusicMuted: (muted, opts) => yawnCtrl?.setYawnMusicMuted?.(muted, opts),
+    toggleYawnMusicMute: () => yawnCtrl?.toggleYawnMusicMute?.(),
+    syncYawnAudioMutePreference: () => yawnCtrl?.syncAudioMutePreference?.(),
+    getYawnMusicStatus: () => yawnCtrl?.getMusicStatus?.(),
     shadowMoodController: shadowMoodCtrl,
     pauseShadowMusic: (opts) => shadowMoodCtrl?.pauseShadowMusic?.(opts),
     applyShadowMood: (mood, save, user) => shadowMoodCtrl?.applyShadowMood(mood, save, user),

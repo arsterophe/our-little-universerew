@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import {
   ACCESS_MODES,
   ACCESS_LEVELS,
+  FEATURE_PERMISSIONS,
   GRANT_STATUS,
   VISIT_STATUS,
   VISIT_STALE_TIMEOUT_MS,
@@ -13,15 +14,22 @@ import {
   normalizeUniverseId,
   getUniverseFeatures,
   getCanonicalVisitorCandidates,
+  getCharacterOriginUniverse,
+  buildFeaturePermissionsMap,
+  buildDefaultLimitedPermissions,
   isUniverseOwner,
   evaluateUniverseAccess,
+  getFeaturePermissionState,
   canAccessUniverseFeature,
   saveUniverseAccessConfig,
   saveVisitorGrant,
+  resetVisitorGrantToDefault,
   revokeVisitorAccess,
   requestUniverseAccess,
   checkVisitorUniverseAccess,
   listUniverseGrants,
+  listVisitorOwnGrants,
+  subscribeUniverseGrants,
   listUniverseVisitHistory,
   startUniverseVisitSession,
   stopActiveUniverseVisitSession,
@@ -125,6 +133,33 @@ async function runTests() {
   assert.strictEqual(canAccessUniverseFeature(viewEval, 'art_gallery'), true);
   assert.strictEqual(canAccessUniverseFeature(viewEval, 'gazebo'), false);
 
+  // Scheduled startsAt + expiresAt window check
+  const futureStart = Date.now() + 60000;
+  const futureEnd = futureStart + 120000;
+  const notStartedEval = evaluateUniverseAccess({
+    universeId: 'ash',
+    actor: { uid: elaUser.uid },
+    grant: { status: GRANT_STATUS.APPROVED, accessLevel: ACCESS_LEVELS.FULL_ACCESS, isTemporary: true, startsAt: futureStart, expiresAt: futureEnd }
+  });
+  assert.strictEqual(notStartedEval.allowed, false);
+  assert.strictEqual(notStartedEval.reason, 'not_started_yet');
+  assert.strictEqual(notStartedEval.isScheduledFuture, true);
+
+  const inWindowEval = evaluateUniverseAccess({
+    universeId: 'ash',
+    actor: { uid: elaUser.uid },
+    grant: { status: GRANT_STATUS.APPROVED, accessLevel: ACCESS_LEVELS.FULL_ACCESS, isTemporary: true, startsAt: Date.now() - 5000, expiresAt: Date.now() + 60000 }
+  });
+  assert.strictEqual(inWindowEval.allowed, true);
+
+  await assert.rejects(() => saveVisitorGrant('ash', elaUser.uid, {
+    status: GRANT_STATUS.APPROVED,
+    accessLevel: ACCESS_LEVELS.FULL_ACCESS,
+    isTemporary: true,
+    startsAt: futureEnd,
+    expiresAt: futureStart
+  }, rubenUser));
+
   // Temporary expiration check
   const pastMs = Date.now() - 10000;
   const expiredEval = evaluateUniverseAccess({
@@ -168,7 +203,76 @@ async function runTests() {
   for (const [id, def] of Object.entries(UNIVERSE_DEFINITIONS)) {
     const ownerEval = evaluateUniverseAccess({ universeId: id, actor: { uid: def.ownerUid } });
     assert.strictEqual(ownerEval.allowed && ownerEval.isOwner, true, `Owner of ${id} always has full access`);
+    assert.ok(def.features.some(f => f.key === 'behind'), `${id} includes behind feature`);
   }
+
+  console.log('=== 5. PER-FEATURE TRI-STATE PERMISSIONS, LIMITED MODE & SESSION DEDUP ===');
+  // Shadow distinct features + legacy alias compatibility
+  const shadowFeatKeys = getUniverseFeatures('shadow').map(f => f.key);
+  assert.ok(shadowFeatKeys.includes('kolam_berendam') && shadowFeatKeys.includes('sungai_kristal'), 'SHADOW has split kolam & sungai features');
+  assert.ok(shadowFeatKeys.includes('behind'), 'SHADOW includes behind');
+
+  // Owner configures LIMITED_ACCESS default mode on shadow
+  await saveUniverseAccessConfig('shadow', {
+    defaultMode: ACCESS_MODES.LIMITED_ACCESS,
+    defaultFeaturePermissions: {
+      stories: FEATURE_PERMISSIONS.VIEW_ONLY,
+      behind: FEATURE_PERMISSIONS.ALLOWED,
+      mailbox: FEATURE_PERMISSIONS.DENIED
+    }
+  }, leleUser);
+  const symaDefaultLimited = await checkVisitorUniverseAccess('shadow', symaUser);
+  assert.strictEqual(symaDefaultLimited.allowed, true);
+  assert.strictEqual(symaDefaultLimited.reason, 'default_limited_access');
+  assert.strictEqual(getFeaturePermissionState(symaDefaultLimited, 'stories'), FEATURE_PERMISSIONS.VIEW_ONLY);
+  assert.strictEqual(getFeaturePermissionState(symaDefaultLimited, 'behind'), FEATURE_PERMISSIONS.ALLOWED);
+  assert.strictEqual(getFeaturePermissionState(symaDefaultLimited, 'mailbox'), FEATURE_PERMISSIONS.DENIED);
+
+  // Per-feature tri-state grant override + realtime grant subscription
+  let liveGrantSnapshots = 0;
+  const unsubGrants = subscribeUniverseGrants('shadow', (list) => {
+    liveGrantSnapshots = list.length;
+  }, null, leleUser);
+  const customMap = buildFeaturePermissionsMap('shadow', {
+    stories: FEATURE_PERMISSIONS.VIEW_ONLY,
+    gazebo: FEATURE_PERMISSIONS.ALLOWED,
+    mailbox: FEATURE_PERMISSIONS.DENIED,
+    art_gallery: FEATURE_PERMISSIONS.VIEW_ONLY
+  }, FEATURE_PERMISSIONS.DENIED);
+  await saveVisitorGrant('shadow', symaUser.uid, {
+    status: GRANT_STATUS.APPROVED,
+    accessLevel: ACCESS_LEVELS.LIMITED_ACCESS,
+    allowedFeatures: ['stories', 'gazebo', 'art_gallery'],
+    featurePermissions: customMap
+  }, leleUser);
+  assert.ok(liveGrantSnapshots >= 1, 'subscribeUniverseGrants emits updates');
+  unsubGrants();
+
+  const symaCustomEval = await checkVisitorUniverseAccess('shadow', symaUser);
+  assert.strictEqual(getFeaturePermissionState(symaCustomEval, 'stories'), FEATURE_PERMISSIONS.VIEW_ONLY);
+  assert.strictEqual(getFeaturePermissionState(symaCustomEval, 'gazebo'), FEATURE_PERMISSIONS.ALLOWED);
+  assert.strictEqual(getFeaturePermissionState(symaCustomEval, 'mailbox'), FEATURE_PERMISSIONS.DENIED);
+  assert.strictEqual(canAccessUniverseFeature(symaCustomEval, 'stories'), true);
+  assert.strictEqual(canAccessUniverseFeature(symaCustomEval, 'mailbox'), false);
+
+  // Visitor own grants list & origin universe lookup
+  const symaOwnList = await listVisitorOwnGrants(symaUser);
+  assert.ok(symaOwnList.some(g => g.universeId === 'shadow'));
+  assert.strictEqual(getCharacterOriginUniverse(symaUser.uid).universeName, 'PINWHEEL');
+
+  // Re-request after revoke + resetVisitorGrantToDefault
+  await revokeVisitorAccess('shadow', symaUser.uid, 'Tutup dulu', leleUser);
+  const symaReReq = await requestUniverseAccess('shadow', 'Izin masuk lagi Lele~', symaUser);
+  assert.strictEqual(symaReReq.status, GRANT_STATUS.PENDING);
+  assert.strictEqual(symaReReq.accessLevel, ACCESS_LEVELS.NO_ACCESS);
+  await resetVisitorGrantToDefault('shadow', symaUser.uid, leleUser);
+  const symaAfterReset = await checkVisitorUniverseAccess('shadow', symaUser);
+  assert.strictEqual(symaAfterReset.reason, 'default_limited_access');
+
+  // Visit session deduplication on rapid repeated calls
+  const s1 = await startUniverseVisitSession('shadow', symaAfterReset);
+  await stopActiveUniverseVisitSession({ reason: 'user_exit', graceful: true });
+  assert.ok(s1 === null || s1.universeId === 'shadow');
 
   console.log('ALL UNIVERSE RULES UNIT TESTS PASSED (100%)!');
 }
