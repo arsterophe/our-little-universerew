@@ -19,7 +19,9 @@ import {
   resolveAuthenticatedActor,
   isUniverseOwner,
   fetchUniverseAccessConfig,
+  subscribeUniverseAccessConfig,
   saveUniverseAccessConfig,
+  formatUniverseRulesError,
   listAllUniverseConfigsForVisitor,
   listUniverseGrants,
   subscribeUniverseGrants,
@@ -170,6 +172,7 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
   let ownerVisitsList = [];
   let unsubOwnerVisits = null;
   let unsubOwnerGrants = null;
+  let unsubOwnerConfig = null;
   let unsubVisitorGrants = null;
   let unsubBgOwnerPending = null;
   let bgWatchedUniverseId = null;
@@ -181,8 +184,14 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
   let selectedVisitorUid = null;
   let draftVisitorUid = null;
   let draftVisitorPerms = null;
+  let draftVisitorDuration = 'permanent';
+  let draftVisitorStart = '';
+  let draftVisitorEnd = '';
+  let draftVisitorOwnerNote = '';
   let draftModeChoice = null;
+  let draftWelcomeNote = null;
   let draftDefaultLimitedPerms = null;
+  let isMutatingOwnerConsole = false;
 
   let historyFilter = 'all';
   let historyDatePreset = 'all'; // 'all' | 'today' | '7d' | '30d' | 'custom'
@@ -418,24 +427,36 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
     }
   }
 
-  function showConsoleFeedback(msg, type = 'success', sticky = false) {
+  function isUserActivelyEditingForm() {
+    const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+    if (!activeEl || !ownerBackdrop) return false;
+    return Boolean(
+      ownerBackdrop.contains(activeEl) &&
+      activeEl.matches &&
+      activeEl.matches('input, textarea, select')
+    );
+  }
+
+  function showConsoleFeedback(msg, type = 'success') {
     if (feedbackAutoHideTimer) {
       clearTimeout(feedbackAutoHideTimer);
       feedbackAutoHideTimer = null;
     }
     const el = ownerBackdrop?.querySelector('#ur-console-feedback');
     if (el) {
-      el.className = `ur-feedback-banner visible ${type}`;
+      el.className = 'ur-feedback-banner';
+      // Trigger reflow so consecutive notifications replay subtle entrance animation
+      void el.offsetWidth;
+      el.className = `ur-feedback-banner visible ${type} ur-feedback-animate`;
       el.innerHTML = `
         <span class="ur-feedback-text">${escapeHtml(msg)}</span>
         <button type="button" class="ur-feedback-dismiss" aria-label="Tutup notifikasi">✕</button>
       `;
       el.querySelector('.ur-feedback-dismiss')?.addEventListener('click', clearConsoleFeedback);
-      if (type !== 'error' && !sticky) {
-        feedbackAutoHideTimer = setTimeout(() => {
-          clearConsoleFeedback();
-        }, 6500);
-      }
+      const durationMs = type === 'error' ? 8500 : 5500;
+      feedbackAutoHideTimer = setTimeout(() => {
+        clearConsoleFeedback();
+      }, durationMs);
     }
     if (onShowToast) onShowToast(msg);
   }
@@ -468,11 +489,13 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
 
       if (finalCfgRes.status === 'fulfilled') {
         ownerConfigState = finalCfgRes.value;
-        draftModeChoice = ownerConfigState?.isConfigured ? ownerConfigState.defaultMode : null;
+        draftModeChoice = ownerConfigState?.defaultMode || ACCESS_MODES.OPEN_FRIENDS;
+        draftWelcomeNote = typeof ownerConfigState?.welcomeNote === 'string' ? ownerConfigState.welcomeNote : '';
         draftDefaultLimitedPerms = buildDefaultLimitedPermissions(currentOwnerUniverseId, ownerConfigState?.defaultFeaturePermissions);
       } else {
         ownerConfigState = null;
-        draftModeChoice = null;
+        draftModeChoice = ACCESS_MODES.OPEN_FRIENDS;
+        draftWelcomeNote = '';
         ownerSectionErrors.config = finalCfgRes.reason;
       }
 
@@ -517,7 +540,8 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
   }
 
   function renderConfigTab(body, def) {
-    const mode = draftModeChoice || (ownerConfigState?.isConfigured ? ownerConfigState.defaultMode : null);
+    const mode = draftModeChoice || ownerConfigState?.defaultMode || ACCESS_MODES.OPEN_FRIENDS;
+    const welcomeNoteVal = draftWelcomeNote !== null ? draftWelcomeNote : (ownerConfigState?.welcomeNote || '');
     const defaultLimitedPerms = draftDefaultLimitedPerms || buildDefaultLimitedPermissions(def.universeId, ownerConfigState?.defaultFeaturePermissions);
     const allGrants = Array.from(ownerGrantsMap.values()).sort((a, b) => (toMillisSafe(b.updatedAt) || 0) - (toMillisSafe(a.updatedAt) || 0));
     const pendingList = allGrants.filter(g => g.status === GRANT_STATUS.PENDING);
@@ -526,9 +550,9 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
     const cfgErrBanner = ownerSectionErrors.config || ownerSectionErrors.grants;
     const isPermDeniedErr = Boolean(cfgErrBanner && (/permission/i.test(cfgErrBanner?.code || '') || /permission/i.test(cfgErrBanner?.message || '')));
     const configStatusBanner = cfgErrBanner
-      ? `<div class="ur-feedback-banner visible error">❌ Izin gagal dimuat (${escapeHtml(cfgErrBanner?.code || 'error')}): ${escapeHtml(cfgErrBanner?.message || '')}${isPermDeniedErr ? ' — Pastikan Firestore Security Rules terbaru telah di-deploy pada project Firebase aktif.' : ''}</div>`
+      ? `<div class="ur-feedback-banner visible error">❌ Izin gagal dimuat: ${escapeHtml(formatUniverseRulesError(cfgErrBanner))}${isPermDeniedErr ? ' Pastikan Firestore Security Rules terbaru telah di-deploy pada project Firebase aktif.' : ''}</div>`
       : (!ownerConfigState?.isConfigured
-        ? `<div class="ur-feedback-banner visible warning">⚙️ Mode universe belum tersimpan di Firestore untuk ${escapeHtml(def.universeName)}. Pilih mode di bawah lalu klik <strong>Simpan Mode Universe</strong>.</div>`
+        ? `<div class="ur-feedback-banner visible info">ℹ️ ${escapeHtml(def.universeName)} saat ini memakai mode default bawaan (<strong>${escapeHtml(defaultModeLabel(ownerConfigState?.defaultMode || ACCESS_MODES.OPEN_FRIENDS))}</strong>) dan belum tersimpan secara eksplisit di Firestore. Pilih mode di bawah lalu klik <strong>Simpan Mode Universe</strong>.</div>`
         : '');
 
     body.innerHTML = `
@@ -564,7 +588,7 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
 
         <div>
           <label class="ur-muted" for="ur-welcome-note" style="display:block; margin-bottom:0.35rem;">Pesan Sambutan / Catatan Gerbang Universe (Opsional):</label>
-          <input type="text" class="ur-input" id="ur-welcome-note" maxlength="300" placeholder="Misal: Ketuk pintu dulu ya sebelum masuk~" value="${escapeHtml(ownerConfigState?.welcomeNote || '')}">
+          <input type="text" class="ur-input" id="ur-welcome-note" maxlength="300" placeholder="Misal: Ketuk pintu dulu ya sebelum masuk~" value="${escapeHtml(welcomeNoteVal)}">
         </div>
         <div style="display:flex; justify-content:flex-end;">
           <button type="button" class="ur-btn primary" id="btn-ur-save-config">💾 Simpan Mode Universe</button>
@@ -667,6 +691,10 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
       });
     });
 
+    body.querySelector('#ur-welcome-note')?.addEventListener('input', (e) => {
+      draftWelcomeNote = e.target.value;
+    });
+
     body.querySelectorAll('.ur-def-tri-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         const key = btn.getAttribute('data-feat-key');
@@ -685,23 +713,39 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
         showConsoleFeedback('⚠️ Pilih salah satu mode masuk universe terlebih dahulu sebelum menyimpan.', 'error');
         return;
       }
+      const wasAlreadyConfigured = Boolean(ownerConfigState?.isConfigured);
+      const welcomeNote = body.querySelector('#ur-welcome-note')?.value || '';
+      draftWelcomeNote = welcomeNote;
+      isMutatingOwnerConsole = true;
       if (saveCfgBtn) {
         saveCfgBtn.disabled = true;
-        saveCfgBtn.textContent = '⏳ Menyimpan ke server...';
+        saveCfgBtn.textContent = '⏳ Menyimpan ke Firestore...';
       }
       try {
-        const welcomeNote = body.querySelector('#ur-welcome-note')?.value || '';
         ownerConfigState = await saveUniverseAccessConfig(currentOwnerUniverseId, {
           defaultMode: chosenMode,
           defaultFeaturePermissions: chosenMode === ACCESS_MODES.LIMITED_ACCESS ? defaultLimitedPerms : {},
           welcomeNote
         });
+        draftModeChoice = ownerConfigState.defaultMode;
+        draftWelcomeNote = ownerConfigState.welcomeNote || '';
+        draftDefaultLimitedPerms = buildDefaultLimitedPermissions(def.universeId, ownerConfigState.defaultFeaturePermissions);
         ownerSectionErrors.config = null;
         renderOwnerConsoleBody();
-        showConsoleFeedback(`✅ Mode akses ${def.universeName} disimpan!`, 'success');
+        const modeTitle = defaultModeLabel(ownerConfigState.defaultMode);
+        showConsoleFeedback(
+          wasAlreadyConfigured
+            ? `✅ Pengaturan mode berhasil diperbarui (${def.universeName} → ${modeTitle}).`
+            : `✅ Mode universe berhasil disimpan (${def.universeName} → ${modeTitle}).`,
+          'success'
+        );
       } catch (err) {
-        showConsoleFeedback(`❌ Gagal menyimpan mode (${err?.code || 'error'}): ${err?.message || 'Error'}`, 'error');
+        showConsoleFeedback(
+          `❌ Gagal menyimpan mode universe. ${formatUniverseRulesError(err)} Silakan coba lagi.`,
+          'error'
+        );
       } finally {
+        isMutatingOwnerConsole = false;
         if (saveCfgBtn && document.body.contains(saveCfgBtn)) {
           saveCfgBtn.disabled = false;
           saveCfgBtn.textContent = '💾 Simpan Mode Universe';
@@ -712,6 +756,7 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
     body.querySelectorAll('.btn-ur-req-approve').forEach(btn => {
       btn.addEventListener('click', async () => {
         const uid = btn.getAttribute('data-uid');
+        isMutatingOwnerConsole = true;
         btn.disabled = true;
         btn.textContent = '⏳ Menyetujui...';
         try {
@@ -727,13 +772,15 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
           draftVisitorPerms = null;
           updateCountsBadges();
           renderOwnerConsoleBody();
-          showConsoleFeedback('✅ Permintaan akses disetujui (Full Access).', 'success');
+          showConsoleFeedback(`✅ Izin pengunjung berhasil disimpan — permintaan ${saved?.visitorName || uid} disetujui (Full Access).`, 'success');
         } catch (err) {
           if (document.body.contains(btn)) {
             btn.disabled = false;
             btn.textContent = '✓ Setujui (Full)';
           }
-          showConsoleFeedback(`❌ Gagal menyetujui (${err?.code || 'error'}): ${err?.message || 'Error'}`, 'error');
+          showConsoleFeedback(`❌ Gagal menyimpan izin pengunjung. ${formatUniverseRulesError(err)}`, 'error');
+        } finally {
+          isMutatingOwnerConsole = false;
         }
       });
     });
@@ -751,6 +798,7 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
     body.querySelectorAll('.btn-ur-req-reject').forEach(btn => {
       btn.addEventListener('click', async () => {
         const uid = btn.getAttribute('data-uid');
+        isMutatingOwnerConsole = true;
         btn.disabled = true;
         btn.textContent = '⏳ Menolak...';
         try {
@@ -765,13 +813,15 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
           draftVisitorPerms = null;
           updateCountsBadges();
           renderOwnerConsoleBody();
-          showConsoleFeedback('✕ Permintaan akses ditolak.', 'success');
+          showConsoleFeedback(`✅ Permintaan akses ${saved?.visitorName || uid} telah ditolak.`, 'success');
         } catch (err) {
           if (document.body.contains(btn)) {
             btn.disabled = false;
             btn.textContent = '✕ Tolak';
           }
-          showConsoleFeedback(`❌ Gagal menolak (${err?.code || 'error'}): ${err?.message || 'Error'}`, 'error');
+          showConsoleFeedback(`❌ Gagal menolak permintaan akses. ${formatUniverseRulesError(err)}`, 'error');
+        } finally {
+          isMutatingOwnerConsole = false;
         }
       });
     });
@@ -791,17 +841,26 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
     body.querySelectorAll('.btn-ur-confirm-revoke').forEach(btn => {
       btn.addEventListener('click', async () => {
         const uid = btn.getAttribute('data-uid');
-        pendingRevokeConfirmUid = null;
+        isMutatingOwnerConsole = true;
+        btn.disabled = true;
+        btn.textContent = '⏳ Mencabut...';
         try {
           const saved = await revokeVisitorAccess(currentOwnerUniverseId, uid, 'Akses dicabut oleh pemilik universe.');
+          pendingRevokeConfirmUid = null;
           ownerGrantsMap.set(uid, saved);
           ownerVisitsList = await listUniverseVisitHistory(currentOwnerUniverseId).catch(() => ownerVisitsList);
           updateCountsBadges();
           const revTs = formatDateTimeId(toMillisSafe(saved?.revokedAt) || getServerNowMs());
-          showConsoleFeedback(`🚫 Akses ${saved?.visitorName || uid} dicabut pada ${revTs} & sesi aktifnya dihentikan.`, 'success', true);
           renderOwnerConsoleBody();
+          showConsoleFeedback(`✅ Akses pengunjung berhasil dicabut (${saved?.visitorName || uid} · ${revTs}).`, 'success');
         } catch (err) {
-          showConsoleFeedback(`❌ Gagal mencabut akses (${err?.code || 'error'}): ${err?.message || 'Error'}`, 'error');
+          if (document.body.contains(btn)) {
+            btn.disabled = false;
+            btn.textContent = 'Ya, Cabut Sekarang';
+          }
+          showConsoleFeedback(`❌ Gagal mencabut akses pengunjung. ${formatUniverseRulesError(err)}`, 'error');
+        } finally {
+          isMutatingOwnerConsole = false;
         }
       });
     });
@@ -809,15 +868,24 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
     body.querySelectorAll('.btn-ur-decision-reset').forEach(btn => {
       btn.addEventListener('click', async () => {
         const uid = btn.getAttribute('data-uid');
+        isMutatingOwnerConsole = true;
+        btn.disabled = true;
+        btn.textContent = '⏳ Mereset...';
         try {
           await resetVisitorGrantToDefault(currentOwnerUniverseId, uid);
           ownerGrantsMap.delete(uid);
           draftVisitorPerms = null;
           updateCountsBadges();
           renderOwnerConsoleBody();
-          showConsoleFeedback('↺ Pengaturan pengunjung direset ke aturan default universe.', 'success');
+          showConsoleFeedback('✅ Izin pengunjung berhasil dikembalikan ke mode default universe.', 'success');
         } catch (err) {
-          showConsoleFeedback(`❌ ${err?.message || 'Gagal mereset izin'}`, 'error');
+          if (document.body.contains(btn)) {
+            btn.disabled = false;
+            btn.textContent = '↺ Reset';
+          }
+          showConsoleFeedback(`❌ Gagal mereset izin pengunjung. ${formatUniverseRulesError(err)}`, 'error');
+        } finally {
+          isMutatingOwnerConsole = false;
         }
       });
     });
@@ -850,8 +918,14 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
     const isExp = Boolean(expMs !== null && now >= expMs);
     const hasCustomSchedule = Boolean(stMs !== null || (expMs !== null && currentGrant?.isTemporary));
 
+    const effectiveDefaultMode = ownerConfigState?.defaultMode || ACCESS_MODES.OPEN_FRIENDS;
+
     if (activeCandidate && (draftVisitorUid !== activeCandidate.uid || !draftVisitorPerms)) {
       draftVisitorUid = activeCandidate.uid;
+      draftVisitorDuration = hasCustomSchedule ? 'custom' : 'permanent';
+      draftVisitorStart = toLocalDateTimeInputValue(stMs);
+      draftVisitorEnd = toLocalDateTimeInputValue(expMs);
+      draftVisitorOwnerNote = currentGrant?.ownerNote || '';
       const evalSim = evaluateUniverseAccess({
         universeId: def.universeId,
         actor: { uid: activeCandidate.uid },
@@ -863,9 +937,9 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
         draftVisitorPerms = buildFeaturePermissionsMap(def.universeId, evalSim.featurePermissions || {}, FEATURE_PERMISSIONS.DENIED);
       } else if (currentGrant && (currentGrant.status === GRANT_STATUS.REVOKED || currentGrant.status === GRANT_STATUS.REJECTED || currentGrant.accessLevel === ACCESS_LEVELS.NO_ACCESS)) {
         draftVisitorPerms = buildFeaturePermissionsMap(def.universeId, {}, FEATURE_PERMISSIONS.DENIED);
-      } else if (ownerConfigState?.isConfigured && ownerConfigState?.defaultMode === ACCESS_MODES.LIMITED_ACCESS) {
+      } else if (effectiveDefaultMode === ACCESS_MODES.LIMITED_ACCESS) {
         draftVisitorPerms = buildDefaultLimitedPermissions(def.universeId, ownerConfigState?.defaultFeaturePermissions);
-      } else if (ownerConfigState?.isConfigured && ownerConfigState?.defaultMode === ACCESS_MODES.OPEN_FRIENDS) {
+      } else if (effectiveDefaultMode === ACCESS_MODES.OPEN_FRIENDS) {
         draftVisitorPerms = buildFeaturePermissionsMap(def.universeId, {}, FEATURE_PERMISSIONS.ALLOWED);
       } else {
         draftVisitorPerms = buildFeaturePermissionsMap(def.universeId, {}, FEATURE_PERMISSIONS.DENIED);
@@ -882,11 +956,14 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
     const grantsPermDenied = Boolean(grantsErr && (/permission/i.test(grantsErr?.code || '') || /permission/i.test(grantsErr?.message || '')));
 
     const visitorsStatusBanner = grantsErr
-      ? `<div class="ur-feedback-banner visible error">❌ Izin gagal dimuat (${escapeHtml(grantsErr?.code || 'error')}): ${escapeHtml(grantsErr?.message || '')}${grantsPermDenied ? ' — Pastikan Firestore Security Rules terbaru sudah di-deploy ke project Firebase aktif.' : ''}</div>`
+      ? `<div class="ur-feedback-banner visible error">❌ Izin gagal dimuat: ${escapeHtml(formatUniverseRulesError(grantsErr))}${grantsPermDenied ? ' Pastikan Firestore Security Rules terbaru sudah di-deploy ke project Firebase aktif.' : ''}</div>`
       : (cfgErr
-        ? `<div class="ur-feedback-banner visible error">❌ Mode default universe gagal dimuat (${escapeHtml(cfgErr?.code || 'error')}): ${escapeHtml(cfgErr?.message || '')}</div>`
+        ? `<div class="ur-feedback-banner visible error">❌ Mode default universe gagal dimuat: ${escapeHtml(formatUniverseRulesError(cfgErr))}</div>`
         : (!ownerConfigState?.isConfigured
-          ? `<div class="ur-feedback-banner visible warning">⚙️ Mode default universe belum tersimpan di Firestore. Kamu tetap bisa langsung mengatur dan menyimpan izin khusus per pengunjung di bawah.</div>`
+          ? `<div class="ur-feedback-banner visible info ur-inline-default-bar">
+               <span class="ur-feedback-text">ℹ️ Mode default <strong>${escapeHtml(def.universeName)}</strong> saat ini memakai bawaan (<strong>${escapeHtml(defaultModeLabel(effectiveDefaultMode))}</strong>) dan belum disimpan ke Firestore. Kamu tetap bisa langsung mengatur izin khusus di bawah, atau simpan mode default sekarang.</span>
+               <button type="button" class="ur-btn primary" id="btn-ur-quick-save-default">💾 Simpan Mode Default</button>
+             </div>`
           : ''));
 
     body.innerHTML = `
@@ -907,12 +984,9 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
               badgeHtml = accessLevelBadge(g.accessLevel, g.status, gExp, gSched);
             } else if (cfgErr) {
               badgeHtml = `<span class="ur-badge denied">⚠️ Mode Gagal Dimuat</span>`;
-            } else if (!ownerConfigState?.isConfigured) {
-              badgeHtml = `<span class="ur-badge pending">⚙️ Belum Dikonfigurasi</span>`;
             } else {
-              const dm = ownerConfigState.defaultMode;
-              const cls = dm === ACCESS_MODES.OPEN_FRIENDS ? 'full' : (dm === ACCESS_MODES.LIMITED_ACCESS ? 'limited' : 'noaccess');
-              badgeHtml = `<span class="ur-badge ${cls}">Mode Universe: ${escapeHtml(defaultModeLabel(dm))}</span>`;
+              const cls = effectiveDefaultMode === ACCESS_MODES.OPEN_FRIENDS ? 'full' : (effectiveDefaultMode === ACCESS_MODES.LIMITED_ACCESS ? 'limited' : 'noaccess');
+              badgeHtml = `<span class="ur-badge ${cls}">Mode Default: ${escapeHtml(defaultModeLabel(effectiveDefaultMode))}</span>`;
             }
             const isSel = activeCandidate?.uid === c.uid;
             return `
@@ -961,24 +1035,24 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
             <div>
               <label class="ur-muted" for="ur-grant-duration" style="display:block; margin-bottom:0.35rem;">Masa Berlaku Akses:</label>
               <select class="ur-select" id="ur-grant-duration">
-                <option value="permanent" ${!currentGrant?.isTemporary && !hasCustomSchedule ? 'selected' : ''}>Tanpa Batas Waktu (Sampai dicabut)</option>
-                <option value="15m">Durasi — 15 Menit</option>
-                <option value="1h">Durasi — 1 Jam</option>
-                <option value="24h">Durasi — 24 Jam</option>
-                <option value="7d">Durasi — 7 Hari</option>
-                <option value="custom" ${hasCustomSchedule ? 'selected' : ''}>Jadwal / Tanggal &amp; Waktu Mulai–Berakhir</option>
+                <option value="permanent" ${draftVisitorDuration === 'permanent' ? 'selected' : ''}>Tanpa Batas Waktu (Sampai dicabut)</option>
+                <option value="15m" ${draftVisitorDuration === '15m' ? 'selected' : ''}>Durasi — 15 Menit</option>
+                <option value="1h" ${draftVisitorDuration === '1h' ? 'selected' : ''}>Durasi — 1 Jam</option>
+                <option value="24h" ${draftVisitorDuration === '24h' ? 'selected' : ''}>Durasi — 24 Jam</option>
+                <option value="7d" ${draftVisitorDuration === '7d' ? 'selected' : ''}>Durasi — 7 Hari</option>
+                <option value="custom" ${draftVisitorDuration === 'custom' ? 'selected' : ''}>Jadwal / Tanggal &amp; Waktu Mulai–Berakhir</option>
               </select>
             </div>
           </div>
 
-          <div id="ur-custom-schedule-box" style="display:${hasCustomSchedule ? 'grid' : 'none'}; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:0.75rem; padding:0.7rem; border-radius:10px; background:rgba(168,85,247,0.08); border:1px solid rgba(196,181,253,0.2);">
+          <div id="ur-custom-schedule-box" style="display:${draftVisitorDuration === 'custom' ? 'grid' : 'none'}; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:0.75rem; padding:0.7rem; border-radius:10px; background:rgba(168,85,247,0.08); border:1px solid rgba(196,181,253,0.2);">
             <div>
               <label class="ur-muted" for="ur-grant-start" style="display:block; margin-bottom:0.3rem;">Tanggal &amp; Waktu Mulai (Opsional):</label>
-              <input type="datetime-local" class="ur-input" id="ur-grant-start" value="${escapeHtml(toLocalDateTimeInputValue(stMs))}">
+              <input type="datetime-local" class="ur-input" id="ur-grant-start" value="${escapeHtml(draftVisitorStart)}">
             </div>
             <div>
               <label class="ur-muted" for="ur-grant-end" style="display:block; margin-bottom:0.3rem;">Tanggal &amp; Waktu Berakhir:</label>
-              <input type="datetime-local" class="ur-input" id="ur-grant-end" value="${escapeHtml(toLocalDateTimeInputValue(expMs))}">
+              <input type="datetime-local" class="ur-input" id="ur-grant-end" value="${escapeHtml(draftVisitorEnd)}">
             </div>
           </div>
 
@@ -996,7 +1070,7 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
 
           <div>
             <label class="ur-muted" for="ur-owner-note" style="display:block; margin-bottom:0.35rem;">Catatan Pemilik (ditampilkan ke pengunjung bila akses ditolak/dicabut/dibatasi):</label>
-            <input type="text" class="ur-input" id="ur-owner-note" maxlength="300" placeholder="Opsional..." value="${escapeHtml(currentGrant?.ownerNote || '')}">
+            <input type="text" class="ur-input" id="ur-owner-note" maxlength="300" placeholder="Opsional..." value="${escapeHtml(draftVisitorOwnerNote)}">
           </div>
 
           <div id="ur-visitor-revoke-confirm-box" style="display:${pendingRevokeConfirmUid === activeCandidate.uid ? 'flex' : 'none'}; align-items:center; justify-content:space-between; gap:0.6rem; flex-wrap:wrap;" class="ur-feedback-banner visible error">
@@ -1018,10 +1092,42 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
       ` : ''}
     `;
 
+    body.querySelector('#btn-ur-quick-save-default')?.addEventListener('click', async (e) => {
+      const quickBtn = e.currentTarget;
+      isMutatingOwnerConsole = true;
+      if (quickBtn) {
+        quickBtn.disabled = true;
+        quickBtn.textContent = '⏳ Menyimpan...';
+      }
+      try {
+        const modeToPersist = draftModeChoice || effectiveDefaultMode;
+        ownerConfigState = await saveUniverseAccessConfig(def.universeId, {
+          defaultMode: modeToPersist,
+          defaultFeaturePermissions: modeToPersist === ACCESS_MODES.LIMITED_ACCESS
+            ? (draftDefaultLimitedPerms || buildDefaultLimitedPermissions(def.universeId))
+            : {},
+          welcomeNote: draftWelcomeNote !== null ? draftWelcomeNote : (ownerConfigState?.welcomeNote || '')
+        });
+        draftModeChoice = ownerConfigState.defaultMode;
+        ownerSectionErrors.config = null;
+        renderOwnerConsoleBody();
+        showConsoleFeedback(`✅ Mode universe berhasil disimpan (${def.universeName} → ${defaultModeLabel(ownerConfigState.defaultMode)}).`, 'success');
+      } catch (err) {
+        if (quickBtn && document.body.contains(quickBtn)) {
+          quickBtn.disabled = false;
+          quickBtn.textContent = '💾 Simpan Mode Default';
+        }
+        showConsoleFeedback(`❌ Gagal menyimpan mode universe. ${formatUniverseRulesError(err)} Silakan coba lagi.`, 'error');
+      } finally {
+        isMutatingOwnerConsole = false;
+      }
+    });
+
     body.querySelectorAll('.btn-ur-select-visitor').forEach(btn => {
       btn.addEventListener('click', () => {
         selectedVisitorUid = btn.getAttribute('data-uid');
         draftVisitorPerms = null;
+        pendingRevokeConfirmUid = null;
         renderOwnerConsoleBody();
       });
     });
@@ -1075,8 +1181,21 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
     });
 
     body.querySelector('#ur-grant-duration')?.addEventListener('change', (e) => {
+      draftVisitorDuration = e.target.value || 'permanent';
       const box = body.querySelector('#ur-custom-schedule-box');
-      if (box) box.style.display = e.target.value === 'custom' ? 'grid' : 'none';
+      if (box) box.style.display = draftVisitorDuration === 'custom' ? 'grid' : 'none';
+    });
+
+    body.querySelector('#ur-grant-start')?.addEventListener('input', (e) => {
+      draftVisitorStart = e.target.value || '';
+    });
+
+    body.querySelector('#ur-grant-end')?.addEventListener('input', (e) => {
+      draftVisitorEnd = e.target.value || '';
+    });
+
+    body.querySelector('#ur-owner-note')?.addEventListener('input', (e) => {
+      draftVisitorOwnerNote = e.target.value || '';
     });
 
     body.querySelector('#btn-ur-save-visitor')?.addEventListener('click', async () => {
@@ -1089,6 +1208,8 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
         .map(f => f.key);
       const durChoice = body.querySelector('#ur-grant-duration')?.value || 'permanent';
       const ownerNote = body.querySelector('#ur-owner-note')?.value || '';
+      draftVisitorDuration = durChoice;
+      draftVisitorOwnerNote = ownerNote;
 
       let isTemporary = false;
       let startsAt = null;
@@ -1101,10 +1222,12 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
       else if (durChoice === 'custom') {
         const rawStart = body.querySelector('#ur-grant-start')?.value || '';
         const rawEnd = body.querySelector('#ur-grant-end')?.value || '';
+        draftVisitorStart = rawStart;
+        draftVisitorEnd = rawEnd;
         if (rawStart) {
           const parsedStart = Date.parse(rawStart);
           if (!Number.isFinite(parsedStart)) {
-            showConsoleFeedback('❌ Format tanggal/waktu mulai tidak valid.', 'error');
+            showConsoleFeedback('❌ Gagal menyimpan izin pengunjung. Data tidak valid: format tanggal/waktu mulai salah.', 'error');
             return;
           }
           startsAt = parsedStart;
@@ -1112,29 +1235,31 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
         if (rawEnd) {
           const parsedEnd = Date.parse(rawEnd);
           if (!Number.isFinite(parsedEnd)) {
-            showConsoleFeedback('❌ Format tanggal/waktu berakhir tidak valid.', 'error');
+            showConsoleFeedback('❌ Gagal menyimpan izin pengunjung. Data tidak valid: format tanggal/waktu berakhir salah.', 'error');
             return;
           }
           expiresAt = parsedEnd;
         }
         if (!startsAt && !expiresAt) {
-          showConsoleFeedback('❌ Isi minimal tanggal mulai atau tanggal berakhir untuk jadwal custom.', 'error');
+          showConsoleFeedback('❌ Gagal menyimpan izin pengunjung. Data tidak valid: isi minimal tanggal mulai atau tanggal berakhir untuk jadwal custom.', 'error');
           return;
         }
         if (startsAt && expiresAt && expiresAt <= startsAt) {
-          showConsoleFeedback('❌ Waktu berakhir harus lebih lambat daripada waktu mulai.', 'error');
+          showConsoleFeedback('❌ Gagal menyimpan izin pengunjung. Data tidak valid: waktu berakhir harus lebih lambat daripada waktu mulai.', 'error');
           return;
         }
         if (expiresAt && expiresAt <= nowTick) {
-          showConsoleFeedback('❌ Waktu berakhir masa berlaku harus lebih lambat daripada waktu saat ini.', 'error');
+          showConsoleFeedback('❌ Gagal menyimpan izin pengunjung. Data tidak valid: waktu berakhir masa berlaku harus lebih lambat daripada waktu saat ini.', 'error');
           return;
         }
         isTemporary = true;
       }
 
+      const wasExistingApproved = Boolean(currentGrant && currentGrant.status === GRANT_STATUS.APPROVED);
+      isMutatingOwnerConsole = true;
       if (saveBtn) {
         saveBtn.disabled = true;
-        saveBtn.textContent = '⏳ Menyimpan ke server...';
+        saveBtn.textContent = '⏳ Menyimpan ke Firestore...';
       }
 
       try {
@@ -1157,29 +1282,47 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
         const statusSummary = saved?.status === GRANT_STATUS.REVOKED
           ? 'Dicabut / Tidak Diizinkan'
           : (finalLevel === ACCESS_LEVELS.FULL_ACCESS ? 'Diizinkan (Full Access)' : (finalLevel === ACCESS_LEVELS.VIEW_ONLY ? 'Diizinkan (View Only)' : 'Diizinkan (Limited Access)'));
-        const summaryMsg = `✅ Izin pengunjung berhasil disimpan. Pengunjung: ${activeCandidate.name} · Universe: ${def.universeName} · Status: ${statusSummary} · Masa berlaku: ${formatValidityWindow(saved)} · Fitur diizinkan: ${allowedList.length}/${features.length} · Disimpan: ${savedAtStr}`;
-        showConsoleFeedback(summaryMsg, 'success', true);
+        const headline = wasExistingApproved && saved?.status === GRANT_STATUS.APPROVED
+          ? '✅ Izin fitur berhasil diperbarui.'
+          : '✅ Izin pengunjung berhasil disimpan.';
+        const summaryMsg = `${headline} ${activeCandidate.name} (${def.universeName}) · ${statusSummary} · Berlaku: ${formatValidityWindow(saved)} · Fitur: ${allowedList.length}/${features.length} · ${savedAtStr}`;
         renderOwnerConsoleBody();
+        showConsoleFeedback(summaryMsg, 'success');
       } catch (err) {
-        if (saveBtn) {
+        if (saveBtn && document.body.contains(saveBtn)) {
           saveBtn.disabled = false;
           saveBtn.textContent = `💾 Simpan Izin ${activeCandidate.name}`;
         }
-        showConsoleFeedback(`❌ Gagal menyimpan izin (${err?.code || 'error'}): ${err?.message || 'Error'}`, 'error');
+        const failHeadline = wasExistingApproved ? 'Gagal memperbarui izin fitur.' : 'Gagal menyimpan izin pengunjung.';
+        showConsoleFeedback(`❌ ${failHeadline} ${formatUniverseRulesError(err)}`, 'error');
+      } finally {
+        isMutatingOwnerConsole = false;
       }
     });
 
-    body.querySelector('#btn-ur-reset-visitor')?.addEventListener('click', async () => {
+    body.querySelector('#btn-ur-reset-visitor')?.addEventListener('click', async (e) => {
       if (!activeCandidate) return;
+      const resetBtn = e.currentTarget;
+      isMutatingOwnerConsole = true;
+      if (resetBtn) {
+        resetBtn.disabled = true;
+        resetBtn.textContent = '⏳ Mereset...';
+      }
       try {
         await resetVisitorGrantToDefault(def.universeId, activeCandidate.uid);
         ownerGrantsMap.delete(activeCandidate.uid);
         draftVisitorPerms = null;
         updateCountsBadges();
-        showConsoleFeedback(`↺ Izin ${activeCandidate.name} dikembalikan ke aturan default ${def.universeName}.`, 'success', true);
         renderOwnerConsoleBody();
+        showConsoleFeedback(`✅ Izin pengunjung ${activeCandidate.name} berhasil dikembalikan ke mode default ${def.universeName}.`, 'success');
       } catch (err) {
-        showConsoleFeedback(`❌ Gagal mereset izin (${err?.code || 'error'}): ${err?.message || 'Error'}`, 'error');
+        if (resetBtn && document.body.contains(resetBtn)) {
+          resetBtn.disabled = false;
+          resetBtn.textContent = '↺ Reset ke Default';
+        }
+        showConsoleFeedback(`❌ Gagal mereset izin pengunjung. ${formatUniverseRulesError(err)}`, 'error');
+      } finally {
+        isMutatingOwnerConsole = false;
       }
     });
 
@@ -1197,6 +1340,7 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
     body.querySelector('#btn-ur-confirm-revoke-visitor')?.addEventListener('click', async (e) => {
       if (!activeCandidate) return;
       const revBtn = e.currentTarget;
+      isMutatingOwnerConsole = true;
       if (revBtn) {
         revBtn.disabled = true;
         revBtn.textContent = '⏳ Mencabut...';
@@ -1211,14 +1355,16 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
         pendingRevokeConfirmUid = null;
         updateCountsBadges();
         const revTs = formatDateTimeId(toMillisSafe(saved?.revokedAt) || getServerNowMs());
-        showConsoleFeedback(`🚫 Akses ${activeCandidate.name} dicabut pada ${revTs} & seluruh izin fitur + sesi aktif dihentikan.`, 'success', true);
         renderOwnerConsoleBody();
+        showConsoleFeedback(`✅ Akses pengunjung berhasil dicabut (${activeCandidate.name} · ${revTs}).`, 'success');
       } catch (err) {
         if (revBtn && document.body.contains(revBtn)) {
           revBtn.disabled = false;
           revBtn.textContent = 'Ya, Cabut Akses';
         }
-        showConsoleFeedback(`❌ Gagal mencabut akses (${err?.code || 'error'}): ${err?.message || 'Error'}`, 'error');
+        showConsoleFeedback(`❌ Gagal mencabut akses pengunjung. ${formatUniverseRulesError(err)}`, 'error');
+      } finally {
+        isMutatingOwnerConsole = false;
       }
     });
   }
@@ -1422,17 +1568,26 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
     body.querySelectorAll('.btn-ur-confirm-kick').forEach(btn => {
       btn.addEventListener('click', async () => {
         const uid = btn.getAttribute('data-uid');
-        pendingRevokeConfirmUid = null;
+        isMutatingOwnerConsole = true;
+        btn.disabled = true;
+        btn.textContent = '⏳ Mencabut...';
         try {
           const saved = await revokeVisitorAccess(def.universeId, uid, 'Akses sesi dihentikan oleh pemilik universe.');
+          pendingRevokeConfirmUid = null;
           ownerGrantsMap.set(uid, saved);
           ownerVisitsList = await listUniverseVisitHistory(def.universeId).catch(() => ownerVisitsList);
           updateCountsBadges();
           const revTs = formatDateTimeId(toMillisSafe(saved?.revokedAt) || getServerNowMs());
-          showConsoleFeedback(`🚫 Akses pengunjung dicabut pada ${revTs} & sesi aktif dihentikan.`, 'success', true);
           renderOwnerConsoleBody();
+          showConsoleFeedback(`✅ Akses pengunjung berhasil dicabut (${saved?.visitorName || uid} · ${revTs}).`, 'success');
         } catch (err) {
-          showConsoleFeedback(`❌ Gagal mencabut akses (${err?.code || 'error'}): ${err?.message || 'Error'}`, 'error');
+          if (document.body.contains(btn)) {
+            btn.disabled = false;
+            btn.textContent = 'Ya, Cabut & Putuskan';
+          }
+          showConsoleFeedback(`❌ Gagal mencabut akses pengunjung. ${formatUniverseRulesError(err)}`, 'error');
+        } finally {
+          isMutatingOwnerConsole = false;
         }
       });
     });
@@ -1466,8 +1621,14 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
     selectedVisitorUid = null;
     draftVisitorUid = null;
     draftVisitorPerms = null;
+    draftVisitorDuration = 'permanent';
+    draftVisitorStart = '';
+    draftVisitorEnd = '';
+    draftVisitorOwnerNote = '';
     draftModeChoice = null;
+    draftWelcomeNote = null;
     draftDefaultLimitedPerms = null;
+    isMutatingOwnerConsole = false;
 
     const sym = ownerBackdrop.querySelector('#ur-owner-symbol');
     const title = ownerBackdrop.querySelector('#ur-owner-title');
@@ -1492,17 +1653,42 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
       try { unsubOwnerGrants(); } catch (_) {}
       unsubOwnerGrants = null;
     }
+    if (unsubOwnerConfig) {
+      try { unsubOwnerConfig(); } catch (_) {}
+      unsubOwnerConfig = null;
+    }
+
+    unsubOwnerConfig = subscribeUniverseAccessConfig(def.universeId, (liveCfg) => {
+      ownerSectionErrors.config = null;
+      const prevConfigured = Boolean(ownerConfigState?.isConfigured);
+      ownerConfigState = liveCfg;
+      if (!isMutatingOwnerConsole && !isUserActivelyEditingForm()) {
+        if (liveCfg?.isConfigured && (!prevConfigured || draftModeChoice === null)) {
+          draftModeChoice = liveCfg.defaultMode;
+          draftWelcomeNote = liveCfg.welcomeNote || '';
+          draftDefaultLimitedPerms = buildDefaultLimitedPermissions(def.universeId, liveCfg.defaultFeaturePermissions);
+        }
+        if (!isLoadingOwnerConsole && (activeTab === 'config' || activeTab === 'visitors') && ownerBackdrop?.classList.contains('open')) {
+          renderOwnerConsoleBody();
+        }
+      }
+    }, (cfgSubErr) => {
+      ownerSectionErrors.config = cfgSubErr;
+      if (!isLoadingOwnerConsole && !isMutatingOwnerConsole && (activeTab === 'config' || activeTab === 'visitors') && ownerBackdrop?.classList.contains('open')) {
+        renderOwnerConsoleBody();
+      }
+    });
 
     unsubOwnerVisits = subscribeUniverseVisitHistory(def.universeId, (logs) => {
       ownerSectionErrors.visits = null;
       ownerVisitsList = logs;
       updateCountsBadges();
-      if (!isLoadingOwnerConsole && activeTab === 'history' && ownerBackdrop?.classList.contains('open')) {
+      if (!isLoadingOwnerConsole && !isMutatingOwnerConsole && activeTab === 'history' && ownerBackdrop?.classList.contains('open')) {
         renderOwnerConsoleBody();
       }
     }, (visitSubErr) => {
       ownerSectionErrors.visits = visitSubErr;
-      if (!isLoadingOwnerConsole && activeTab === 'history' && ownerBackdrop?.classList.contains('open')) {
+      if (!isLoadingOwnerConsole && !isMutatingOwnerConsole && activeTab === 'history' && ownerBackdrop?.classList.contains('open')) {
         renderOwnerConsoleBody();
       }
     });
@@ -1514,12 +1700,12 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
         ownerGrantsMap.set(g.visitorUid, g);
       }
       updateCountsBadges();
-      if (!isLoadingOwnerConsole && (activeTab === 'config' || activeTab === 'visitors') && ownerBackdrop?.classList.contains('open')) {
+      if (!isLoadingOwnerConsole && !isMutatingOwnerConsole && !isUserActivelyEditingForm() && (activeTab === 'config' || activeTab === 'visitors') && ownerBackdrop?.classList.contains('open')) {
         renderOwnerConsoleBody();
       }
     }, (grantSubErr) => {
       ownerSectionErrors.grants = grantSubErr;
-      if (!isLoadingOwnerConsole && (activeTab === 'config' || activeTab === 'visitors') && ownerBackdrop?.classList.contains('open')) {
+      if (!isLoadingOwnerConsole && !isMutatingOwnerConsole && (activeTab === 'config' || activeTab === 'visitors') && ownerBackdrop?.classList.contains('open')) {
         renderOwnerConsoleBody();
       }
     });
@@ -1546,6 +1732,10 @@ export function initUniverseRulesView({ onShowToast, onReturnToUniverses } = {})
     if (unsubOwnerGrants) {
       try { unsubOwnerGrants(); } catch (_) {}
       unsubOwnerGrants = null;
+    }
+    if (unsubOwnerConfig) {
+      try { unsubOwnerConfig(); } catch (_) {}
+      unsubOwnerConfig = null;
     }
     if (liveTickerTimer) {
       clearInterval(liveTickerTimer);

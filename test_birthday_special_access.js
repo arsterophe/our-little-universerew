@@ -152,7 +152,7 @@ assert.equal(parseSpecialBirthdayRouteIntent({ hash: '#universes', search: '' })
 const rules = fs.readFileSync('./firestore.rules', 'utf8');
 assert.ok(rules.includes('match /author_workshops/{workshopId}'), 'author_workshops rule present');
 assert.ok(rules.includes('match /birthday_gifts/{giftId}'), 'birthday_gifts rule present');
-assert.ok(rules.includes('timestamp.date(2027, 1, 19) + duration.time(17, 0, 0)'), 'Exact 20 Jan 2027 00:00 WIB rule present');
+assert.ok(rules.includes('timestamp.date(2027, 1, 19) + duration.time(17, 0, 0, 0)'), 'Exact 20 Jan 2027 00:00 WIB rule present');
 assert.ok(!rules.includes('allow read, write: if true'), 'No catch-all bypass in firestore.rules');
 console.log('✓ 7. Route parser & strict Firestore Rules assertions passed');
 console.log('ALL SPECIAL BIRTHDAY ACCESS EXCEPTION UNIT TESTS PASSED (100%)!');

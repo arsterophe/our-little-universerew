@@ -892,11 +892,50 @@ const memoryAdapter = {
 };
 
 const memoryGrantSubscribers = new Set();
+const memoryConfigSubscribers = new Set();
 
 function emitMemoryGrantsChanged() {
   for (const fn of memoryGrantSubscribers) {
     try { fn(); } catch (_) {}
   }
+}
+
+function emitMemoryConfigsChanged(universeId) {
+  for (const fn of memoryConfigSubscribers) {
+    try { fn(universeId); } catch (_) {}
+  }
+}
+
+export function formatUniverseRulesError(err, fallback = 'Terjadi kesalahan saat memproses permintaan.') {
+  const code = String(err?.code || '').toLowerCase();
+  const rawMsg = String(err?.message || '').trim();
+  const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+
+  if (code === 'permission-denied' || /permission[- ]denied|insufficient permissions/i.test(rawMsg)) {
+    return 'Permission denied — izin Firestore ditolak untuk akun ini.';
+  }
+  if (
+    isOffline ||
+    code === 'unavailable' ||
+    code === 'deadline-exceeded' ||
+    rawMsg === 'firestore_read_timeout' ||
+    /network|offline|failed to fetch|timeout|unavailable/i.test(rawMsg)
+  ) {
+    return 'Koneksi terputus — tidak dapat terhubung ke server Firestore.';
+  }
+  if (code === 'not-found' || /not[- ]found/i.test(rawMsg)) {
+    return 'Dokumen tidak ditemukan di Firestore.';
+  }
+  if (code === 'invalid-argument' || code === 'failed-precondition' || /tidak valid|invalid/i.test(rawMsg)) {
+    return rawMsg && !/^firebase/i.test(rawMsg) ? `Data tidak valid (${rawMsg}).` : 'Data tidak valid.';
+  }
+  if (code === 'unauthenticated' || /unauthenticated/i.test(rawMsg)) {
+    return 'Sesi login berakhir. Silakan login ulang terlebih dahulu.';
+  }
+  if (rawMsg) {
+    return code ? `${rawMsg} (${code})` : rawMsg;
+  }
+  return fallback;
 }
 
 function hasLiveFirestore() {
@@ -953,6 +992,41 @@ function withFirestoreTimeout(promise, ms = RULES_READ_TIMEOUT_MS) {
   });
 }
 
+function buildDefaultUniverseConfigFallback(def) {
+  return {
+    universeId: def.universeId,
+    ownerUid: def.ownerUid,
+    ownerChar: def.ownerChar,
+    defaultMode: ACCESS_MODES.OPEN_FRIENDS,
+    isConfigured: false,
+    defaultFeaturePermissions: {},
+    requireApprovalForRequests: true,
+    allowAccessRequests: true,
+    welcomeNote: ''
+  };
+}
+
+function normalizePersistedUniverseConfig(def, rawData) {
+  const validModes = Object.values(ACCESS_MODES);
+  const safeMode = validModes.includes(rawData?.defaultMode)
+    ? rawData.defaultMode
+    : ACCESS_MODES.OPEN_FRIENDS;
+  return {
+    universeId: def.universeId,
+    ownerUid: def.ownerUid,
+    ownerChar: def.ownerChar,
+    ...rawData,
+    defaultMode: safeMode,
+    defaultFeaturePermissions: rawData?.defaultFeaturePermissions && typeof rawData.defaultFeaturePermissions === 'object'
+      ? rawData.defaultFeaturePermissions
+      : {},
+    requireApprovalForRequests: rawData?.requireApprovalForRequests !== false,
+    allowAccessRequests: rawData?.allowAccessRequests !== false,
+    welcomeNote: typeof rawData?.welcomeNote === 'string' ? rawData.welcomeNote : '',
+    isConfigured: true
+  };
+}
+
 export async function fetchUniverseAccessConfig(universeKeyOrAlias, { bypassCache = false } = {}) {
   const def = getUniverseDefinition(universeKeyOrAlias);
   if (!def) throw new Error('Universe tidak dikenali.');
@@ -960,19 +1034,9 @@ export async function fetchUniverseAccessConfig(universeKeyOrAlias, { bypassCach
   if (!hasLiveFirestore()) {
     const memCfg = memoryAdapter.configs.get(def.universeId);
     if (!memCfg) {
-      return {
-        universeId: def.universeId,
-        ownerUid: def.ownerUid,
-        ownerChar: def.ownerChar,
-        defaultMode: null,
-        isConfigured: false,
-        defaultFeaturePermissions: {},
-        requireApprovalForRequests: true,
-        allowAccessRequests: true,
-        welcomeNote: ''
-      };
+      return buildDefaultUniverseConfigFallback(def);
     }
-    return { ...memCfg, isConfigured: true };
+    return normalizePersistedUniverseConfig(def, memCfg);
   }
 
   const cacheKey = `${def.universeId}:config`;
@@ -984,20 +1048,42 @@ export async function fetchUniverseAccessConfig(universeKeyOrAlias, { bypassCach
   const ref = doc(db, 'universe_access_configs', def.universeId);
   const snap = await withFirestoreTimeout(getDoc(ref));
   const data = !snap.exists()
-    ? {
-      universeId: def.universeId,
-      ownerUid: def.ownerUid,
-      ownerChar: def.ownerChar,
-      defaultMode: null,
-      isConfigured: false,
-      defaultFeaturePermissions: {},
-      requireApprovalForRequests: true,
-      allowAccessRequests: true,
-      welcomeNote: ''
-    }
-    : { ...snap.data(), isConfigured: true };
+    ? buildDefaultUniverseConfigFallback(def)
+    : normalizePersistedUniverseConfig(def, snap.data());
   setCachedRulesValue(cacheKey, data);
   return data;
+}
+
+export function subscribeUniverseAccessConfig(universeKeyOrAlias, callback, onError = null, actorUser = null) {
+  const def = getUniverseDefinition(universeKeyOrAlias);
+  const actor = resolveAuthenticatedActor(actorUser);
+  if (!def || !actor) {
+    if (typeof onError === 'function') onError(new Error('Akses ditolak.'));
+    return () => {};
+  }
+
+  if (!hasLiveFirestore()) {
+    const emit = (changedUniverseId = null) => {
+      if (changedUniverseId && changedUniverseId !== def.universeId) return;
+      const memCfg = memoryAdapter.configs.get(def.universeId);
+      const next = memCfg ? normalizePersistedUniverseConfig(def, memCfg) : buildDefaultUniverseConfigFallback(def);
+      callback(next);
+    };
+    memoryConfigSubscribers.add(emit);
+    emit();
+    return () => memoryConfigSubscribers.delete(emit);
+  }
+
+  const ref = doc(db, 'universe_access_configs', def.universeId);
+  return onSnapshot(ref, (snap) => {
+    const data = !snap.exists()
+      ? buildDefaultUniverseConfigFallback(def)
+      : normalizePersistedUniverseConfig(def, snap.data());
+    setCachedRulesValue(`${def.universeId}:config`, data);
+    callback(data);
+  }, (err) => {
+    if (typeof onError === 'function') onError(err);
+  });
 }
 
 export async function saveUniverseAccessConfig(universeKeyOrAlias, partialConfig = {}, actorUser = null) {
@@ -1009,6 +1095,9 @@ export async function saveUniverseAccessConfig(universeKeyOrAlias, partialConfig
   }
 
   const validModes = Object.values(ACCESS_MODES);
+  if (partialConfig.defaultMode !== undefined && partialConfig.defaultMode !== null && !validModes.includes(partialConfig.defaultMode)) {
+    throw new Error('Mode akses universe tidak valid.');
+  }
   const defaultMode = validModes.includes(partialConfig.defaultMode)
     ? partialConfig.defaultMode
     : ACCESS_MODES.OPEN_FRIENDS;
@@ -1031,8 +1120,10 @@ export async function saveUniverseAccessConfig(universeKeyOrAlias, partialConfig
   };
 
   if (!hasLiveFirestore()) {
-    memoryAdapter.configs.set(def.universeId, { ...payload, isConfigured: true, updatedAt: Date.now() });
-    return memoryAdapter.configs.get(def.universeId);
+    const stored = normalizePersistedUniverseConfig(def, { ...payload, updatedAt: Date.now() });
+    memoryAdapter.configs.set(def.universeId, stored);
+    emitMemoryConfigsChanged(def.universeId);
+    return stored;
   }
 
   const cfgRef = doc(db, 'universe_access_configs', def.universeId);
@@ -1046,7 +1137,7 @@ export async function saveUniverseAccessConfig(universeKeyOrAlias, partialConfig
   if (verifiedData.universeId !== def.universeId || verifiedData.ownerUid !== def.ownerUid || verifiedData.defaultMode !== defaultMode) {
     throw new Error('Verifikasi gagal: data mode yang terbaca ulang dari Firestore tidak sesuai pilihan.');
   }
-  const normalizedVerified = { ...verifiedData, isConfigured: true };
+  const normalizedVerified = normalizePersistedUniverseConfig(def, verifiedData);
   syncServerClockFromTimestamp(verifiedData.updatedAt);
   setCachedRulesValue(`${def.universeId}:config`, normalizedVerified);
   return normalizedVerified;
