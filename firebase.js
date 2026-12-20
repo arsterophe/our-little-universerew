@@ -4372,16 +4372,17 @@ function buildDeterministicLetterId(clientRequestId, nowMs) {
  */
 export async function dbSendLetter({
   recipientCharacter,
+  recipientUid = null,
   title,
   body,
   paperTheme = 'dreamy',
-  universeOrigin = 'kidult',
+  universeOrigin = null,
   replyToMessageId = null,
   clientRequestId = null
 }) {
   const currentUser = auth?.currentUser;
   if (!currentUser || !currentUser.uid) {
-    throw new Error('Pengguna harus login untuk mengirim surat di Kotak Pos.');
+    throw new Error('Sesi pengguna tidak valid: pengguna harus login untuk mengirim surat di Kotak Pos.');
   }
 
   if (typeof currentUser.getIdToken === 'function') {
@@ -4391,23 +4392,29 @@ export async function dbSendLetter({
   }
 
   const verifiedSenderChar = normalizeMailboxCharacterKey(getVerifiedCharacterKey(currentUser));
-  if (!verifiedSenderChar) {
-    throw new Error('Akun pengirim tidak terdaftar sebagai karakter resmi Our Little Universe.');
+  if (!verifiedSenderChar || !CANONICAL_CHARACTERS[verifiedSenderChar]) {
+    throw new Error('Sesi pengguna tidak valid: akun pengirim tidak terdaftar sebagai pemilik universe resmi.');
+  }
+  if (CANONICAL_CHARACTERS[verifiedSenderChar].uid !== currentUser.uid) {
+    throw new Error('Sesi pengguna tidak valid: UID autentikasi tidak cocok dengan identitas pengirim.');
   }
 
   const targetChar = normalizeMailboxCharacterKey(recipientCharacter);
   const validChars = Object.keys(CANONICAL_CHARACTERS);
   if (!targetChar || !validChars.includes(targetChar)) {
-    throw new Error(`Penerima surat tidak valid. Karakter harus salah satu dari: ${validChars.join(', ')}.`);
+    throw new Error(`Penerima tidak valid. Pilih salah satu pemilik universe: ${validChars.join(', ')}.`);
   }
 
   if (targetChar === verifiedSenderChar) {
-    throw new Error('Kamu tidak bisa mengirim surat ke dirimu sendiri.');
+    throw new Error('Penerima tidak valid: kamu tidak bisa mengirim surat ke dirimu sendiri.');
   }
 
   const targetConfig = CANONICAL_CHARACTERS[targetChar];
   if (!targetConfig || !targetConfig.uid || targetConfig.uid === currentUser.uid) {
-    throw new Error(`Data karakter penerima ${targetChar} tidak valid.`);
+    throw new Error(`Penerima tidak valid: UID pemilik universe ${targetChar} tidak ditemukan.`);
+  }
+  if (recipientUid && recipientUid !== targetConfig.uid) {
+    throw new Error('Penerima tidak valid: UID penerima tidak cocok dengan pemilik universe yang dipilih.');
   }
 
   const trimmedTitle = typeof title === 'string' ? title.trim() : '';
@@ -4534,6 +4541,56 @@ export async function dbSendLetter({
 function isAuthorizedLetterParticipant(letter, uid) {
   if (!letter || !uid) return false;
   return letter.senderUid === uid || letter.recipientUid === uid;
+}
+
+/**
+ * Fetch Inbox letters strictly for the authenticated recipient UID (`recipientUid == authUser.uid`).
+ */
+export async function dbFetchInboxLetters(authUser, { throwOnPermissionError = true } = {}) {
+  if (!authUser || !authUser.uid || !db) return [];
+  if (auth?.currentUser?.uid && authUser.uid !== auth.currentUser.uid) {
+    throw new Error('Akses ditolak: tidak dapat membaca Surat Masuk milik UID lain.');
+  }
+  const colRef = collection(db, 'letters');
+  try {
+    const recSnap = await getDocs(query(colRef, where('recipientUid', '==', authUser.uid)));
+    const list = [];
+    recSnap.forEach(d => {
+      const normalized = normalizeLetterRecord(d.data());
+      if (normalized && normalized.recipientUid === authUser.uid) {
+        list.push(normalized);
+      }
+    });
+    return list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  } catch (err) {
+    if (throwOnPermissionError || err?.code === 'permission-denied') throw err;
+    return [];
+  }
+}
+
+/**
+ * Fetch Sent letters strictly for the authenticated sender UID (`senderUid == authUser.uid`).
+ */
+export async function dbFetchSentLetters(authUser, { throwOnPermissionError = true } = {}) {
+  if (!authUser || !authUser.uid || !db) return [];
+  if (auth?.currentUser?.uid && authUser.uid !== auth.currentUser.uid) {
+    throw new Error('Akses ditolak: tidak dapat membaca Surat Terkirim milik UID lain.');
+  }
+  const colRef = collection(db, 'letters');
+  try {
+    const sentSnap = await getDocs(query(colRef, where('senderUid', '==', authUser.uid)));
+    const list = [];
+    sentSnap.forEach(d => {
+      const normalized = normalizeLetterRecord(d.data());
+      if (normalized && normalized.senderUid === authUser.uid) {
+        list.push(normalized);
+      }
+    });
+    return list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  } catch (err) {
+    if (throwOnPermissionError || err?.code === 'permission-denied') throw err;
+    return [];
+  }
 }
 
 /**

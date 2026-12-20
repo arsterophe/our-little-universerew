@@ -94,13 +94,17 @@ export function initKotakPosView({
   let isLoadingLetters = false;
   let lettersLoadError = '';
   let syncTimeoutId = null;
+  let lettersSyncGeneration = 0;
 
   // Dynamic UI helpers (Reply Context Banner, Inline Error Alert, Refresh Button, Loading/Error states)
   let replyBannerEl = document.getElementById('mailbox-reply-context-banner');
   let composeErrorEl = document.getElementById('mailbox-compose-error-banner');
+  let recipientHintEl = document.getElementById('mailbox-selected-recipient-hint');
   let btnRefreshInbox = document.getElementById('btn-mailbox-refresh');
   let inboxLoadingEl = document.getElementById('mailbox-inbox-loading-state');
   let inboxErrorEl = document.getElementById('mailbox-inbox-error-state');
+  let sentLoadingEl = document.getElementById('mailbox-sent-loading-state');
+  let sentErrorEl = document.getElementById('mailbox-sent-error-state');
 
   function ensureDynamicControls() {
     if (!replyBannerEl && panelCompose && inputTitle) {
@@ -172,6 +176,46 @@ export function initKotakPosView({
       inboxErrorEl.querySelector('#btn-retry-load-inbox')?.addEventListener('click', () => {
         syncLettersData();
       });
+    }
+
+    if (!sentLoadingEl && panelSent && sentGrid) {
+      sentLoadingEl = document.createElement('div');
+      sentLoadingEl.id = 'mailbox-sent-loading-state';
+      sentLoadingEl.className = 'mailbox-empty-state';
+      sentLoadingEl.style.display = 'none';
+      sentLoadingEl.innerHTML = `
+        <span class="empty-state-icon" aria-hidden="true">⏳</span>
+        <h3>Memuat Surat Terkirim...</h3>
+        <p>Mengambil arsip surat yang pernah kamu kirimkan.</p>
+      `;
+      panelSent.insertBefore(sentLoadingEl, sentGrid);
+    }
+
+    if (!sentErrorEl && panelSent && sentGrid) {
+      sentErrorEl = document.createElement('div');
+      sentErrorEl.id = 'mailbox-sent-error-state';
+      sentErrorEl.className = 'mailbox-empty-state';
+      sentErrorEl.style.display = 'none';
+      sentErrorEl.innerHTML = `
+        <span class="empty-state-icon" aria-hidden="true">⚠️</span>
+        <h3>Gagal Memuat Surat Terkirim</h3>
+        <p id="mailbox-sent-error-desc">Terjadi kendala saat menghubungkan ke kotak pos.</p>
+        <button type="button" class="btn-empty-compose" id="btn-retry-load-sent">
+          <span>🔄</span>
+          <span>Coba Muat Ulang</span>
+        </button>
+      `;
+      panelSent.insertBefore(sentErrorEl, sentGrid);
+      sentErrorEl.querySelector('#btn-retry-load-sent')?.addEventListener('click', () => {
+        syncLettersData();
+      });
+    }
+
+    if (!recipientHintEl && recipientCardsContainer && recipientCardsContainer.parentElement) {
+      recipientHintEl = document.createElement('div');
+      recipientHintEl.id = 'mailbox-selected-recipient-hint';
+      recipientHintEl.style.cssText = 'margin-top:8px; font-size:0.8rem; color:rgba(226,232,240,0.88);';
+      recipientCardsContainer.parentElement.appendChild(recipientHintEl);
     }
   }
 
@@ -336,13 +380,16 @@ export function initKotakPosView({
     const normalizedOrigin = normalizeMailboxUniverseId(originUniverse) || activeOwnerUniverse || null;
     activeOriginUniverse = normalizedOrigin;
 
-    // If account changed since last open, immediately drop prior user's letters & listener
+    // If account changed since last open, immediately drop prior user's letters, recipient & listener
     if (prevUid !== (activeAuthUser?.uid || null)) {
+      lettersSyncGeneration++;
       if (unsubscribeRealtime) {
         try { unsubscribeRealtime(); } catch (_) {}
         unsubscribeRealtime = null;
       }
       allLetters = [];
+      lettersLoadError = '';
+      selectedRecipientChar = null;
       activeReplyContext = null;
       pendingClientRequestId = null;
     }
@@ -370,15 +417,15 @@ export function initKotakPosView({
       selectPaperTheme('dreamy');
     }
 
-    // Smart default recipient: if user is visiting another character's universe, pre-select that host character
+    // Smart recipient pre-selection ONLY when explicit prefill/reply or visiting a friend's universe (NEVER default to Nyanya!)
     const visitedHostChar = normalizedOrigin ? normalizeMailboxCharacterKey(normalizedOrigin) : null;
     if (prefillOptions?.recipientCharacter) {
       const normRec = normalizeMailboxCharacterKey(prefillOptions.recipientCharacter);
-      if (normRec && normRec !== activeUserCharKey) {
-        selectedRecipientChar = normRec;
-      }
+      selectedRecipientChar = (normRec && normRec !== activeUserCharKey) ? normRec : null;
     } else if (visitedHostChar && visitedHostChar !== activeUserCharKey) {
       selectedRecipientChar = visitedHostChar;
+    } else if (selectedRecipientChar === activeUserCharKey) {
+      selectedRecipientChar = null;
     }
 
     if (prefillOptions && typeof prefillOptions.body === 'string' && prefillOptions.body.trim()) {
@@ -412,6 +459,7 @@ export function initKotakPosView({
 
   function closeKotakPos() {
     clearMailboxTabSession();
+    lettersSyncGeneration++;
     closeReadModal();
     if (unsubscribeRealtime) {
       try { unsubscribeRealtime(); } catch (_) {}
@@ -453,12 +501,16 @@ export function initKotakPosView({
       clearMailboxTabSession();
     }
     if (!activeAuthUser || prevUid !== activeAuthUser.uid) {
+      lettersSyncGeneration++;
       clearMailboxTabSession();
       if (unsubscribeRealtime) {
         try { unsubscribeRealtime(); } catch (_) {}
         unsubscribeRealtime = null;
       }
       allLetters = [];
+      lettersLoadError = '';
+      isLoadingLetters = false;
+      selectedRecipientChar = null;
       activeReplyContext = null;
       pendingClientRequestId = null;
       closeReadModal();
@@ -499,6 +551,19 @@ export function initKotakPosView({
   // 2. RECIPIENT CARDS SELECTION
   // ==========================================================================
 
+  function updateSelectedRecipientHint() {
+    ensureDynamicControls();
+    if (!recipientHintEl) return;
+    const cfg = selectedRecipientChar ? CANONICAL_CHARACTERS[selectedRecipientChar] : null;
+    if (cfg && selectedRecipientChar !== activeUserCharKey) {
+      recipientHintEl.textContent = `✓ Penerima dipilih: ${cfg.name} ${cfg.symbol || ''} · Universe ${cfg.universe}`;
+      recipientHintEl.style.color = 'rgba(167, 243, 208, 0.95)';
+    } else {
+      recipientHintEl.textContent = '✦ Pilih salah satu pemilik universe tujuan sebelum mengirim surat.';
+      recipientHintEl.style.color = 'rgba(226, 232, 240, 0.8)';
+    }
+  }
+
   function renderRecipientCards() {
     if (!recipientCardsContainer) return;
     recipientCardsContainer.innerHTML = '';
@@ -506,17 +571,21 @@ export function initKotakPosView({
     const allKeys = Object.keys(CANONICAL_CHARACTERS);
     const candidates = allKeys.filter(k => k !== activeUserCharKey);
 
-    if (!candidates.includes(selectedRecipientChar)) {
-      selectedRecipientChar = candidates[0] || 'nyanya';
+    // NEVER silently default to Nyanya (or candidates[0])! Require explicit recipient choice.
+    if (selectedRecipientChar && !candidates.includes(selectedRecipientChar)) {
+      selectedRecipientChar = null;
     }
 
     candidates.forEach(k => {
       const cfg = CANONICAL_CHARACTERS[k];
       if (!cfg) return;
+      const univId = getMailboxUniverseIdForCharacter(k) || '';
 
       const card = document.createElement('div');
       card.className = `recipient-option-card ${selectedRecipientChar === k ? 'selected' : ''}`;
       card.setAttribute('data-recipient', k);
+      card.setAttribute('data-recipient-uid', cfg.uid || '');
+      card.setAttribute('data-recipient-universe', univId);
 
       card.innerHTML = `
         <img src="${cfg.avatar || `/assets/avatar_${k}_hd.png`}" alt="${cfg.name}" class="recipient-card-avatar">
@@ -533,10 +602,13 @@ export function initKotakPosView({
         recipientCardsContainer.querySelectorAll('.recipient-option-card').forEach(c => {
           c.classList.toggle('selected', c.getAttribute('data-recipient') === k);
         });
+        updateSelectedRecipientHint();
       });
 
       recipientCardsContainer.appendChild(card);
     });
+
+    updateSelectedRecipientHint();
   }
 
   // ==========================================================================
@@ -627,6 +699,7 @@ export function initKotakPosView({
       syncTimeoutId = null;
     }
 
+    const myGen = ++lettersSyncGeneration;
     const owner = resolveAuthenticatedMailboxOwner();
     activeAuthUser = owner.authUser;
     activeUserCharKey = owner.charKey;
@@ -645,14 +718,16 @@ export function initKotakPosView({
       return;
     }
 
+    const targetUid = activeAuthUser.uid;
+
     // Load cached letters strictly for this authenticated UID
     let hasCached = false;
     try {
-      const cached = JSON.parse(localStorage.getItem(`olu_letters_${activeAuthUser.uid}`) || '[]');
+      const cached = JSON.parse(localStorage.getItem(`olu_letters_${targetUid}`) || '[]');
       if (Array.isArray(cached) && cached.length > 0) {
         allLetters = cached
           .map(normalizeLetterRecord)
-          .filter(l => l && (l.senderUid === activeAuthUser.uid || l.recipientUid === activeAuthUser.uid));
+          .filter(l => l && (l.senderUid === targetUid || l.recipientUid === targetUid));
         hasCached = allLetters.length > 0;
       }
     } catch (_) {}
@@ -660,7 +735,7 @@ export function initKotakPosView({
     isLoadingLetters = !hasCached;
     renderLetters();
 
-    // Clean previous listener
+    // Clean previous listener strictly before opening new UID subscription
     if (unsubscribeRealtime) {
       try { unsubscribeRealtime(); } catch (_) {}
       unsubscribeRealtime = null;
@@ -668,6 +743,7 @@ export function initKotakPosView({
 
     if (isLoadingLetters) {
       syncTimeoutId = setTimeout(() => {
+        if (myGen !== lettersSyncGeneration || activeAuthUser?.uid !== targetUid) return;
         if (isLoadingLetters) {
           isLoadingLetters = false;
           renderLetters();
@@ -675,36 +751,45 @@ export function initKotakPosView({
       }, 3000);
     }
 
-    // Subscribe realtime
+    // Subscribe realtime strictly bound to targetUid & myGen (prevents cross-account race leaks!)
     unsubscribeRealtime = dbSubscribeLetters(activeAuthUser, (letters) => {
+      if (myGen !== lettersSyncGeneration || activeAuthUser?.uid !== targetUid) return;
       if (syncTimeoutId) {
         clearTimeout(syncTimeoutId);
         syncTimeoutId = null;
       }
       isLoadingLetters = false;
       lettersLoadError = '';
-      allLetters = (letters || []).map(normalizeLetterRecord).filter(Boolean);
+      allLetters = (letters || [])
+        .map(normalizeLetterRecord)
+        .filter(l => l && (l.senderUid === targetUid || l.recipientUid === targetUid));
       renderLetters();
     }, (err) => {
+      if (myGen !== lettersSyncGeneration || activeAuthUser?.uid !== targetUid) return;
       console.warn('Realtime letters error:', err);
       // Fallback one-time fetch
       dbFetchLetters(activeAuthUser, { throwOnPermissionError: true }).then(letters => {
+        if (myGen !== lettersSyncGeneration || activeAuthUser?.uid !== targetUid) return;
         if (syncTimeoutId) {
           clearTimeout(syncTimeoutId);
           syncTimeoutId = null;
         }
         isLoadingLetters = false;
-        allLetters = (letters || []).map(normalizeLetterRecord).filter(Boolean);
+        lettersLoadError = '';
+        allLetters = (letters || [])
+          .map(normalizeLetterRecord)
+          .filter(l => l && (l.senderUid === targetUid || l.recipientUid === targetUid));
         renderLetters();
       }).catch((fetchErr) => {
+        if (myGen !== lettersSyncGeneration || activeAuthUser?.uid !== targetUid) return;
         if (syncTimeoutId) {
           clearTimeout(syncTimeoutId);
           syncTimeoutId = null;
         }
         isLoadingLetters = false;
-        if (allLetters.length === 0) {
-          lettersLoadError = fetchErr?.message || err?.message || 'Gagal menyinkronkan surat dengan server.';
-        }
+        allLetters = [];
+        lettersLoadError = fetchErr?.message || err?.message || 'Gagal memuat surat dari server.';
+        if (onShowToast) onShowToast(`⚠️ Gagal memuat surat: ${lettersLoadError}`);
         renderLetters();
       });
     });
@@ -714,9 +799,11 @@ export function initKotakPosView({
     ensureDynamicControls();
     const authUser = auth?.currentUser || null;
     if (!authUser || !authUser.uid) {
-      if (onShowToast) onShowToast('Silakan login dengan akun karaktermu terlebih dahulu.');
+      if (onShowToast) onShowToast('Sesi pengguna tidak valid. Silakan login terlebih dahulu.');
       return;
     }
+    const targetUid = authUser.uid;
+    const myGen = ++lettersSyncGeneration;
     isLoadingLetters = allLetters.length === 0;
     lettersLoadError = '';
     renderLetters();
@@ -726,19 +813,22 @@ export function initKotakPosView({
     }
     try {
       const letters = await dbFetchLetters(authUser, { throwOnPermissionError: true });
+      if (myGen !== lettersSyncGeneration || (auth?.currentUser?.uid && auth.currentUser.uid !== targetUid)) return;
       isLoadingLetters = false;
       lettersLoadError = '';
-      allLetters = (letters || []).map(normalizeLetterRecord).filter(Boolean);
+      allLetters = (letters || [])
+        .map(normalizeLetterRecord)
+        .filter(l => l && (l.senderUid === targetUid || l.recipientUid === targetUid));
       renderLetters();
       if (onShowToast) onShowToast('🔄 Kotak Pos telah disegarkan dengan data terbaru.');
     } catch (err) {
+      if (myGen !== lettersSyncGeneration) return;
       console.warn('Refresh inbox failed:', err);
       isLoadingLetters = false;
-      if (allLetters.length === 0) {
-        lettersLoadError = err?.message || 'Gagal menyegarkan kotak pos. Coba lagi saat koneksi stabil.';
-      }
+      allLetters = [];
+      lettersLoadError = err?.message || 'Gagal menyegarkan kotak pos. Coba lagi saat koneksi stabil.';
       renderLetters();
-      if (onShowToast) onShowToast('Gagal menyegarkan kotak pos. Coba lagi saat koneksi stabil.');
+      if (onShowToast) onShowToast(`⚠️ Gagal memuat surat: ${lettersLoadError}`);
     } finally {
       if (btnRefreshInbox) {
         btnRefreshInbox.disabled = false;
@@ -819,12 +909,28 @@ export function initKotakPosView({
       }
     }
 
-    // Render Sent
+    // Render Sent (Loading -> Error -> Empty -> Cards — never mask server errors as empty!)
     if (sentGrid) {
       sentGrid.innerHTML = '';
-      if (sentLetters.length === 0) {
+      if (isLoadingLetters && sentLetters.length === 0) {
+        if (sentLoadingEl) sentLoadingEl.style.display = 'flex';
+        if (sentErrorEl) sentErrorEl.style.display = 'none';
+        if (emptySent) emptySent.style.display = 'none';
+      } else if (lettersLoadError && sentLetters.length === 0) {
+        if (sentLoadingEl) sentLoadingEl.style.display = 'none';
+        if (sentErrorEl) {
+          sentErrorEl.style.display = 'flex';
+          const desc = sentErrorEl.querySelector('#mailbox-sent-error-desc');
+          if (desc) desc.textContent = lettersLoadError;
+        }
+        if (emptySent) emptySent.style.display = 'none';
+      } else if (sentLetters.length === 0) {
+        if (sentLoadingEl) sentLoadingEl.style.display = 'none';
+        if (sentErrorEl) sentErrorEl.style.display = 'none';
         if (emptySent) emptySent.style.display = 'flex';
       } else {
+        if (sentLoadingEl) sentLoadingEl.style.display = 'none';
+        if (sentErrorEl) sentErrorEl.style.display = 'none';
         if (emptySent) emptySent.style.display = 'none';
         sentLetters.forEach(letter => {
           sentGrid.appendChild(createLetterCard(letter, 'sent'));
@@ -841,7 +947,12 @@ export function initKotakPosView({
     card.setAttribute('data-letter-id', normalized.id);
 
     const isInbox = mode === 'inbox';
-    const otherAvatar = isInbox ? normalized.senderAvatar : normalized.recipientAvatar;
+    const otherCharKey = isInbox
+      ? normalizeMailboxCharacterKey(normalized.senderCharacter)
+      : normalizeMailboxCharacterKey(normalized.recipientCharacter);
+    const otherAvatar = (isInbox ? normalized.senderAvatar : normalized.recipientAvatar)
+      || (otherCharKey ? CANONICAL_CHARACTERS[otherCharKey]?.avatar : '')
+      || '';
     const otherName = isInbox ? normalized.senderName : normalized.recipientName;
     const otherUniv = isInbox
       ? (normalized.senderUniverseId || normalized.universeOrigin || normalized.senderCharacter)
@@ -864,7 +975,7 @@ export function initKotakPosView({
     card.innerHTML = `
       <div class="letter-card-header">
         <div class="letter-author-info">
-          <img src="${otherAvatar || '/assets/avatar_nyanya_hd.png'}" alt="${escapeHtml(otherName || 'Sahabat')}" class="letter-author-avatar">
+          <img src="${otherAvatar}" alt="${escapeHtml(otherName || 'Sahabat')}" class="letter-author-avatar">
           <div>
             <div class="letter-author-name">${prefix} ${escapeHtml(otherName || 'Sahabat')}</div>
             <div class="letter-author-univ">UNIVERSE ${escapeHtml(formatUniverseDisplayLabel(otherUniv))}</div>
@@ -1040,7 +1151,8 @@ export function initKotakPosView({
     const isRecipient = normalized.recipientUid === activeAuthUser.uid;
     sheetCard.className = `letter-sheet-card paper-${normalized.paperTheme || 'dreamy'}`;
 
-    if (sheetAvatar) sheetAvatar.src = normalized.senderAvatar || '/assets/avatar_nyanya_hd.png';
+    const senderCharForAvatar = normalizeMailboxCharacterKey(normalized.senderCharacter);
+    if (sheetAvatar) sheetAvatar.src = normalized.senderAvatar || (senderCharForAvatar ? CANONICAL_CHARACTERS[senderCharForAvatar]?.avatar : '') || '';
     if (sheetName) sheetName.textContent = normalized.senderName || 'Sahabat';
     if (sheetSub) {
       const originLabel = formatUniverseDisplayLabel(normalized.senderUniverseId || normalized.universeOrigin || normalized.senderCharacter);
@@ -1259,14 +1371,15 @@ export function initKotakPosView({
     activeUserCharKey = verifiedSender;
 
     const targetChar = normalizeMailboxCharacterKey(selectedRecipientChar);
-    if (!targetChar || !CANONICAL_CHARACTERS[targetChar]) {
-      const msg = 'Pilih sahabat penerima yang valid terlebih dahulu.';
+    const targetConfig = targetChar ? CANONICAL_CHARACTERS[targetChar] : null;
+    if (!targetChar || !targetConfig || !targetConfig.uid) {
+      const msg = 'Penerima tidak valid. Pilih salah satu pemilik universe tujuan terlebih dahulu.';
       showComposeError(msg);
       if (onShowToast) onShowToast(msg);
       return;
     }
-    if (targetChar === verifiedSender) {
-      const msg = 'Kamu tidak bisa mengirim surat ke dirimu sendiri. Pilih sahabat lain sebagai penerima.';
+    if (targetChar === verifiedSender || targetConfig.uid === activeAuthUser.uid) {
+      const msg = 'Penerima tidak valid: kamu tidak bisa mengirim surat ke dirimu sendiri.';
       showComposeError(msg);
       if (onShowToast) onShowToast(msg);
       return;
@@ -1306,6 +1419,7 @@ export function initKotakPosView({
     try {
       const sentPayload = await dbSendLetter({
         recipientCharacter: targetChar,
+        recipientUid: targetConfig.uid,
         title,
         body,
         paperTheme: selectedPaperTheme,
