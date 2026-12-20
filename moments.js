@@ -161,6 +161,18 @@ let broadcastChannel = null;
 
 function loadSavedActiveCharacter() {
   try {
+    if (auth && auth.currentUser) {
+      const fromAuth = identifyUserCharacter(auth.currentUser);
+      if (fromAuth && (CHARACTERS_MOMENTS[fromAuth] || fromAuth === 'syma')) {
+        return fromAuth === 'syma' ? 'abil' : fromAuth;
+      }
+    }
+    if (typeof sessionStorage !== 'undefined') {
+      const activeSession = sessionStorage.getItem('activeUniverseSession');
+      if (activeSession && (CHARACTERS_MOMENTS[activeSession] || activeSession === 'syma')) {
+        return activeSession === 'syma' ? 'abil' : activeSession;
+      }
+    }
     if (typeof localStorage !== 'undefined') {
       const saved = localStorage.getItem(ACTIVE_CHAR_STORAGE_KEY);
       if (saved && (CHARACTERS_MOMENTS[saved] || saved === 'syma')) {
@@ -172,16 +184,10 @@ function loadSavedActiveCharacter() {
         return pbSession === 'syma' ? 'abil' : pbSession;
       }
     }
-    if (typeof sessionStorage !== 'undefined') {
-      const activeSession = sessionStorage.getItem('activeUniverseSession');
-      if (activeSession && (CHARACTERS_MOMENTS[activeSession] || activeSession === 'syma')) {
-        return activeSession === 'syma' ? 'abil' : activeSession;
-      }
-    }
   } catch (_) {
     // Ignore storage access errors in restricted environments
   }
-  return 'nyanya';
+  return null;
 }
 
 // --- Format Relative Timestamp in Indonesian ---

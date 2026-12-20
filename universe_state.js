@@ -15,6 +15,7 @@ import {
   dbMigrateUniverseState,
   UNIVERSE_MAPPINGS,
   getVerifiedCharacterKey,
+  normalizeCanonicalCharacterKey,
   CHARACTER_AUTH_RULES
 } from './firebase.js';
 
@@ -141,17 +142,19 @@ const statusChangeListeners = new Set();
  * Normalizes character key.
  */
 export function normalizeCharacterKey(rawKey) {
-  if (!rawKey) return 'nyanya';
+  if (!rawKey) return null;
+  const direct = normalizeCanonicalCharacterKey(rawKey);
+  if (direct) return direct;
   const k = String(rawKey).toLowerCase().trim();
-  if (k.includes('nyanya')) return 'nyanya';
-  if (k.includes('lala')) return 'lala';
-  if (k.includes('lele')) return 'lele';
-  if (k.includes('abil') || k.includes('pinwheel')) return 'abil';
+  if (k.includes('nyanya') || k.includes('kidult')) return 'nyanya';
+  if (k.includes('lala') || k.includes('to_you') || k.includes('toyou')) return 'lala';
+  if (k.includes('lele') || k.includes('shadow')) return 'lele';
+  if (k.includes('abil') || k.includes('syma') || k.includes('pinwheel')) return 'abil';
   if (k.includes('akhira') || k.includes('yawn')) return 'akhira';
-  if (k.includes('ela') || k.includes('us_again') || k.includes('us again')) return 'ela';
+  if (k.includes('ela') || k.includes('us_again') || k.includes('us again') || k.includes('usagain')) return 'ela';
   if (k.includes('ruben') || k.includes('ash')) return 'ruben';
   if (k.includes('royan') || k.includes('hot')) return 'royan';
-  return 'nyanya';
+  return null;
 }
 
 /**
@@ -159,7 +162,7 @@ export function normalizeCharacterKey(rawKey) {
  */
 export function getUniverseNameByChar(charKey) {
   const norm = normalizeCharacterKey(charKey);
-  return UNIVERSE_MAPPINGS[norm] || 'KIDULT';
+  return norm ? (UNIVERSE_MAPPINGS[norm] || '') : '';
 }
 
 /**
@@ -172,6 +175,7 @@ export function getCachedUniverseState(charKey) {
     if (!raw) return null;
     const allCache = JSON.parse(raw);
     const norm = normalizeCharacterKey(charKey);
+    if (!norm) return null;
     return allCache[norm] || null;
   } catch (_) {
     return null;
@@ -187,6 +191,7 @@ export function setCachedUniverseState(charKey, state) {
     const raw = window.localStorage.getItem(STORAGE_KEY_UNIVERSE_CACHE);
     const allCache = raw ? JSON.parse(raw) : {};
     const norm = normalizeCharacterKey(charKey);
+    if (!norm) return;
     allCache[norm] = state;
     window.localStorage.setItem(STORAGE_KEY_UNIVERSE_CACHE, JSON.stringify(allCache));
   } catch (_) {}
@@ -286,6 +291,10 @@ export function getCurrentUniverseState() {
  */
 export async function loadUniverseState(targetCharKey, authUser, targetOwnerUid = null) {
   const normChar = normalizeCharacterKey(targetCharKey);
+  if (!normChar) {
+    console.warn('[UniverseState] Karakter universe tidak dikenal:', targetCharKey);
+    return;
+  }
   activeUniverseKey = normChar;
   activeAuthUser = authUser || null;
 

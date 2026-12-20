@@ -11,6 +11,8 @@ import {
   getMailboxUniverseIdForCharacter,
   normalizeMailboxUniverseId,
   normalizeLetterRecord,
+  resolveVerifiedUniverseContext,
+  getUniverseViewId,
   LETTER_PAPER_THEMES,
   dbSendLetter,
   dbFetchLetters,
@@ -75,12 +77,13 @@ export function initKotakPosView({
   const btnSheetDelete = document.getElementById('btn-sheet-delete');
   const btnSheetReply = document.getElementById('btn-sheet-reply');
 
-  // State
-  let activeOriginUniverse = 'kidult';
-  let activeUserCharKey = 'nyanya';
+  // State (never default to Nyanya/KIDULT; always resolved from active authenticated session)
+  let activeOriginUniverse = null;
+  let activeOwnerUniverse = null;
+  let activeUserCharKey = null;
   let activeAuthUser = auth?.currentUser || null;
   let currentTab = 'inbox';
-  let selectedRecipientChar = 'lala';
+  let selectedRecipientChar = null;
   let selectedPaperTheme = 'dreamy';
   let allLetters = [];
   let unsubscribeRealtime = null;
@@ -223,18 +226,19 @@ export function initKotakPosView({
   }
 
   function getUniverseTitle(univ) {
-    if (univ === 'to_you' || univ === 'toyou') return "TO YOU · LALA'S UNIVERSE";
-    if (univ === 'shadow') return "SHADOW · LELE'S UNIVERSE";
+    if (univ === 'kidult' || univ === 'nyanya') return "KIDULT · NYANYA'S UNIVERSE";
+    if (univ === 'to_you' || univ === 'toyou' || univ === 'lala') return "TO YOU · LALA'S UNIVERSE";
+    if (univ === 'shadow' || univ === 'lele') return "SHADOW · LELE'S UNIVERSE";
     if (univ === 'pinwheel' || univ === 'abil' || univ === 'syma') return "PINWHEEL · SYMA'S UNIVERSE";
     if (univ === 'yawn' || univ === 'akhira') return "YAWN · AKHIRA'S UNIVERSE";
     if (univ === 'us_again' || univ === 'usagain' || univ === 'ela') return "US AGAIN · ELA'S UNIVERSE 🪷";
     if (univ === 'ash' || univ === 'ruben') return "ASH · RUBEN'S UNIVERSE 🐉";
     if (univ === 'hot' || univ === 'royan') return "HOT · ROYAN'S UNIVERSE 🎆";
-    return "KIDULT · NYANYA'S UNIVERSE";
+    return 'OUR LITTLE UNIVERSE';
   }
 
   function formatUniverseDisplayLabel(univOrChar) {
-    const normalizedUniv = normalizeMailboxUniverseId(univOrChar) || String(univOrChar || 'kidult').toLowerCase();
+    const normalizedUniv = normalizeMailboxUniverseId(univOrChar) || String(univOrChar || '').toLowerCase();
     const labels = {
       kidult: 'KIDULT',
       to_you: 'TO YOU',
@@ -245,58 +249,129 @@ export function initKotakPosView({
       ash: 'ASH',
       hot: 'HOT'
     };
-    return labels[normalizedUniv] || String(univOrChar || 'KIDULT').toUpperCase();
+    return labels[normalizedUniv] || String(univOrChar || 'OLU').toUpperCase();
   }
 
-  function openKotakPos(originUniverse = 'kidult', fromCharKey = null, initialTab = 'inbox', prefillOptions = null) {
-    const normalizedOrigin = normalizeMailboxUniverseId(originUniverse) || 'kidult';
-    activeOriginUniverse = normalizedOrigin;
-    activeAuthUser = auth?.currentUser || null;
-
-    const verifiedAuthChar = activeAuthUser
-      ? normalizeMailboxCharacterKey(getVerifiedCharacterKey(activeAuthUser) || identifyUserCharacter(activeAuthUser))
-      : null;
-
-    if (verifiedAuthChar) {
-      activeUserCharKey = verifiedAuthChar;
-    } else {
-      activeUserCharKey = normalizeMailboxCharacterKey(fromCharKey)
-        || normalizeMailboxCharacterKey(normalizedOrigin)
-        || 'nyanya';
+  function resolveAuthenticatedMailboxOwner(explicitUser = undefined) {
+    const authUser = explicitUser === null
+      ? null
+      : (explicitUser || auth?.currentUser || activeAuthUser || null);
+    if (!authUser || !authUser.uid) {
+      return { authUser: null, charKey: null, ownerUniverse: null };
     }
+    const ctx = resolveVerifiedUniverseContext(authUser);
+    if (!ctx || !ctx.charKey || !CANONICAL_CHARACTERS[ctx.charKey]) {
+      return { authUser: null, charKey: null, ownerUniverse: null };
+    }
+    // Verify UID strictly matches canonical profile
+    if (CANONICAL_CHARACTERS[ctx.charKey].uid !== authUser.uid) {
+      const uidMatched = Object.values(CANONICAL_CHARACTERS).find(c => c.uid === authUser.uid);
+      if (!uidMatched) {
+        return { authUser: null, charKey: null, ownerUniverse: null };
+      }
+      return {
+        authUser,
+        charKey: uidMatched.id,
+        ownerUniverse: getMailboxUniverseIdForCharacter(uidMatched.id)
+      };
+    }
+    return {
+      authUser,
+      charKey: ctx.charKey,
+      ownerUniverse: ctx.universeId
+    };
+  }
 
-    // Apply theme
+  function applyMailboxThemeAndHeader() {
+    const themeUniv = activeOwnerUniverse || activeOriginUniverse || null;
     viewKotakPos.classList.remove(
       'theme-kidult', 'theme-toyou', 'theme-to_you', 'theme-shadow',
       'theme-pinwheel', 'theme-yawn', 'theme-usagain', 'theme-ash', 'theme-hot', 'theme-royan'
     );
-    viewKotakPos.classList.add(getOriginClass(activeOriginUniverse));
-
-    if (mailboxUnivTag) {
-      mailboxUnivTag.textContent = getUniverseTitle(activeOriginUniverse);
+    if (themeUniv) {
+      viewKotakPos.classList.add(getOriginClass(themeUniv));
     }
 
-    // Default paper theme to match current universe visual
-    if (normalizedOrigin === 'to_you') {
+    if (mailboxUnivTag) {
+      mailboxUnivTag.textContent = activeOwnerUniverse
+        ? getUniverseTitle(activeOwnerUniverse)
+        : (activeOriginUniverse ? getUniverseTitle(activeOriginUniverse) : 'OUR LITTLE UNIVERSE');
+    }
+
+    updateUserChip();
+  }
+
+  const MAILBOX_SESSION_KEY = 'olu_mailbox_session_v1';
+
+  function saveMailboxTabSession() {
+    try {
+      if (typeof sessionStorage === 'undefined') return;
+      if (!activeAuthUser?.uid || !activeUserCharKey || !activeOwnerUniverse) return;
+      if (!viewKotakPos.classList.contains('active')) return;
+      sessionStorage.setItem(MAILBOX_SESSION_KEY, JSON.stringify({
+        uid: activeAuthUser.uid,
+        charKey: activeUserCharKey,
+        ownerUniverse: activeOwnerUniverse,
+        originUniverse: activeOriginUniverse || activeOwnerUniverse,
+        tab: currentTab || 'inbox',
+        updatedAt: Date.now()
+      }));
+    } catch (_) {}
+  }
+
+  function clearMailboxTabSession() {
+    try {
+      if (typeof sessionStorage === 'undefined') return;
+      sessionStorage.removeItem(MAILBOX_SESSION_KEY);
+    } catch (_) {}
+  }
+
+  function openKotakPos(originUniverse = null, fromCharKey = null, initialTab = 'inbox', prefillOptions = null) {
+    const prevUid = activeAuthUser?.uid || null;
+    const owner = resolveAuthenticatedMailboxOwner();
+    activeAuthUser = owner.authUser;
+    activeUserCharKey = owner.charKey;
+    activeOwnerUniverse = owner.ownerUniverse;
+
+    const normalizedOrigin = normalizeMailboxUniverseId(originUniverse) || activeOwnerUniverse || null;
+    activeOriginUniverse = normalizedOrigin;
+
+    // If account changed since last open, immediately drop prior user's letters & listener
+    if (prevUid !== (activeAuthUser?.uid || null)) {
+      if (unsubscribeRealtime) {
+        try { unsubscribeRealtime(); } catch (_) {}
+        unsubscribeRealtime = null;
+      }
+      allLetters = [];
+      activeReplyContext = null;
+      pendingClientRequestId = null;
+    }
+
+    // Apply verified owner's theme, header universe title & profile chip (never Nyanya fallback!)
+    applyMailboxThemeAndHeader();
+
+    // Default paper theme matches owner's universe (or visited origin if unauthenticated preview)
+    const paperSourceUniv = activeOwnerUniverse || normalizedOrigin;
+    if (paperSourceUniv === 'to_you') {
       selectPaperTheme('morning');
-    } else if (normalizedOrigin === 'shadow') {
+    } else if (paperSourceUniv === 'shadow') {
       selectPaperTheme('crystal');
-    } else if (normalizedOrigin === 'pinwheel') {
+    } else if (paperSourceUniv === 'pinwheel') {
       selectPaperTheme('pinwheel');
-    } else if (normalizedOrigin === 'yawn') {
+    } else if (paperSourceUniv === 'yawn') {
       selectPaperTheme('lightning');
-    } else if (normalizedOrigin === 'us_again') {
+    } else if (paperSourceUniv === 'us_again') {
       selectPaperTheme('lotus');
-    } else if (normalizedOrigin === 'ash') {
+    } else if (paperSourceUniv === 'ash') {
       selectPaperTheme('dragon');
-    } else if (normalizedOrigin === 'hot') {
+    } else if (paperSourceUniv === 'hot') {
       selectPaperTheme('elven');
     } else {
       selectPaperTheme('dreamy');
     }
 
     // Smart default recipient: if user is visiting another character's universe, pre-select that host character
-    const visitedHostChar = normalizeMailboxCharacterKey(normalizedOrigin);
+    const visitedHostChar = normalizedOrigin ? normalizeMailboxCharacterKey(normalizedOrigin) : null;
     if (prefillOptions?.recipientCharacter) {
       const normRec = normalizeMailboxCharacterKey(prefillOptions.recipientCharacter);
       if (normRec && normRec !== activeUserCharKey) {
@@ -327,15 +402,16 @@ export function initKotakPosView({
     viewKotakPos.setAttribute('aria-hidden', 'false');
 
     // Sync UI elements
-    updateUserChip();
     renderRecipientCards();
     switchTab(initialTab || 'inbox');
+    saveMailboxTabSession();
 
     // Subscribe strictly to authenticated user's own letters
     syncLettersData();
   }
 
   function closeKotakPos() {
+    clearMailboxTabSession();
     closeReadModal();
     if (unsubscribeRealtime) {
       try { unsubscribeRealtime(); } catch (_) {}
@@ -346,19 +422,14 @@ export function initKotakPosView({
     viewKotakPos.setAttribute('aria-hidden', 'true');
 
     if (typeof onNavigateBack === 'function') {
-      onNavigateBack(activeOriginUniverse);
+      onNavigateBack(activeOriginUniverse || activeOwnerUniverse || null);
     } else {
-      // Fallback
-      let targetViewId = 'view-kidult-world';
-      if (activeOriginUniverse === 'to_you' || activeOriginUniverse === 'toyou') targetViewId = 'view-toyou-world';
-      else if (activeOriginUniverse === 'shadow') targetViewId = 'view-shadow-world';
-      else if (activeOriginUniverse === 'pinwheel' || activeOriginUniverse === 'abil') targetViewId = 'view-pinwheel-world';
-      else if (activeOriginUniverse === 'yawn' || activeOriginUniverse === 'akhira') targetViewId = 'view-yawn-world';
-      else if (activeOriginUniverse === 'us_again' || activeOriginUniverse === 'usagain' || activeOriginUniverse === 'ela') targetViewId = 'view-usagain-world';
-      else if (activeOriginUniverse === 'ash' || activeOriginUniverse === 'ruben') targetViewId = 'view-ash-world';
-      else if (activeOriginUniverse === 'hot' || activeOriginUniverse === 'royan') targetViewId = 'view-hot-world';
+      // Safe fallback strictly to verified origin/owner universe (NEVER silently default to KIDULT)
+      const targetViewId = getUniverseViewId(activeOriginUniverse)
+        || getUniverseViewId(activeOwnerUniverse)
+        || 'view-private-universe';
 
-      const targetEl = document.getElementById(targetViewId);
+      const targetEl = document.getElementById(targetViewId) || document.getElementById('view-selection');
       if (targetEl) {
         targetEl.classList.add('active');
         targetEl.setAttribute('aria-hidden', 'false');
@@ -367,15 +438,22 @@ export function initKotakPosView({
   }
 
   function syncKotakPosActiveCharacter(charKey, user = null) {
-    const authUser = user || auth?.currentUser || null;
-    const verifiedChar = authUser
-      ? normalizeMailboxCharacterKey(getVerifiedCharacterKey(authUser) || identifyUserCharacter(authUser))
-      : null;
+    const prevUid = activeAuthUser?.uid || null;
+    const owner = resolveAuthenticatedMailboxOwner(user);
 
-    activeAuthUser = authUser && verifiedChar ? authUser : null;
-    activeUserCharKey = verifiedChar || normalizeMailboxCharacterKey(charKey) || 'nyanya';
+    activeAuthUser = owner.authUser;
+    activeUserCharKey = owner.charKey;
+    activeOwnerUniverse = owner.ownerUniverse;
+    if (owner.ownerUniverse && (!activeOriginUniverse || prevUid !== (activeAuthUser?.uid || null))) {
+      activeOriginUniverse = owner.ownerUniverse;
+    }
 
     if (!activeAuthUser) {
+      activeOriginUniverse = null;
+      clearMailboxTabSession();
+    }
+    if (!activeAuthUser || prevUid !== activeAuthUser.uid) {
+      clearMailboxTabSession();
       if (unsubscribeRealtime) {
         try { unsubscribeRealtime(); } catch (_) {}
         unsubscribeRealtime = null;
@@ -383,8 +461,9 @@ export function initKotakPosView({
       allLetters = [];
       activeReplyContext = null;
       pendingClientRequestId = null;
+      closeReadModal();
     }
-    updateUserChip();
+    applyMailboxThemeAndHeader();
     renderRecipientCards();
     if (viewKotakPos.classList.contains('active')) {
       syncLettersData();
@@ -394,12 +473,25 @@ export function initKotakPosView({
   }
 
   function updateUserChip() {
-    const config = CANONICAL_CHARACTERS[activeUserCharKey] || CANONICAL_CHARACTERS.nyanya;
+    const config = activeUserCharKey ? CANONICAL_CHARACTERS[activeUserCharKey] : null;
+    if (!config) {
+      if (userAvatarEl) {
+        userAvatarEl.removeAttribute('src');
+        userAvatarEl.alt = 'Belum Login';
+        userAvatarEl.style.visibility = 'hidden';
+      }
+      if (userNameEl) {
+        userNameEl.textContent = 'Belum Login';
+      }
+      return;
+    }
     if (userAvatarEl) {
       userAvatarEl.src = config.avatar || `/assets/avatar_${activeUserCharKey}_hd.png`;
+      userAvatarEl.alt = config.name;
+      userAvatarEl.style.visibility = 'visible';
     }
     if (userNameEl) {
-      userNameEl.textContent = `${config.name} ${config.symbol || ''}`;
+      userNameEl.textContent = `${config.name} ${config.symbol || ''}`.trim();
     }
   }
 
@@ -491,6 +583,7 @@ export function initKotakPosView({
     else if (tabName === 'compose' && panelCompose) panelCompose.classList.add('active');
     else if (tabName === 'sent' && panelSent) panelSent.classList.add('active');
 
+    saveMailboxTabSession();
     renderLetters();
   }
 
@@ -534,15 +627,11 @@ export function initKotakPosView({
       syncTimeoutId = null;
     }
 
-    const authUser = auth?.currentUser || null;
-    const verifiedChar = authUser
-      ? normalizeMailboxCharacterKey(getVerifiedCharacterKey(authUser) || identifyUserCharacter(authUser))
-      : null;
-
-    activeAuthUser = authUser && verifiedChar ? authUser : null;
-    if (verifiedChar) {
-      activeUserCharKey = verifiedChar;
-    }
+    const owner = resolveAuthenticatedMailboxOwner();
+    activeAuthUser = owner.authUser;
+    activeUserCharKey = owner.charKey;
+    activeOwnerUniverse = owner.ownerUniverse;
+    applyMailboxThemeAndHeader();
 
     allLetters = [];
     lettersLoadError = '';
@@ -1220,7 +1309,7 @@ export function initKotakPosView({
         title,
         body,
         paperTheme: selectedPaperTheme,
-        universeOrigin: activeOriginUniverse,
+        universeOrigin: activeOwnerUniverse || activeOriginUniverse || getMailboxUniverseIdForCharacter(verifiedSender),
         replyToMessageId: activeReplyContext?.messageId || null,
         clientRequestId: pendingClientRequestId
       });

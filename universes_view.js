@@ -65,7 +65,14 @@ import { initSilentLotusView } from './silent_lotus_view.js';
 import { initHotWorld } from './hot_view.js';
 import { initHotGazeboView } from './hot_gazebo_view.js';
 import { initMoonpetalManorView } from './moonpetal_manor_view.js';
-import { auth, dbSubscribeLetters, dbFetchLetters, isFirebaseConfigured } from './firebase.js';
+import {
+  auth,
+  dbSubscribeLetters,
+  dbFetchLetters,
+  isFirebaseConfigured,
+  normalizeUniverseId,
+  resolveVerifiedUniverseContext
+} from './firebase.js';
 
 // Universe Definitions matching the Reference Mockup and PRD
 export const UNIVERSE_DATA = {
@@ -626,9 +633,39 @@ export function initUniversesView({
   const modalInfoTitle = document.getElementById('univ-info-title');
   const modalInfoDesc = document.getElementById('univ-info-desc');
 
-  let currentActiveUnivKey = 'kidult';
-  let activeUser = 'nyanya';
-  let activeCharacterKey = 'nyanya';
+  let currentActiveUnivKey = null;
+  let activeUser = null;
+  let activeCharacterKey = null;
+
+  const TAB_SESSION_V2_KEY = 'olu_session_context_v2';
+  function writeUidBoundTabSession(actorOrUser, { mode = 'own', targetUniverseId = null, explicitVisit = false } = {}) {
+    try {
+      if (typeof sessionStorage === 'undefined') return;
+      const ctx = actorOrUser?.uid
+        ? (resolveVerifiedUniverseContext(actorOrUser) || (actorOrUser.charKey && actorOrUser.universeId ? actorOrUser : null))
+        : resolveVerifiedUniverseContext(activeAuthUser || auth?.currentUser);
+      if (!ctx || !ctx.uid || !ctx.charKey) return;
+      const ownerUniv = ctx.universeId || normalizeUniverseId(ctx.charKey);
+      const normTarget = targetUniverseId ? normalizeUniverseId(targetUniverseId) : null;
+      const isExplicitVisit = Boolean(mode === 'visit' && explicitVisit && normTarget && normTarget !== ownerUniv);
+      sessionStorage.setItem(TAB_SESSION_V2_KEY, JSON.stringify({
+        uid: ctx.uid,
+        charKey: ctx.charKey,
+        ownerUniverseId: ownerUniv,
+        mode: isExplicitVisit ? 'visit' : (mode === 'hub' ? 'hub' : 'own'),
+        targetUniverseId: isExplicitVisit ? normTarget : (mode === 'hub' ? null : ownerUniv),
+        explicitVisit: isExplicitVisit,
+        updatedAt: Date.now()
+      }));
+      if (mode === 'hub') {
+        sessionStorage.setItem('activeUniverseSession', 'hub');
+      } else if (isExplicitVisit && normTarget) {
+        sessionStorage.setItem('activeUniverseSession', `visit:${normTarget}`);
+      } else {
+        sessionStorage.setItem('activeUniverseSession', ctx.charKey);
+      }
+    } catch (_) { }
+  }
 
   function safeInitWorldController(label, factoryFn) {
     try {
@@ -793,9 +830,7 @@ export function initUniversesView({
       viewUniv.setAttribute('aria-hidden', 'false');
     }
     if (auth?.currentUser || activeAuthUser) {
-      try {
-        sessionStorage.setItem('activeUniverseSession', 'hub');
-      } catch (_) { }
+      writeUidBoundTabSession(activeAuthUser || auth?.currentUser, { mode: 'hub' });
     }
   }
 
@@ -851,9 +886,7 @@ export function initUniversesView({
     if (def && actor.uid === def.ownerUid) {
       hideShellViewsBeforeWorldOpen();
       proceedOpenFn();
-      try {
-        sessionStorage.setItem('activeUniverseSession', def.ownerChar);
-      } catch (_) { }
+      writeUidBoundTabSession(actor, { mode: 'own', targetUniverseId: def.universeId, explicitVisit: false });
       stopActiveUniverseVisitSession({ reason: 'user_exit', graceful: true }).catch(() => { });
       if (rulesCtrl) {
         rulesCtrl.syncActiveUniverseFloatingUI(universeId);
@@ -906,9 +939,7 @@ export function initUniversesView({
 
     hideShellViewsBeforeWorldOpen();
     proceedOpenFn();
-    try {
-      sessionStorage.setItem('activeUniverseSession', `visit:${def?.universeId || universeId}`);
-    } catch (_) { }
+    writeUidBoundTabSession(actor, { mode: 'visit', targetUniverseId: def?.universeId || universeId, explicitVisit: true });
     rulesCtrl?.syncActiveUniverseFloatingUI(universeId);
 
     startUniverseVisitSession(universeId, evalRes, {
@@ -2360,12 +2391,13 @@ export function initUniversesView({
   if (btnKidultPhotobooth) {
     btnKidultPhotobooth.addEventListener('click', () => {
       pauseKidultMusicSafe({ silent: true });
+      const activeChar = activeCharacterKey || activeUser || null;
       if (typeof onNavigatePhotobooth === 'function') {
         if (viewKidultWorld) viewKidultWorld.classList.remove('active');
-        onNavigatePhotobooth('view-kidult-world', 'nyanya');
+        onNavigatePhotobooth('view-kidult-world', activeChar);
       } else if (window.photoboothController && typeof window.photoboothController.openPhotobooth === 'function') {
         if (viewKidultWorld) viewKidultWorld.classList.remove('active');
-        window.photoboothController.openPhotobooth('view-kidult-world', 'nyanya');
+        window.photoboothController.openPhotobooth('view-kidult-world', activeChar);
       }
     });
   }
@@ -2378,7 +2410,7 @@ export function initUniversesView({
       pauseKidultMusicSafe({ silent: true });
       if (onTriggerSparkle) onTriggerSparkle(e.clientX, e.clientY);
       if (typeof onNavigateOrbit === 'function') {
-        onNavigateOrbit('view-kidult-world', 'nyanya');
+        onNavigateOrbit('view-kidult-world', activeCharacterKey || activeUser || null);
       }
     });
   }
@@ -4513,9 +4545,9 @@ export function initUniversesView({
                 (charKey === 'ela' || charKey === 'us_again' || charKey === 'us again') ? 'ela' :
                   (charKey === 'ruben' || charKey === 'ash') ? 'ruben' :
                     (charKey === 'royan' || charKey === 'hot') ? 'royan' :
-                      (charKey ? charKey.toLowerCase() : 'nyanya')
+                      (charKey ? String(charKey).toLowerCase().trim() : null)
     );
-    const char = CHAR_MAP[normalizedKey];
+    const char = normalizedKey ? CHAR_MAP[normalizedKey] : null;
     if (!char) return;
     activeCharacterKey = normalizedKey;
     activeUser = char.name.toLowerCase();
@@ -5147,6 +5179,10 @@ export function initUniversesView({
         unsubShadowMailboxUnread = null;
       }
       updateShadowMailboxBadge(0);
+      activeAuthUser = null;
+      activeUser = null;
+      activeCharacterKey = null;
+      currentActiveUnivKey = null;
       cleanupUniverseStateOnLogout();
     },
     openUniverseDetail,
@@ -5261,14 +5297,16 @@ export function initUniversesView({
     syncPinwheelAudioMutePreference: () => pinwheelCtrl?.syncAudioMutePreference?.(),
     getPinwheelMusicStatus: () => pinwheelCtrl?.getMusicStatus?.(),
     openUniverseById: (univId, user = activeAuthUser) => {
-      if (univId === 'kidult') return openKidultWorld();
-      if (univId === 'to_you') return openToYouWorld();
-      if (univId === 'shadow') return openShadowWorld();
-      if (univId === 'pinwheel') return handleOpenPinwheelWorld(user);
-      if (univId === 'yawn') return handleOpenYawnWorld(user);
-      if (univId === 'ash') return handleOpenAshWorld(user);
-      if (univId === 'us_again') return handleOpenUsAgainWorld(user);
-      if (univId === 'hot') return handleOpenHotWorld(user);
+      const normalized = normalizeUniverseId(univId);
+      if (normalized === 'kidult') return openKidultWorld();
+      if (normalized === 'to_you') return openToYouWorld();
+      if (normalized === 'shadow') return openShadowWorld();
+      if (normalized === 'pinwheel') return handleOpenPinwheelWorld(user);
+      if (normalized === 'yawn') return handleOpenYawnWorld(user);
+      if (normalized === 'ash') return handleOpenAshWorld(user);
+      if (normalized === 'us_again') return handleOpenUsAgainWorld(user);
+      if (normalized === 'hot') return handleOpenHotWorld(user);
+      console.warn('[UniversesView] openUniverseById dipanggil dengan ID tidak dikenal:', univId);
       return Promise.resolve(false);
     },
     closePinwheelWorld: () => pinwheelCtrl?.closePinwheelWorld(),

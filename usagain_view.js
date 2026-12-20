@@ -1167,13 +1167,12 @@ export function initUsAgainWorld(options = {}) {
     // Moments Navigation Helpers for Ela (US AGAIN)
     function openMomentsForEla() {
       pauseUsAgainMusic({ silent: true });
+      const activeChar = window.activeCharacterKey || 'ela';
       if (typeof onNavigateMoments === 'function') {
-        onNavigateMoments('view-usagain-world', 'ela');
+        onNavigateMoments('view-usagain-world', activeChar);
       } else if (window.momentsController && typeof window.momentsController.openMoments === 'function') {
-        window.activeCharacterKey = 'ela';
-        window.momentsController.openMoments('view-usagain-world', 'ela');
+        window.momentsController.openMoments('view-usagain-world', activeChar);
       } else {
-        window.activeCharacterKey = 'ela';
         document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
         const momentsView = document.getElementById('view-moments');
         if (momentsView) {

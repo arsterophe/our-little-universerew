@@ -10,7 +10,13 @@ import {
   logoutFirebase,
   verifyCharacterAuthorization,
   CHARACTER_AUTH_RULES,
+  CANONICAL_CHARACTERS,
   identifyUserCharacter,
+  getVerifiedCharacterKey,
+  getMailboxUniverseIdForCharacter,
+  normalizeCanonicalCharacterKey,
+  normalizeUniverseId,
+  resolveVerifiedUniverseContext,
   dbSyncUserProfile,
   dbMigrateUniverseState
 } from './firebase.js';
@@ -226,6 +232,156 @@ let suppressNextSignedOutLockdown = false;
 const syncedProfileUids = new Set();
 const migratedStateUids = new Set();
 
+const TAB_SESSION_V2_KEY = 'olu_session_context_v2';
+const MAILBOX_SESSION_KEY = 'olu_mailbox_session_v1';
+
+function saveTabUniverseSession(user, { mode = 'own', charKey = null, targetUniverseId = null, explicitVisit = false } = {}) {
+  try {
+    if (typeof sessionStorage === 'undefined') return;
+    const ctx = user ? resolveVerifiedUniverseContext(user) : null;
+    const canonChar = ctx?.charKey || normalizeCanonicalCharacterKey(charKey);
+    if (!ctx || !canonChar) return;
+    const normalizedTarget = targetUniverseId ? normalizeUniverseId(targetUniverseId) : null;
+    const payload = {
+      uid: ctx.uid,
+      charKey: canonChar,
+      ownerUniverseId: ctx.universeId,
+      mode,
+      targetUniverseId: mode === 'visit' ? normalizedTarget : (mode === 'own' ? ctx.universeId : null),
+      explicitVisit: Boolean(mode === 'visit' && explicitVisit && normalizedTarget && normalizedTarget !== ctx.universeId),
+      updatedAt: Date.now()
+    };
+    sessionStorage.setItem(TAB_SESSION_V2_KEY, JSON.stringify(payload));
+    if (mode === 'hub') {
+      sessionStorage.setItem('activeUniverseSession', 'hub');
+    } else if (payload.explicitVisit && normalizedTarget) {
+      sessionStorage.setItem('activeUniverseSession', `visit:${normalizedTarget}`);
+    } else {
+      sessionStorage.setItem('activeUniverseSession', canonChar);
+    }
+  } catch (_) { }
+}
+
+function clearTabUniverseSession() {
+  try {
+    if (typeof sessionStorage === 'undefined') return;
+    sessionStorage.removeItem(TAB_SESSION_V2_KEY);
+    sessionStorage.removeItem(MAILBOX_SESSION_KEY);
+    sessionStorage.removeItem('activeUniverseSession');
+  } catch (_) { }
+}
+
+function readVerifiedMailboxSession(user) {
+  try {
+    if (typeof sessionStorage === 'undefined') return null;
+    const ctx = user ? resolveVerifiedUniverseContext(user) : null;
+    if (!ctx) return null;
+    const raw = sessionStorage.getItem(MAILBOX_SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || parsed.uid !== ctx.uid) {
+      sessionStorage.removeItem(MAILBOX_SESSION_KEY);
+      return null;
+    }
+    const safeTab = ['inbox', 'compose', 'sent'].includes(parsed.tab) ? parsed.tab : 'inbox';
+    const safeOrigin = normalizeUniverseId(parsed.originUniverse) || ctx.universeId;
+    return {
+      uid: ctx.uid,
+      charKey: ctx.charKey,
+      ownerUniverse: ctx.universeId,
+      originUniverse: safeOrigin,
+      tab: safeTab
+    };
+  } catch (_) {
+    try { sessionStorage.removeItem(MAILBOX_SESSION_KEY); } catch (_) { }
+    return null;
+  }
+}
+
+function readTabUniverseSession(user) {
+  try {
+    if (typeof sessionStorage === 'undefined') return null;
+    const ctx = user ? resolveVerifiedUniverseContext(user) : null;
+    if (!ctx) return null;
+
+    const rawV2 = sessionStorage.getItem(TAB_SESSION_V2_KEY);
+    if (rawV2) {
+      const parsed = JSON.parse(rawV2);
+      if (!parsed || parsed.uid !== ctx.uid) {
+        // Stale session from a different account -> wipe immediately to prevent cross-account bleed
+        clearTabUniverseSession();
+        return null;
+      }
+      if (parsed.mode === 'visit') {
+        const targetId = normalizeUniverseId(parsed.targetUniverseId);
+        if (parsed.explicitVisit === true && targetId && targetId !== ctx.universeId) {
+          return { mode: 'visit', charKey: ctx.charKey, targetUniverseId: targetId };
+        }
+        return { mode: 'own', charKey: ctx.charKey, targetUniverseId: ctx.universeId };
+      }
+      if (parsed.mode === 'hub') {
+        return { mode: 'hub', charKey: ctx.charKey, targetUniverseId: null };
+      }
+      return { mode: 'own', charKey: ctx.charKey, targetUniverseId: ctx.universeId };
+    }
+
+    // Legacy key handling (strictly validated against current authenticated user — NEVER blindly trust legacy visit:kidult!)
+    const legacy = sessionStorage.getItem('activeUniverseSession');
+    if (!legacy) return null;
+    if (legacy === 'hub') {
+      return { mode: 'hub', charKey: ctx.charKey, targetUniverseId: null };
+    }
+    if (legacy.startsWith('visit:')) {
+      // Legacy visit:* has no UID proof and may be poisoned by prior KIDULT fallback bug -> recover to user's OWN universe
+      console.warn('[UniverseSession] Mengabaikan legacy visit session tanpa ikatan UID:', legacy, '-> memulihkan universe milik', ctx.charKey);
+      saveTabUniverseSession(user, { mode: 'own', charKey: ctx.charKey, targetUniverseId: ctx.universeId });
+      return { mode: 'own', charKey: ctx.charKey, targetUniverseId: ctx.universeId };
+    }
+    const legacyChar = normalizeCanonicalCharacterKey(legacy);
+    if (legacyChar && legacyChar === ctx.charKey) {
+      saveTabUniverseSession(user, { mode: 'own', charKey: ctx.charKey, targetUniverseId: ctx.universeId });
+      return { mode: 'own', charKey: ctx.charKey, targetUniverseId: ctx.universeId };
+    }
+    // Legacy key belongs to another character -> wipe immediately
+    clearTabUniverseSession();
+    return null;
+  } catch (_) {
+    clearTabUniverseSession();
+    return null;
+  }
+}
+
+function getVerifiedActiveCharKey(fallbackChar = null) {
+  const liveUser = auth?.currentUser || currentAuthenticatedUser || null;
+  const verifiedCtx = liveUser ? resolveVerifiedUniverseContext(liveUser) : null;
+  if (verifiedCtx?.charKey) return verifiedCtx.charKey;
+  return normalizeCanonicalCharacterKey(activeCharacterKey) || normalizeCanonicalCharacterKey(fallbackChar) || null;
+}
+
+async function navigateBackToVerifiedUniverse(originUniverse) {
+  const univCtrl = await ensureUniversesController();
+  const liveUser = auth?.currentUser || currentAuthenticatedUser || null;
+  const verifiedCtx = liveUser ? resolveVerifiedUniverseContext(liveUser) : null;
+  const normalizedOrigin = normalizeUniverseId(originUniverse);
+  const targetUniverseId = normalizedOrigin || verifiedCtx?.universeId || null;
+
+  if (!targetUniverseId || !univCtrl || typeof univCtrl.openUniverseById !== 'function') {
+    console.error('[UniverseNav] Identitas universe asal tidak terverifikasi — menolak fallback ke universe lain.', {
+      originUniverse,
+      verifiedChar: verifiedCtx?.charKey || null
+    });
+    showToast('⚠️ Identitas universe belum terverifikasi. Mengembalikan ke halaman yang aman.');
+    if (verifiedCtx) {
+      await showUniversesView();
+    } else {
+      lockdownPrivateUniverse();
+    }
+    return false;
+  }
+
+  return univCtrl.openUniverseById(targetUniverseId, liveUser);
+}
+
 const UNIVERSE_OR_FEATURE_VIEW_IDS = [
   'view-private-universe',
   'view-kidult-world', 'view-toyou-world', 'view-shadow-world',
@@ -359,113 +515,130 @@ export async function ensureUniversesController() {
           }
         },
         onNavigateOrbit: async (fromView, charKey) => {
-          if (charKey) {
-            activeCharacterKey = charKey;
-            window.activeCharacterKey = charKey;
+          const effectiveChar = getVerifiedActiveCharKey(charKey);
+          if (effectiveChar && !auth?.currentUser && !currentAuthenticatedUser) {
+            activeCharacterKey = effectiveChar;
+            window.activeCharacterKey = effectiveChar;
           }
           const ctrl = await ensureOrbitController();
-          if (ctrl && typeof ctrl.openOrbit === 'function') ctrl.openOrbit(fromView, charKey || activeCharacterKey);
+          if (ctrl && typeof ctrl.openOrbit === 'function') ctrl.openOrbit(fromView, effectiveChar);
         },
         _oldOnNavigateOrbit: async (fromView) => {
           const ctrl = await ensureOrbitController();
           if (ctrl && typeof ctrl.openOrbit === 'function') ctrl.openOrbit(fromView);
         },
         onNavigateMoments: async (fromView, charKey) => {
-          if (charKey) {
-            activeCharacterKey = charKey;
-            window.activeCharacterKey = charKey;
+          const effectiveChar = getVerifiedActiveCharKey(charKey);
+          if (effectiveChar && !auth?.currentUser && !currentAuthenticatedUser) {
+            activeCharacterKey = effectiveChar;
+            window.activeCharacterKey = effectiveChar;
           }
           const ctrl = await ensureMomentsController();
-          if (ctrl && typeof ctrl.openMoments === 'function') ctrl.openMoments(fromView, charKey || activeCharacterKey);
+          if (ctrl && typeof ctrl.openMoments === 'function') ctrl.openMoments(fromView, effectiveChar);
         },
         onNavigatePhotobooth: async (fromView, charKey) => {
-          if (charKey) {
-            activeCharacterKey = charKey;
-            window.activeCharacterKey = charKey;
+          const effectiveChar = getVerifiedActiveCharKey(charKey);
+          if (effectiveChar && !auth?.currentUser && !currentAuthenticatedUser) {
+            activeCharacterKey = effectiveChar;
+            window.activeCharacterKey = effectiveChar;
           }
           const ctrl = await ensurePhotoboothController();
-          if (ctrl && typeof ctrl.openPhotobooth === 'function') ctrl.openPhotobooth(fromView, charKey || activeCharacterKey);
+          if (ctrl && typeof ctrl.openPhotobooth === 'function') ctrl.openPhotobooth(fromView, effectiveChar);
         },
         onNavigateMessages: async (fromView) => {
+          const effectiveChar = getVerifiedActiveCharKey();
           const ctrl = await ensureMessagesController();
-          if (ctrl && typeof ctrl.openMessages === 'function') ctrl.openMessages(fromView, activeCharacterKey);
+          if (ctrl && typeof ctrl.openMessages === 'function') ctrl.openMessages(fromView, effectiveChar);
         },
         onNavigateGames: async (fromView, charKey) => {
-          if (charKey) {
-            activeCharacterKey = charKey;
-            window.activeCharacterKey = charKey;
+          const effectiveChar = getVerifiedActiveCharKey(charKey);
+          if (effectiveChar && !auth?.currentUser && !currentAuthenticatedUser) {
+            activeCharacterKey = effectiveChar;
+            window.activeCharacterKey = effectiveChar;
           }
           const ctrl = await ensureGamesController();
-          if (ctrl && typeof ctrl.openGames === 'function') ctrl.openGames(fromView, charKey || activeCharacterKey);
+          if (ctrl && typeof ctrl.openGames === 'function') ctrl.openGames(fromView, effectiveChar);
         },
         onNavigateStarMessages: async (originUniverse) => {
+          const liveUser = auth?.currentUser || currentAuthenticatedUser || null;
+          const verifiedCtx = liveUser ? resolveVerifiedUniverseContext(liveUser) : null;
+          const resolvedOrigin = normalizeUniverseId(originUniverse) || verifiedCtx?.universeId || null;
+          const resolvedChar = verifiedCtx?.charKey || normalizeCanonicalCharacterKey(originUniverse) || activeCharacterKey || null;
+          if (!resolvedOrigin) {
+            showToast('⚠️ Identitas universe belum terverifikasi untuk membuka Star Messages.');
+            return;
+          }
           const ctrl = await ensureStarMessagesController();
           if (ctrl && typeof ctrl.openStarMessages === 'function') {
-            let charFallback = activeCharacterKey;
-            if (originUniverse === 'pinwheel' || originUniverse === 'abil') {
-              charFallback = activeCharacterKey || 'abil';
-            } else if (originUniverse === 'yawn' || originUniverse === 'akhira') {
-              charFallback = activeCharacterKey || 'akhira';
-            } else if (originUniverse === 'us_again' || originUniverse === 'usagain' || originUniverse === 'ela') {
-              charFallback = activeCharacterKey || 'ela';
-            } else if (originUniverse === 'shadow') {
-              charFallback = activeCharacterKey || 'lele';
-            } else if (originUniverse === 'to_you' || originUniverse === 'toyou') {
-              charFallback = activeCharacterKey || 'lala';
-            } else if (originUniverse === 'ash' || originUniverse === 'ruben') {
-              charFallback = activeCharacterKey || 'ruben';
-            } else if (originUniverse === 'hot' || originUniverse === 'royan') {
-              charFallback = activeCharacterKey || 'royan';
-            } else if (originUniverse === 'us_again' || originUniverse === 'usagain' || originUniverse === 'ela') {
-              charFallback = activeCharacterKey || 'ela';
-            }
-            ctrl.openStarMessages(originUniverse, charFallback);
+            ctrl.openStarMessages(resolvedOrigin, resolvedChar);
           }
         },
         onNavigateKotakPos: async (originUniverse, explicitChar = null, initialTab = 'inbox', prefillOptions = null) => {
-          // Immediately reveal #view-kotak-pos with origin theme BEFORE awaiting dynamic module import
+          const liveAuthUser = auth?.currentUser || currentAuthenticatedUser || null;
+          const verifiedCtx = liveAuthUser ? resolveVerifiedUniverseContext(liveAuthUser) : null;
+          const verifiedAuthChar = verifiedCtx?.charKey || null;
+          const ownerUniverseId = verifiedCtx?.universeId || null;
+          const normalizedOrigin = normalizeUniverseId(originUniverse);
+          const effectiveThemeUniverse = ownerUniverseId || normalizedOrigin || null;
+
+          // Immediately reveal #view-kotak-pos with VERIFIED owner's universe & profile BEFORE awaiting dynamic module import
           const viewKp = document.getElementById('view-kotak-pos');
           if (viewKp) {
-            const normTheme = originUniverse === 'to_you' || originUniverse === 'toyou' ? 'theme-toyou'
-              : originUniverse === 'shadow' ? 'theme-shadow'
-                : originUniverse === 'pinwheel' || originUniverse === 'abil' || originUniverse === 'syma' ? 'theme-pinwheel'
-                  : originUniverse === 'yawn' || originUniverse === 'akhira' ? 'theme-yawn'
-                    : originUniverse === 'us_again' || originUniverse === 'usagain' || originUniverse === 'ela' ? 'theme-usagain'
-                      : originUniverse === 'ash' || originUniverse === 'ruben' ? 'theme-ash'
-                        : originUniverse === 'hot' || originUniverse === 'royan' ? 'theme-hot'
-                          : 'theme-kidult';
+            const themeByUniverse = {
+              kidult: 'theme-kidult',
+              to_you: 'theme-toyou',
+              shadow: 'theme-shadow',
+              pinwheel: 'theme-pinwheel',
+              yawn: 'theme-yawn',
+              us_again: 'theme-usagain',
+              ash: 'theme-ash',
+              hot: 'theme-hot'
+            };
+            const normTheme = effectiveThemeUniverse ? (themeByUniverse[effectiveThemeUniverse] || null) : null;
             viewKp.classList.remove(
               'theme-kidult', 'theme-toyou', 'theme-to_you', 'theme-shadow',
               'theme-pinwheel', 'theme-yawn', 'theme-usagain', 'theme-ash', 'theme-hot', 'theme-royan'
             );
-            viewKp.classList.add(normTheme, 'active');
+            if (normTheme) viewKp.classList.add(normTheme);
+            viewKp.classList.add('active');
             viewKp.setAttribute('aria-hidden', 'false');
+
+            const univTagEl = document.getElementById('mailbox-univ-tag');
+            const avatarEl = document.getElementById('mailbox-user-avatar');
+            const nameEl = document.getElementById('mailbox-user-name');
+            const ownerCfg = verifiedAuthChar ? CANONICAL_CHARACTERS[verifiedAuthChar] : null;
+            if (ownerCfg) {
+              const titleMap = {
+                kidult: "KIDULT · NYANYA'S UNIVERSE",
+                to_you: "TO YOU · LALA'S UNIVERSE",
+                shadow: "SHADOW · LELE'S UNIVERSE",
+                pinwheel: "PINWHEEL · SYMA'S UNIVERSE",
+                yawn: "YAWN · AKHIRA'S UNIVERSE",
+                us_again: "US AGAIN · ELA'S UNIVERSE 🪷",
+                ash: "ASH · RUBEN'S UNIVERSE 🐉",
+                hot: "HOT · ROYAN'S UNIVERSE 🎆"
+              };
+              if (univTagEl && ownerUniverseId && titleMap[ownerUniverseId]) {
+                univTagEl.textContent = titleMap[ownerUniverseId];
+              }
+              if (avatarEl) {
+                avatarEl.src = ownerCfg.avatar || `/assets/avatar_${verifiedAuthChar}_hd.png`;
+                avatarEl.alt = ownerCfg.name;
+                avatarEl.style.visibility = 'visible';
+              }
+              if (nameEl) {
+                nameEl.textContent = `${ownerCfg.name} ${ownerCfg.symbol || ''}`.trim();
+              }
+            }
           }
           try {
             const ctrl = await ensureKotakPosController();
+            if (ctrl && typeof ctrl.syncKotakPosActiveCharacter === 'function') {
+              ctrl.syncKotakPosActiveCharacter(verifiedAuthChar, liveAuthUser);
+            }
             if (ctrl && typeof ctrl.openKotakPos === 'function') {
-              const verifiedAuthChar = auth?.currentUser ? getVerifiedCharacterKey(auth.currentUser) : null;
-              let charFallback = verifiedAuthChar || activeCharacterKey || explicitChar;
-              if (!charFallback) {
-                if (originUniverse === 'us_again' || originUniverse === 'usagain' || originUniverse === 'ela') {
-                  charFallback = 'ela';
-                } else if (originUniverse === 'pinwheel' || originUniverse === 'abil' || originUniverse === 'syma') {
-                  charFallback = 'abil';
-                } else if (originUniverse === 'yawn' || originUniverse === 'akhira') {
-                  charFallback = 'akhira';
-                } else if (originUniverse === 'shadow') {
-                  charFallback = 'lele';
-                } else if (originUniverse === 'to_you' || originUniverse === 'toyou') {
-                  charFallback = 'lala';
-                } else if (originUniverse === 'ash' || originUniverse === 'ruben') {
-                  charFallback = 'ruben';
-                } else if (originUniverse === 'hot' || originUniverse === 'royan') {
-                  charFallback = 'royan';
-                } else {
-                  charFallback = 'nyanya';
-                }
-              }
-              ctrl.openKotakPos(originUniverse, charFallback, initialTab || 'inbox', prefillOptions || null);
+              const resolvedChar = verifiedAuthChar || activeCharacterKey || explicitChar || null;
+              ctrl.openKotakPos(normalizedOrigin || ownerUniverseId, resolvedChar, initialTab || 'inbox', prefillOptions || null);
             }
           } catch (err) {
             console.error('[KotakPos] Failed to load/open controller:', err);
@@ -670,34 +843,7 @@ export async function ensureStarMessagesController() {
           }
         },
         onNavigateBack: async (originUniverse) => {
-          const univCtrl = await ensureUniversesController();
-          if (univCtrl) {
-            if (originUniverse === 'to_you' || originUniverse === 'toyou') {
-              univCtrl.openToYouWorld();
-            } else if (originUniverse === 'shadow') {
-              univCtrl.openShadowWorld();
-            } else if (originUniverse === 'pinwheel' || originUniverse === 'abil') {
-              univCtrl.openPinwheelWorld();
-            } else if (originUniverse === 'yawn' || originUniverse === 'akhira') {
-              if (typeof univCtrl.openYawnWorld === 'function') {
-                univCtrl.openYawnWorld();
-              }
-            } else if (originUniverse === 'us_again' || originUniverse === 'usagain' || originUniverse === 'ela') {
-              if (typeof univCtrl.openUsAgainWorld === 'function') {
-                univCtrl.openUsAgainWorld();
-              }
-            } else if (originUniverse === 'ash' || originUniverse === 'ruben') {
-              if (typeof univCtrl.openAshWorld === 'function') {
-                univCtrl.openAshWorld();
-              }
-            } else if (originUniverse === 'hot' || originUniverse === 'royan') {
-              if (typeof univCtrl.openHotWorld === 'function') {
-                univCtrl.openHotWorld();
-              }
-            } else {
-              univCtrl.openKidultWorld();
-            }
-          }
+          await navigateBackToVerifiedUniverse(originUniverse);
         }
       });
       return window.starMessagesController;
@@ -718,34 +864,7 @@ export async function ensureKotakPosController() {
           }
         },
         onNavigateBack: async (originUniverse) => {
-          const univCtrl = await ensureUniversesController();
-          if (univCtrl) {
-            if (originUniverse === 'to_you' || originUniverse === 'toyou') {
-              univCtrl.openToYouWorld();
-            } else if (originUniverse === 'shadow') {
-              univCtrl.openShadowWorld();
-            } else if (originUniverse === 'pinwheel' || originUniverse === 'abil') {
-              univCtrl.openPinwheelWorld();
-            } else if (originUniverse === 'yawn' || originUniverse === 'akhira') {
-              if (typeof univCtrl.openYawnWorld === 'function') {
-                univCtrl.openYawnWorld();
-              }
-            } else if (originUniverse === 'us_again' || originUniverse === 'usagain' || originUniverse === 'ela') {
-              if (typeof univCtrl.openUsAgainWorld === 'function') {
-                univCtrl.openUsAgainWorld();
-              }
-            } else if (originUniverse === 'ash' || originUniverse === 'ruben') {
-              if (typeof univCtrl.openAshWorld === 'function') {
-                univCtrl.openAshWorld();
-              }
-            } else if (originUniverse === 'hot' || originUniverse === 'royan') {
-              if (typeof univCtrl.openHotWorld === 'function') {
-                univCtrl.openHotWorld();
-              }
-            } else {
-              univCtrl.openKidultWorld();
-            }
-          }
+          await navigateBackToVerifiedUniverse(originUniverse);
         }
       });
       return window.kotakPosController;
@@ -966,10 +1085,11 @@ function initAuthObserver() {
       console.log('Firebase Auth session aktif:', user.email, user.uid, 'emailVerified:', user.emailVerified);
 
       // Verify the character strictly from the user's UID (Single Source of Truth)
-      const verifiedChar = identifyUserCharacter(user);
-      if (!verifiedChar) {
+      const verifiedCtx = resolveVerifiedUniverseContext(user);
+      const verifiedChar = verifiedCtx?.charKey || null;
+      if (!verifiedChar || !verifiedCtx) {
         console.warn('User UID tidak terdaftar sebagai karakter resmi:', user.uid);
-        sessionStorage.removeItem('activeUniverseSession');
+        clearTabUniverseSession();
         await logoutFirebase();
         lockdownPrivateUniverse();
         hideInitialLoader();
@@ -985,10 +1105,11 @@ function initAuthObserver() {
       // Check strict authorization before proceeding
       const check = verifyCharacterAuthorization(user, verifiedChar);
       if (!check.authorized) {
-        sessionStorage.removeItem('activeUniverseSession');
+        clearTabUniverseSession();
         await logoutFirebase();
         currentAuthenticatedUser = null;
         activeCharacterKey = null;
+        window.activeCharacterKey = null;
         if (window.kotakPosController?.syncKotakPosActiveCharacter) {
           window.kotakPosController.syncKotakPosActiveCharacter(null, null);
         }
@@ -999,8 +1120,10 @@ function initAuthObserver() {
 
       // If user is on the login view:
       if (viewLogin?.classList.contains('active') && activeCharacterKey) {
-        if (activeCharacterKey !== verifiedChar) {
-          console.warn(`Sesi aktif (${verifiedChar}) tidak cocok dengan karakter yang dipilih (${activeCharacterKey}). Mengakhiri sesi lama...`);
+        const normSelected = normalizeCanonicalCharacterKey(activeCharacterKey) || activeCharacterKey;
+        if (normSelected !== verifiedChar) {
+          console.warn(`Sesi aktif (${verifiedChar}) tidak cocok dengan karakter yang dipilih (${normSelected}). Mengakhiri sesi lama...`);
+          clearTabUniverseSession();
           suppressNextSignedOutLockdown = true;
           isSwitchingLoginCharacter = true;
           try {
@@ -1012,14 +1135,15 @@ function initAuthObserver() {
           hideInitialLoader();
           return;
         }
-        // Restored session matches selected login character -> enter universe automatically
-        sessionStorage.setItem('activeUniverseSession', verifiedChar);
+        // Restored session matches selected login character -> enter own verified universe automatically
+        saveTabUniverseSession(user, { mode: 'own', charKey: verifiedChar, targetUniverseId: verifiedCtx.universeId });
         await renderPrivateUniverse(user, check.characterConfig, true);
         hideInitialLoader();
         return;
       }
 
       activeCharacterKey = verifiedChar;
+      window.activeCharacterKey = verifiedChar;
       if (!syncedProfileUids.has(user.uid)) {
         syncedProfileUids.add(user.uid);
         dbSyncUserProfile(user, verifiedChar).catch((e) => console.warn('User profile sync notice:', e));
@@ -1038,22 +1162,33 @@ function initAuthObserver() {
         window.messagesController.syncMessagesActiveCharacter(verifiedChar);
       }
 
-      // Restore session after browser reload ONLY when tab already had an active universe session
-      const savedTabSession = sessionStorage.getItem('activeUniverseSession');
+      // Restore session after browser reload ONLY when UID-bound tab session matches authenticated user
+      const savedTabSession = readTabUniverseSession(user);
+      const savedMailboxSession = readVerifiedMailboxSession(user);
       if (!isAnyActiveProtectedOrLoginView()) {
-        if (savedTabSession === verifiedChar) {
+        if (savedTabSession?.mode === 'own') {
           await renderPrivateUniverse(user, check.characterConfig, true);
-        } else if (savedTabSession === 'hub') {
+        } else if (savedTabSession?.mode === 'hub') {
           await renderPrivateUniverse(user, check.characterConfig, false);
-        } else if (savedTabSession && savedTabSession.startsWith('visit:')) {
-          const targetVisitUniv = savedTabSession.slice(6);
+        } else if (savedTabSession?.mode === 'visit' && savedTabSession.targetUniverseId) {
           const hubOk = await renderPrivateUniverse(user, check.characterConfig, false);
           if (hubOk && window.universesController?.openUniverseById) {
-            await window.universesController.openUniverseById(targetVisitUniv, user);
+            await window.universesController.openUniverseById(savedTabSession.targetUniverseId, user);
           }
+        } else if (savedMailboxSession) {
+          await renderPrivateUniverse(user, check.characterConfig, true);
         } else if (viewSelection) {
           viewSelection.classList.add('active');
           viewSelection.setAttribute('aria-hidden', 'false');
+        }
+
+        // If user refreshed while inside Kotak Pos, reopen Kotak Pos with verified owner identity, theme, origin & tab
+        if (savedMailboxSession) {
+          const kpCtrl = await ensureKotakPosController();
+          if (kpCtrl) {
+            kpCtrl.syncKotakPosActiveCharacter?.(verifiedChar, user);
+            kpCtrl.openKotakPos?.(savedMailboxSession.originUniverse, verifiedChar, savedMailboxSession.tab);
+          }
         }
       }
       hideInitialLoader();
@@ -1069,7 +1204,7 @@ function initAuthObserver() {
       return;
     }
 
-    sessionStorage.removeItem('activeUniverseSession');
+    clearTabUniverseSession();
     if (lazyModuleCache.universeRules) {
       lazyModuleCache.universeRules.then((m) => m.clearUniverseRulesCache?.()).catch(() => { });
     }
@@ -1205,7 +1340,8 @@ function clearFeedback() {
 }
 
 // Select Character & Transition to Login View (or enter universe if already verified for that character)
-async function selectCharacter(charKey) {
+async function selectCharacter(rawCharKey) {
+  const charKey = normalizeCanonicalCharacterKey(rawCharKey) || rawCharKey;
   const char = CHARACTERS[charKey];
   if (!char) return;
 
@@ -1235,12 +1371,13 @@ async function selectCharacter(charKey) {
   // 1. Strict Session Verification: Check current Firebase Auth user immediately (never block card click on slow network)
   const existingUser = auth?.currentUser || currentAuthenticatedUser;
   if (existingUser) {
-    const existingChar = identifyUserCharacter(existingUser);
+    const existingCtx = resolveVerifiedUniverseContext(existingUser);
+    const existingChar = existingCtx?.charKey || null;
     if (existingChar === charKey) {
       const existingAuthCheck = verifyCharacterAuthorization(existingUser, charKey);
       if (existingAuthCheck.authorized) {
         try {
-          sessionStorage.setItem('activeUniverseSession', charKey);
+          saveTabUniverseSession(existingUser, { mode: 'own', charKey, targetUniverseId: existingCtx.universeId });
           const entered = await renderPrivateUniverse(existingUser, existingAuthCheck.characterConfig, true);
           if (entered) {
             if (pendingSelectCharacterKey === charKey) pendingSelectCharacterKey = null;
@@ -1252,7 +1389,7 @@ async function selectCharacter(charKey) {
       }
     } else if (existingChar && existingChar !== charKey) {
       console.warn(`Sesi aktif (${existingChar || existingUser.uid}) bukan ${charKey}. Mengakhiri sesi lama sebelum login ${charKey}...`);
-      sessionStorage.removeItem('activeUniverseSession');
+      clearTabUniverseSession();
       suppressNextSignedOutLockdown = true;
       isSwitchingLoginCharacter = true;
       try {
@@ -1395,10 +1532,13 @@ function returnToSelection() {
     window.universesController?.pauseToYouMusic?.({ silent: true });
     window.universesController?.pauseYawnMusic?.({ silent: true });
     window.universesController?.pausePinwheelMusic?.({ silent: true });
+    window.universesController?.pauseUsAgainMusic?.({ silent: true });
+    window.universesController?.pauseHotMusic?.({ silent: true });
   } catch (_) { }
   activeCharacterKey = null;
+  window.activeCharacterKey = null;
   pendingSelectCharacterKey = null;
-  sessionStorage.removeItem('activeUniverseSession');
+  clearTabUniverseSession();
 
   if (viewLogin) {
     viewLogin.classList.remove('active');
@@ -1573,23 +1713,26 @@ async function handleLoginSubmit(e) {
     });
 
     // Strict UID verification: character must strictly match the verified Firebase UID
-    const verifiedChar = identifyUserCharacter(result.user);
+    const verifiedCtx = resolveVerifiedUniverseContext(result.user);
+    const verifiedChar = verifiedCtx?.charKey || null;
     logAuthStage(5, 'UID berhasil diperoleh & dipetakan', {
       uid: result.user?.uid || null,
-      verifiedChar
+      verifiedChar,
+      universeId: verifiedCtx?.universeId || null
     });
     const expectedUid = CHARACTER_AUTH_RULES[activeCharacterKey]?.expectedUid;
-    if (!verifiedChar || verifiedChar !== activeCharacterKey || (expectedUid && result.user.uid !== expectedUid)) {
+    if (!verifiedChar || !verifiedCtx || verifiedChar !== activeCharacterKey || (expectedUid && result.user.uid !== expectedUid)) {
       await logoutFirebase();
       currentAuthenticatedUser = null;
-      sessionStorage.removeItem('activeUniverseSession');
+      clearTabUniverseSession();
       const mismatchErr = new Error(`Kredensial yang dimasukkan bukan milik ${charName}.`);
       mismatchErr.code = 'auth/character-uid-mismatch';
       throw mismatchErr;
     }
 
     activeCharacterKey = verifiedChar;
-    sessionStorage.setItem('activeUniverseSession', verifiedChar);
+    window.activeCharacterKey = verifiedChar;
+    saveTabUniverseSession(result.user, { mode: 'own', charKey: verifiedChar, targetUniverseId: verifiedCtx.universeId });
 
     logAuthStage(6, 'Memuat dan menyinkronkan profil pengguna', {
       uid: result.user.uid,
@@ -1710,23 +1853,22 @@ async function renderPrivateUniverse(user, characterConfig, autoOpenOwnWorld = f
     return false;
   }
 
-  // CRITICAL: ALWAYS verify the canonical character strictly from verified Firebase UID (Single Source of Truth)
-  const verifiedCharKey = identifyUserCharacter(user);
-  const charId = verifiedCharKey;
+  // CRITICAL: ALWAYS verify the canonical character & universe strictly from verified Firebase UID (Single Source of Truth)
+  const verifiedCtx = resolveVerifiedUniverseContext(user);
+  const charId = verifiedCtx?.charKey || null;
 
   const validUniverses = {
     nyanya: 'KIDULT',
     lala: 'TO YOU',
     lele: 'SHADOW',
     abil: 'PINWHEEL',
-    syma: 'PINWHEEL',
     akhira: 'YAWN',
     ela: 'US AGAIN',
     ruben: 'ASH',
     royan: 'HOT'
   };
 
-  if (!charId || !validUniverses[charId]) {
+  if (!charId || !verifiedCtx || !validUniverses[charId]) {
     lastUniverseOpenError = { code: 'auth/unmapped-universe-owner', message: 'Akses ditolak: Akun tidak memiliki universe yang sah.' };
     logAuthStage(7, 'Karakter tidak terdaftar sebagai pemilik universe', { uid: user.uid, charId }, true);
     showToast('⚠️ Akun ini tidak terdaftar sebagai pemilik universe yang sah.');
@@ -1739,6 +1881,7 @@ async function renderPrivateUniverse(user, characterConfig, autoOpenOwnWorld = f
 
   currentAuthenticatedUser = user;
   activeCharacterKey = charId;
+  window.activeCharacterKey = charId;
   const char = CHARACTERS[charId] || CHARACTER_AUTH_RULES[charId] || characterConfig;
 
   let univCtrl = null;
@@ -1856,13 +1999,18 @@ async function renderPrivateUniverse(user, characterConfig, autoOpenOwnWorld = f
       return false;
     }
     if (openResult !== false) {
-      try {
-        sessionStorage.setItem('activeUniverseSession', charId === 'syma' ? 'abil' : charId);
-      } catch (_) { }
+      saveTabUniverseSession(user, { mode: 'own', charKey: charId, targetUniverseId: verifiedCtx.universeId });
       logAuthStage(10, 'Universe berhasil ditampilkan', { charId, universe: validUniverses[charId] });
       void verifyAndHandleSpecialBirthdayRoute(user);
       return true;
     }
+    lastUniverseOpenError = {
+      code: 'universe/open-denied',
+      message: `Gagal membuka Universe ${validUniverses[charId]} milik ${char?.name || charId}.`
+    };
+    logAuthStage(9, 'Pembukaan universe milik sendiri mengembalikan false', { charId, universe: validUniverses[charId] }, true);
+    showToast(`⚠️ ${lastUniverseOpenError.message}`);
+    return false;
   }
 
   // Fallback to universes hub page if autoOpenOwnWorld is false
@@ -1876,9 +2024,7 @@ async function renderPrivateUniverse(user, characterConfig, autoOpenOwnWorld = f
   if (viewPrivateUniverse) {
     viewPrivateUniverse.classList.add('active');
     viewPrivateUniverse.setAttribute('aria-hidden', 'false');
-    try {
-      sessionStorage.setItem('activeUniverseSession', 'hub');
-    } catch (_) { }
+    saveTabUniverseSession(user, { mode: 'hub', charKey: charId });
   }
   return true;
 }
@@ -1897,6 +2043,8 @@ export async function showUniversesView() {
     window.universesController?.pauseToYouMusic?.({ silent: true });
     window.universesController?.pauseYawnMusic?.({ silent: true });
     window.universesController?.pausePinwheelMusic?.({ silent: true });
+    window.universesController?.pauseUsAgainMusic?.({ silent: true });
+    window.universesController?.pauseHotMusic?.({ silent: true });
   } catch (_) { }
   await Promise.all([ensureUniverseRulesInitialized(), ensureUniversesController()]);
   stopVisitSessionGracefully();
@@ -1959,10 +2107,9 @@ export async function showUniversesView() {
   if (viewPrivateUniverse) {
     viewPrivateUniverse.classList.add('active');
     viewPrivateUniverse.setAttribute('aria-hidden', 'false');
-    if (currentAuthenticatedUser || auth?.currentUser) {
-      try {
-        sessionStorage.setItem('activeUniverseSession', 'hub');
-      } catch (_) { }
+    const activeAuth = auth?.currentUser || currentAuthenticatedUser;
+    if (activeAuth) {
+      saveTabUniverseSession(activeAuth, { mode: 'hub' });
     }
   }
 
@@ -2104,6 +2251,8 @@ function lockdownPrivateUniverse() {
     window.universesController?.pauseToYouMusic?.({ silent: true });
     window.universesController?.pauseYawnMusic?.({ silent: true });
     window.universesController?.pausePinwheelMusic?.({ silent: true });
+    window.universesController?.pauseUsAgainMusic?.({ silent: true });
+    window.universesController?.pauseHotMusic?.({ silent: true });
   } catch (_) { }
   stopVisitSessionGracefully();
   window.universeRulesController?.syncActiveUniverseFloatingUI(null);
@@ -2226,10 +2375,12 @@ function closeLogoutConfirmModal() {
 async function performLogout() {
   closeLogoutConfirmModal();
   try {
-    sessionStorage.removeItem('activeUniverseSession');
+    clearTabUniverseSession();
     try {
       localStorage.removeItem('olu_active_char_v1');
       localStorage.removeItem('olu_pb_active_char');
+      localStorage.removeItem('olu_moments_active_char_v1');
+      localStorage.removeItem('olu_photobooth_session_v1');
     } catch (_) { }
     isPreviewingUniverses = false;
     if (window.universesController?.cleanupUniverseStateOnLogout) {
@@ -2239,9 +2390,16 @@ async function performLogout() {
     await logoutFirebase();
     currentAuthenticatedUser = null;
     activeCharacterKey = null;
+    window.activeCharacterKey = null;
     syncSecondaryCharacterModules(null, null, true);
     if (window.storiesController?.syncActiveUser) {
       window.storiesController.syncActiveUser(null, null);
+    }
+    if (window.kotakPosController?.syncKotakPosActiveCharacter) {
+      window.kotakPosController.syncKotakPosActiveCharacter(null, null);
+    }
+    if (window.starMessagesController?.syncStarMessagesActiveCharacter) {
+      window.starMessagesController.syncStarMessagesActiveCharacter(null, null);
     }
 
     lockdownPrivateUniverse();

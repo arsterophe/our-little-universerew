@@ -6,6 +6,9 @@ import {
   auth,
   CANONICAL_CHARACTERS,
   identifyUserCharacter,
+  normalizeUniverseId,
+  getUniverseViewId,
+  resolveVerifiedUniverseContext,
   dbSendStarMessage,
   dbFetchStarMessages,
   dbSubscribeStarMessages,
@@ -63,9 +66,9 @@ export function initStarMessagesView({
   const btnLetterReply = document.getElementById('btn-star-reply');
   const btnCloseLetter = document.getElementById('btn-close-star-letter');
 
-  // State
-  let activeOriginUniverse = 'kidult'; // 'kidult' | 'to_you' | 'shadow'
-  let activeUserCharKey = 'nyanya';
+  // State (NEVER default silently to KIDULT / Nyanya)
+  let activeOriginUniverse = null;
+  let activeUserCharKey = null;
   let activeAuthUser = auth?.currentUser || null;
   let currentTab = 'explore'; // 'explore' | 'inbox' | 'compose' | 'favorites'
 
@@ -126,41 +129,54 @@ export function initStarMessagesView({
   // ==========================================================================
 
   function getOriginClass(univ) {
-    if (univ === 'to_you' || univ === 'toyou') return 'theme-toyou';
-    if (univ === 'shadow') return 'theme-shadow';
-    if (univ === 'pinwheel' || univ === 'abil') return 'theme-pinwheel';
-    if (univ === 'yawn' || univ === 'akhira') return 'theme-yawn';
-    if (univ === 'us_again' || univ === 'usagain' || univ === 'ela') return 'theme-usagain';
-    if (univ === 'ash' || univ === 'ruben') return 'theme-ash';
-    if (univ === 'hot' || univ === 'royan') return 'theme-hot';
-    return 'theme-kidult';
+    const norm = normalizeUniverseId(univ);
+    if (norm === 'to_you') return 'theme-toyou';
+    if (norm === 'shadow') return 'theme-shadow';
+    if (norm === 'pinwheel') return 'theme-pinwheel';
+    if (norm === 'yawn') return 'theme-yawn';
+    if (norm === 'us_again') return 'theme-usagain';
+    if (norm === 'ash') return 'theme-ash';
+    if (norm === 'hot') return 'theme-hot';
+    if (norm === 'kidult') return 'theme-kidult';
+    return '';
   }
 
   function getUniverseTitle(univ) {
-    if (univ === 'to_you' || univ === 'toyou') return "TO YOU · LALA'S UNIVERSE";
-    if (univ === 'shadow') return "SHADOW · LELE'S UNIVERSE";
-    if (univ === 'pinwheel' || univ === 'abil') return "PINWHEEL · SYMA'S UNIVERSE 🎐";
-    if (univ === 'yawn' || univ === 'akhira') return "YAWN · AKHIRA'S UNIVERSE ⚡";
-    if (univ === 'us_again' || univ === 'usagain' || univ === 'ela') return "US AGAIN · ELA'S UNIVERSE 🪷";
-    if (univ === 'ash' || univ === 'ruben') return "ASH · RUBEN'S UNIVERSE 🐉";
-    if (univ === 'hot' || univ === 'royan') return "HOT · ROYAN'S UNIVERSE 🎆";
-    return "KIDULT · NYANYA'S UNIVERSE";
+    const norm = normalizeUniverseId(univ);
+    if (norm === 'to_you') return "TO YOU · LALA'S UNIVERSE";
+    if (norm === 'shadow') return "SHADOW · LELE'S UNIVERSE";
+    if (norm === 'pinwheel') return "PINWHEEL · SYMA'S UNIVERSE 🎐";
+    if (norm === 'yawn') return "YAWN · AKHIRA'S UNIVERSE ⚡";
+    if (norm === 'us_again') return "US AGAIN · ELA'S UNIVERSE 🪷";
+    if (norm === 'ash') return "ASH · RUBEN'S UNIVERSE 🐉";
+    if (norm === 'hot') return "HOT · ROYAN'S UNIVERSE 🎆";
+    if (norm === 'kidult') return "KIDULT · NYANYA'S UNIVERSE";
+    return 'OUR LITTLE UNIVERSE';
   }
 
-  function openStarMessages(originUniverse = 'kidult', fromCharKey = null) {
-    activeOriginUniverse = originUniverse || 'kidult';
+  function openStarMessages(originUniverse = null, fromCharKey = null) {
     activeAuthUser = auth?.currentUser || activeAuthUser;
+    const verifiedCtx = activeAuthUser ? resolveVerifiedUniverseContext(activeAuthUser) : null;
+    const normalizedOrigin = normalizeUniverseId(originUniverse);
     const normalizedFrom = fromCharKey ? normalizeStarCharKey(fromCharKey) : null;
-    const verifiedAuthChar = activeAuthUser ? identifyUserCharacter(activeAuthUser) : null;
-    if (verifiedAuthChar) {
-      activeUserCharKey = verifiedAuthChar;
-    } else if (normalizedFrom) {
+
+    if (verifiedCtx) {
+      activeUserCharKey = verifiedCtx.charKey;
+    } else if (normalizedFrom && CANONICAL_CHARACTERS[normalizedFrom]) {
       activeUserCharKey = normalizedFrom;
     } else {
       const originChar = normalizeStarCharKey(originUniverse);
       if (CANONICAL_CHARACTERS[originChar]) {
         activeUserCharKey = originChar;
       }
+    }
+
+    activeOriginUniverse = normalizedOrigin || verifiedCtx?.universeId || (activeUserCharKey ? normalizeUniverseId(activeUserCharKey) : null);
+    if (!activeOriginUniverse) {
+      if (onShowToast) {
+        onShowToast('⚠️ Identitas universe belum terverifikasi. Silakan login kembali.');
+      }
+      return;
     }
 
     if (!viewStarMessages) return;
@@ -185,7 +201,8 @@ export function initStarMessagesView({
       'theme-pinwheel', 'theme-yawn', 'theme-usagain', 'theme-us_again',
       'theme-ash', 'theme-ruben', 'theme-hot', 'theme-royan'
     );
-    viewStarMessages.classList.add(getOriginClass(activeOriginUniverse));
+    const originThemeClass = getOriginClass(activeOriginUniverse);
+    if (originThemeClass) viewStarMessages.classList.add(originThemeClass);
     viewStarMessages.classList.add('active');
     viewStarMessages.setAttribute('aria-hidden', 'false');
 
@@ -231,28 +248,18 @@ export function initStarMessagesView({
     }
 
     if (typeof onNavigateBack === 'function') {
-      onNavigateBack(activeOriginUniverse);
+      const verifiedCtx = (activeAuthUser || auth?.currentUser)
+        ? resolveVerifiedUniverseContext(activeAuthUser || auth?.currentUser)
+        : null;
+      onNavigateBack(activeOriginUniverse || verifiedCtx?.universeId || null);
     } else {
-      const targetMap = {
-        'us_again': 'view-usagain-world',
-        'usagain': 'view-usagain-world',
-        'ela': 'view-usagain-world',
-        'yawn': 'view-yawn-world',
-        'akhira': 'view-yawn-world',
-        'pinwheel': 'view-pinwheel-world',
-        'abil': 'view-pinwheel-world',
-        'shadow': 'view-shadow-world',
-        'lele': 'view-shadow-world',
-        'to_you': 'view-toyou-world',
-        'toyou': 'view-toyou-world',
-        'lala': 'view-toyou-world',
-        'ash': 'view-ash-world',
-        'ruben': 'view-ash-world',
-        'hot': 'view-hot-world',
-        'royan': 'view-hot-world'
-      };
-      const prevId = targetMap[activeOriginUniverse] || 'view-kidult-world';
-      const el = document.getElementById(prevId);
+      const verifiedCtx = (activeAuthUser || auth?.currentUser)
+        ? resolveVerifiedUniverseContext(activeAuthUser || auth?.currentUser)
+        : null;
+      const prevId = getUniverseViewId(activeOriginUniverse)
+        || verifiedCtx?.viewId
+        || 'view-private-universe';
+      const el = document.getElementById(prevId) || document.getElementById('view-selection');
       if (el) {
         el.classList.add('active');
         el.setAttribute('aria-hidden', 'false');
@@ -261,15 +268,19 @@ export function initStarMessagesView({
   }
 
   function syncStarMessagesActiveCharacter(charKey, authUser) {
-    const normalized = charKey ? normalizeStarCharKey(charKey) : null;
-    if (normalized) activeUserCharKey = normalized;
     activeAuthUser = authUser || auth?.currentUser || null;
+    const verifiedCtx = activeAuthUser ? resolveVerifiedUniverseContext(activeAuthUser) : null;
+    const normalized = verifiedCtx?.charKey || (charKey ? normalizeStarCharKey(charKey) : null);
+    activeUserCharKey = normalized || null;
     if (!activeAuthUser) {
+      activeOriginUniverse = null;
       if (unsubscribeRealtime) {
         try { unsubscribeRealtime(); } catch (_) {}
         unsubscribeRealtime = null;
       }
       allStarMessages = [];
+    } else if (verifiedCtx?.universeId) {
+      activeOriginUniverse = verifiedCtx.universeId;
     }
     renderRecipientCards();
     syncStarData();

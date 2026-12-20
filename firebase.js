@@ -303,6 +303,113 @@ export function identifyUserCharacter(user) {
 
 export const getVerifiedCharacterKey = identifyUserCharacter;
 
+export const CANONICAL_UNIVERSE_BY_CHAR = Object.freeze({
+  nyanya: 'kidult',
+  lala: 'to_you',
+  lele: 'shadow',
+  abil: 'pinwheel',
+  akhira: 'yawn',
+  ela: 'us_again',
+  ruben: 'ash',
+  royan: 'hot'
+});
+
+export const CANONICAL_VIEW_BY_UNIVERSE = Object.freeze({
+  kidult: 'view-kidult-world',
+  to_you: 'view-toyou-world',
+  shadow: 'view-shadow-world',
+  pinwheel: 'view-pinwheel-world',
+  yawn: 'view-yawn-world',
+  us_again: 'view-usagain-world',
+  ash: 'view-ash-world',
+  hot: 'view-hot-world'
+});
+
+const CANONICAL_ENTITY_TO_CHAR = Object.freeze({
+  nyanya: 'nyanya',
+  kidult: 'nyanya',
+  'view-kidult-world': 'nyanya',
+  lala: 'lala',
+  to_you: 'lala',
+  toyou: 'lala',
+  'view-toyou-world': 'lala',
+  lele: 'lele',
+  shadow: 'lele',
+  'view-shadow-world': 'lele',
+  abil: 'abil',
+  syma: 'abil',
+  pinwheel: 'abil',
+  'view-pinwheel-world': 'abil',
+  akhira: 'akhira',
+  yawn: 'akhira',
+  'view-yawn-world': 'akhira',
+  ela: 'ela',
+  us_again: 'ela',
+  usagain: 'ela',
+  'view-usagain-world': 'ela',
+  ruben: 'ruben',
+  ash: 'ruben',
+  'view-ash-world': 'ruben',
+  royan: 'royan',
+  hot: 'royan',
+  'view-hot-world': 'royan'
+});
+
+/**
+ * Normalize any character key, alias (e.g. 'syma', 'ash'), universe ID, or world view ID
+ * into one of the 8 canonical character keys. Returns null if unknown (NEVER falls back to 'nyanya').
+ */
+export function normalizeCanonicalCharacterKey(input) {
+  if (!input || typeof input !== 'string') return null;
+  const raw = input.toLowerCase().trim();
+  if (CANONICAL_ENTITY_TO_CHAR[raw]) return CANONICAL_ENTITY_TO_CHAR[raw];
+  const underscored = raw.replace(/\s+/g, '_');
+  return CANONICAL_ENTITY_TO_CHAR[underscored] || null;
+}
+
+/**
+ * Normalize any universe ID, alias, character key, or view ID into one of the 8 canonical universe IDs.
+ * Returns null if unknown (NEVER falls back to 'kidult').
+ */
+export function normalizeUniverseId(input) {
+  const charKey = normalizeCanonicalCharacterKey(input);
+  return charKey ? (CANONICAL_UNIVERSE_BY_CHAR[charKey] || null) : null;
+}
+
+/**
+ * Get the canonical DOM view ID for any universe ID or character key.
+ * Returns null if unknown (NEVER falls back to 'view-kidult-world').
+ */
+export function getUniverseViewId(input) {
+  const universeId = normalizeUniverseId(input);
+  return universeId ? (CANONICAL_VIEW_BY_UNIVERSE[universeId] || null) : null;
+}
+
+/**
+ * Single Source of Truth: resolve the authenticated user's verified universe identity context
+ * strictly from Firebase Auth UID -> canonical character -> universe ID -> universe config.
+ * Returns null if unauthenticated or UID is unrecognized (NEVER defaults to Nyanya / KIDULT).
+ */
+export function resolveVerifiedUniverseContext(user = null) {
+  const targetUser = user !== undefined && user !== null ? user : (auth?.currentUser || null);
+  if (!targetUser || !targetUser.uid) return null;
+
+  const charKey = identifyUserCharacter(targetUser);
+  if (!charKey || !CANONICAL_CHARACTERS[charKey]) return null;
+
+  const universeId = CANONICAL_UNIVERSE_BY_CHAR[charKey] || null;
+  const viewId = universeId ? (CANONICAL_VIEW_BY_UNIVERSE[universeId] || null) : null;
+  if (!universeId || !viewId) return null;
+
+  return {
+    uid: targetUser.uid,
+    charKey,
+    universeId,
+    viewId,
+    config: CANONICAL_CHARACTERS[charKey]
+  };
+}
+
 /**
  * Verify whether the authenticated user is authorized to access the selected character's universe.
  * Rejects with a descriptive, friendly message if unauthorized or mismatched.
@@ -4199,18 +4306,16 @@ const MAILBOX_CHAR_ALIASES = Object.freeze({
 });
 
 export function normalizeMailboxCharacterKey(input) {
-  const key = String(input || '').toLowerCase().trim().replace(/\s+/g, '_');
-  return MAILBOX_CHAR_ALIASES[key] || null;
+  return normalizeCanonicalCharacterKey(input);
 }
 
 export function getMailboxUniverseIdForCharacter(charKey) {
-  const canonical = normalizeMailboxCharacterKey(charKey);
-  return canonical ? (MAILBOX_UNIVERSE_BY_CHAR[canonical] || 'kidult') : null;
+  const canonical = normalizeCanonicalCharacterKey(charKey);
+  return canonical ? (CANONICAL_UNIVERSE_BY_CHAR[canonical] || null) : null;
 }
 
 export function normalizeMailboxUniverseId(origin) {
-  const canonicalChar = normalizeMailboxCharacterKey(origin);
-  return canonicalChar ? (MAILBOX_UNIVERSE_BY_CHAR[canonicalChar] || 'kidult') : null;
+  return normalizeUniverseId(origin);
 }
 
 export function normalizeLetterRecord(raw) {
@@ -4220,10 +4325,10 @@ export function normalizeLetterRecord(raw) {
   const senderUniverseId = raw.senderUniverseId
     || normalizeMailboxUniverseId(raw.universeOrigin)
     || getMailboxUniverseIdForCharacter(senderChar)
-    || 'kidult';
+    || '';
   const recipientUniverseId = raw.recipientUniverseId
     || getMailboxUniverseIdForCharacter(recipientChar)
-    || 'kidult';
+    || '';
   const id = raw.id || raw.messageId || '';
   const title = raw.title ?? raw.subject ?? '';
   const body = raw.body ?? raw.messageBody ?? '';
@@ -4335,8 +4440,11 @@ export async function dbSendLetter({
     ? clientRequestId.trim().slice(0, 120)
     : letterId;
   const senderConfig = CANONICAL_CHARACTERS[verifiedSenderChar] || {};
-  const senderUniverseId = getMailboxUniverseIdForCharacter(verifiedSenderChar) || 'kidult';
-  const recipientUniverseId = getMailboxUniverseIdForCharacter(targetChar) || 'kidult';
+  const senderUniverseId = getMailboxUniverseIdForCharacter(verifiedSenderChar);
+  const recipientUniverseId = getMailboxUniverseIdForCharacter(targetChar);
+  if (!senderUniverseId || !recipientUniverseId) {
+    throw new Error('Identitas universe pengirim atau penerima belum terverifikasi.');
+  }
   const normalizedOrigin = normalizeMailboxUniverseId(universeOrigin) || senderUniverseId;
   const cleanReplyId = (typeof replyToMessageId === 'string' && replyToMessageId.trim().length > 0)
     ? replyToMessageId.trim().slice(0, 100)
