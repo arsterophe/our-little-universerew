@@ -57,14 +57,29 @@ assert.ok(html.includes('portrait_royan_hd.jpg'), 'Chapter II uses portrait_roya
 assert.ok(html.includes('avatar_royan_hd.jpg'), 'Chapter III uses avatar_royan_hd.jpg');
 console.log('✓ 4. Royan character traits, Why HOT?, and Elven Sanctuary content verified');
 
-// 5. Strict Verbatim Author's Letter Check (Chapter IV untouched)
-const expectedLetter =
-  'Makasih ya, Yan, udah mau jadi temenku. Makasih juga udah mau bantuin kita kalau lagi kesusahan. Kita beruntung banget bisa punya temen kayak lu.';
+// 5. Strict Verbatim Author's Letter Check (Chapter IV)
+const expectedParagraphs = [
+  'For Royan — From Your Author',
+  'Makasih ya, Yan, udah mau jadi temanku. Makasih juga udah mau bantuin kita kalau lagi kesusahan. Kita beruntung banget bisa punya teman kayak kamu.',
+  'Maaf ya kalau selama ini mungkin kita sering ngerepotin kamu. Tapi percaya deh, kita sebenarnya kagum sama kamu. Walaupun ada orang-orang yang pernah ngeremehin kamu, kamu selalu punya cara buat buktiin semuanya lewat hasil nyata. Kita percaya sama kamu, kok. Seorang Royan nggak mungkin gampang nyerah, kan?',
+  'Seneng rasanya kita bisa lulus bareng, walaupun sekarang tinggal kita berempat. Semoga setelah ini kita nggak jadi asing satu sama lain, ya. Semoga sesibuk apa pun nanti, kita masih bisa saling menyapa dan sesekali berbagi cerita.',
+  'Teruslah jadi Royan yang kita kenal. Tetap berani menghadapi apa pun, tetap punya pendirian, dan jangan lupa kalau ada orang-orang yang percaya sama kemampuan kamu.',
+  'Doa-doa baik selalu menyertai langkah kamu, Yan. Semoga banyak hal baik datang ke hidup kamu, dan semoga semua usaha yang selama ini kamu perjuangkan bisa membawa kamu ke tempat yang memang pantas kamu dapatkan.'
+];
+const expectedLetter = [...expectedParagraphs, 'With warm wishes,\nYour Author.'].join('\n\n');
 assert.equal(HOT_AUTHOR_LETTER_TEXT, expectedLetter, 'Exported Author Letter matches verbatim');
 const letterBlockMatch = html.match(/id="hot-author-letter-body">([\s\S]*?)<\/div>/);
 assert.ok(letterBlockMatch, '#hot-author-letter-body exists in index.html');
-const strippedLetterText = letterBlockMatch[1].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
-assert.equal(strippedLetterText, expectedLetter, 'Author Letter DOM body matches exact verbatim text');
+const strippedLetterText = letterBlockMatch[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+assert.equal(strippedLetterText, expectedParagraphs.join(' '), 'Author Letter DOM body matches exact verbatim text');
+const chapter4Slice = html.slice(
+  html.indexOf('id="hot-behind-chapter-4"'),
+  html.indexOf('id="hot-behind-chapter-5"')
+);
+assert.ok(chapter4Slice.includes('With warm wishes,'), 'Sign-off line "With warm wishes," present');
+assert.ok(chapter4Slice.includes('Your Author.'), 'Sign-off author "Your Author." present');
+assert.ok(!chapter4Slice.includes('Dari temenmu,'), 'Old sign-off removed');
+assert.ok(!chapter4Slice.includes('kayak lu'), 'Old casual pronoun "lu" removed');
 assert.ok(html.includes('id="btn-hot-letter-replay"'), 'Letter replay button exists');
 assert.ok(html.includes('id="btn-hot-letter-keep"'), 'Letter keep button exists');
 assert.ok(html.includes('id="btn-hot-letter-return"'), 'Letter return button exists');

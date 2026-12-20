@@ -22,8 +22,15 @@ export const HOT_YOUTUBE_VIDEO_ID = 'A0D8zFpsfCc';
 export const HOT_YOUTUBE_EMBED_URL =
   'https://www.youtube-nocookie.com/embed/A0D8zFpsfCc?enablejsapi=1&rel=0&modestbranding=1&playsinline=1';
 
-export const HOT_AUTHOR_LETTER_TEXT =
-  'Makasih ya, Yan, udah mau jadi temenku. Makasih juga udah mau bantuin kita kalau lagi kesusahan. Kita beruntung banget bisa punya temen kayak lu.';
+export const HOT_AUTHOR_LETTER_TEXT = [
+  'For Royan — From Your Author',
+  'Makasih ya, Yan, udah mau jadi temanku. Makasih juga udah mau bantuin kita kalau lagi kesusahan. Kita beruntung banget bisa punya teman kayak kamu.',
+  'Maaf ya kalau selama ini mungkin kita sering ngerepotin kamu. Tapi percaya deh, kita sebenarnya kagum sama kamu. Walaupun ada orang-orang yang pernah ngeremehin kamu, kamu selalu punya cara buat buktiin semuanya lewat hasil nyata. Kita percaya sama kamu, kok. Seorang Royan nggak mungkin gampang nyerah, kan?',
+  'Seneng rasanya kita bisa lulus bareng, walaupun sekarang tinggal kita berempat. Semoga setelah ini kita nggak jadi asing satu sama lain, ya. Semoga sesibuk apa pun nanti, kita masih bisa saling menyapa dan sesekali berbagi cerita.',
+  'Teruslah jadi Royan yang kita kenal. Tetap berani menghadapi apa pun, tetap punya pendirian, dan jangan lupa kalau ada orang-orang yang percaya sama kemampuan kamu.',
+  'Doa-doa baik selalu menyertai langkah kamu, Yan. Semoga banyak hal baik datang ke hidup kamu, dan semoga semua usaha yang selama ini kamu perjuangkan bisa membawa kamu ke tempat yang memang pantas kamu dapatkan.',
+  'With warm wishes,\nYour Author.'
+].join('\n\n');
 
 let currentHotBehindChapter = 1;
 let audioCtx = null;
